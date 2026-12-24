@@ -1,0 +1,10 @@
+﻿id,source_id,name,kind,modifiers,utility,desc,summary,source_file,备注
+G001:perk:p_speed,p_speed,疾行,perk,"[{""stat"":""speed"",""op"":""pct"",""value"":0.07}]",false,,per: speed+7.0%,src/data/perks.js,升级被动「疾行」：每级 移速+7%，可重复选取叠层。
+G001:perk:p_hp,p_hp,体魄,perk,"[{""stat"":""maxHp"",""op"":""add"",""value"":20}]",false,,per: maxHp+20,src/data/perks.js,升级被动「体魄」：每级 最大生命+20，可重复选取叠层。
+G001:perk:p_regen,p_regen,复苏,perk,"[{""stat"":""regen"",""op"":""add"",""value"":0.5}]",false,,per: regen+0.5,src/data/perks.js,升级被动「复苏」：每级 每秒回复+0.5，可重复选取叠层。
+G001:perk:p_crit,p_crit,专注,perk,"[{""stat"":""cc"",""op"":""add"",""value"":0.04}]",false,,per: cc+0.04,src/data/perks.js,升级被动「专注」：每级 暴击率+4%，可重复选取叠层。
+G001:perk:p_cdmg,p_cdmg,狠辣,perk,"[{""stat"":""cm"",""op"":""add"",""value"":0.2}]",false,,per: cm+0.2,src/data/perks.js,升级被动「狠辣」：每级 暴击伤害+20%，可重复选取叠层。
+G001:perk:p_dmg,p_dmg,蛮力,perk,"[{""stat"":""dmg"",""op"":""pct"",""value"":0.08}]",false,,per: dmg+8.0%,src/data/perks.js,升级被动「蛮力」：每级 伤害+8%，可重复选取叠层。
+G001:perk:p_rate,p_rate,敏捷,perk,"[{""stat"":""rate"",""op"":""pct"",""value"":0.06}]",false,,per: rate+6.0%,src/data/perks.js,升级被动「敏捷」：每级 攻速+6%，可重复选取叠层。
+G001:perk:p_ls,p_ls,汲取本能,perk,"[{""stat"":""ls"",""op"":""add"",""value"":0.008},{""stat"":""lsCapMul"",""op"":""pct"",""value"":0.15}]",false,,per: ls+0.008、lsCapMul+15.0%,src/data/perks.js,升级被动「汲取本能」：每级 吸血+0.8%、吸血上限+15%，可重复选取叠层。
+G001:perk:p_pick,p_pick,磁力,perk,"[{""stat"":""pickup"",""op"":""pct"",""value"":0.25}]",true,,per: pickup+25.0% · utility,src/data/perks.js,升级被动「磁力」：每级 拾取范围+25%，可重复选取叠层。功能型被动（不直接增伤）。

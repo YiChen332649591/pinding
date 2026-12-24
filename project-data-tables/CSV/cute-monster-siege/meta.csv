@@ -1,0 +1,11 @@
+﻿id,source_id,name,kind,max_level,special,modifiers,desc,summary,source_file,备注
+G001:meta:vigor,vigor,体魄,meta_upgrade,10,,"[{""stat"":""maxHp"",""op"":""pct"",""value"":0.05}]",最大生命 +5%,max=10 · maxHp+5.0%,src/data/meta.js,营地强化「体魄」：最大生命 +5%，最高 10 级。
+G001:meta:might,might,力量,meta_upgrade,10,,"[{""stat"":""dmg"",""op"":""pct"",""value"":0.04}]",伤害 +4%,max=10 · dmg+4.0%,src/data/meta.js,营地强化「力量」：伤害 +4%，最高 10 级。
+G001:meta:guard,guard,坚韧,meta_upgrade,5,,"[{""stat"":""dmgTaken"",""op"":""mul"",""value"":0.97}]",受到伤害 -3%,max=5 · dmgTaken×0.97,src/data/meta.js,营地强化「坚韧」：受到伤害 -3%，最高 5 级。
+G001:meta:regen,regen,恢复,meta_upgrade,5,,"[{""stat"":""regen"",""op"":""add"",""value"":0.15}]",每秒回复 +0.15,max=5 · regen+0.15,src/data/meta.js,营地强化「恢复」：每秒回复 +0.15，最高 5 级。
+G001:meta:swift,swift,敏捷,meta_upgrade,5,,"[{""stat"":""speed"",""op"":""pct"",""value"":0.03}]",移速 +3%,max=5 · speed+3.0%,src/data/meta.js,营地强化「敏捷」：移速 +3%，最高 5 级。
+G001:meta:reach,reach,吸附,meta_upgrade,5,,"[{""stat"":""pickup"",""op"":""pct"",""value"":0.1}]",拾取范围 +10%,max=5 · pickup+10.0%,src/data/meta.js,营地强化「吸附」：拾取范围 +10%，最高 5 级。
+G001:meta:growth,growth,成长,meta_upgrade,5,,"[{""stat"":""xp"",""op"":""pct"",""value"":0.05}]",经验 +5%,max=5 · xp+5.0%,src/data/meta.js,营地强化「成长」：经验 +5%，最高 5 级。
+G001:meta:greed,greed,贪婪,meta_upgrade,5,,"[{""stat"":""gold"",""op"":""pct"",""value"":0.1}]",金币 +10%,max=5 · gold+10.0%,src/data/meta.js,营地强化「贪婪」：金币 +10%，最高 5 级。
+G001:meta:reroll,reroll,重掷,meta_upgrade,3,reroll,[],每局重掷次数 +1,max=3 · special=reroll · —,src/data/meta.js,营地强化「重掷」：每局重掷次数 +1，最高 3 级。特殊效果型强化（不通过属性修正，按 special 字段单独结算）。
+G001:meta:bag,bag,行囊,meta_upgrade,2,bag,[],初始背包槽位 +1,max=2 · special=bag · —,src/data/meta.js,营地强化「行囊」：初始背包槽位 +1，最高 2 级。特殊效果型强化（不通过属性修正，按 special 字段单独结算）。

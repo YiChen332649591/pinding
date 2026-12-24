@@ -1,0 +1,9 @@
+﻿id,source_id,name,kind,channel,burst,desc,summary,source_file,备注
+G001:active:storm,storm,雷暴,active,O,4,1.5 秒内落下 10 道雷，每道伤害周围敌人,channel=O · burst=4,src/data/actives.js,主动道具「雷暴」：1.5 秒内落下 10 道雷，每道伤害周围敌人。
+G001:active:meteor,meteor,陨石,active,O,7,向敌人最密集处砸下 3 颗陨石,channel=O · burst=7,src/data/actives.js,主动道具「陨石」：向敌人最密集处砸下 3 颗陨石。
+G001:active:frenzy,frenzy,狂热,active,O,5,5 秒内攻击速度 +100%,channel=O · burst=5,src/data/actives.js,主动道具「狂热」：5 秒内攻击速度 +100%。
+G001:active:blackhole,blackhole,黑洞,active,O,6,吸住附近敌人 1.25 秒后坍缩爆炸,channel=O · burst=6,src/data/actives.js,主动道具「黑洞」：吸住附近敌人 1.25 秒后坍缩爆炸。控制效果按 config.status.slowMul 结算为减速（不定身）。
+G001:active:nova,nova,冰霜新星,active,K,4,冻结周围敌人 1.5 秒,channel=K · burst=4,src/data/actives.js,主动道具「冰霜新星」：冻结周围敌人 1.5 秒。控制效果按 config.status.slowMul 结算为减速（不定身）。
+G001:active:aegis,aegis,圣盾,active,K,3,3 秒无敌,channel=K · burst=3,src/data/actives.js,主动道具「圣盾」：3 秒无敌。
+G001:active:heal,heal,治疗药剂,active,K,7,立即回复 35% 最大生命,channel=K · burst=7,src/data/actives.js,主动道具「治疗药剂」：立即回复 35% 最大生命。
+G001:active:blink,blink,闪现,active,K,1.2,向移动方向瞬移，0.4 秒无敌,channel=K · burst=1.2,src/data/actives.js,主动道具「闪现」：向移动方向瞬移，0.4 秒无敌。

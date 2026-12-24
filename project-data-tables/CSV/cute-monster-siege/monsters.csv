@@ -1,0 +1,23 @@
+﻿id,source_id,name,kind,hp,hp_sec,hp_mode,damage,speed,radius,traits,ai,tile,scale,spawn_from_sec,spawn_weight,skills,source_file,备注
+G001:slime,slime,史莱姆,normal,1,,multiplier,1,52,10,[],chase,108,,0,10,[],src/data/enemies.js,普通怪「史莱姆」：血量是基准怪的 1 倍、伤害倍率 1、移速 52；直线追击玩家；开局即可出现，刷出权重 10。
+G001:bat,bat,蝙蝠,normal,0.55,,multiplier,0.7,86,9,"[""flutter""]",flutter,120,,0,5,[],src/data/enemies.js,普通怪「蝙蝠」：血量是基准怪的 0.55 倍、伤害倍率 0.7、移速 86；飘忽飞行靠近；开局即可出现，刷出权重 5。
+G001:rat,rat,灰鼠,normal,0.45,,multiplier,0.6,78,8,[],chase,124,,50,4,[],src/data/enemies.js,普通怪「灰鼠」：血量是基准怪的 0.45 倍、伤害倍率 0.6、移速 78；直线追击玩家；第 50 秒后开始出现，刷出权重 4。
+G001:spider,spider,蜘蛛,normal,0.8,,multiplier,1,68,10,[],chase,122,,90,6,[],src/data/enemies.js,普通怪「蜘蛛」：血量是基准怪的 0.8 倍、伤害倍率 1、移速 68；直线追击玩家；第 90 秒后开始出现，刷出权重 6。
+G001:ghost,ghost,幽灵,normal,1.1,,multiplier,1.2,48,10,"[""phase""]",phase,121,,150,5,[],src/data/enemies.js,普通怪「幽灵」：血量是基准怪的 1.1 倍、伤害倍率 1.2、移速 48；相位穿行；第 150 秒后开始出现，刷出权重 5。
+G001:bomber,bomber,爆浆怪,normal,0.7,,multiplier,0.8,58,10,"[""bomber""]",bomber,108,,170,2.5,[],src/data/enemies.js,普通怪「爆浆怪」：血量是基准怪的 0.7 倍、伤害倍率 0.8、移速 58；靠近后自爆；第 170 秒后开始出现，刷出权重 2.5。
+G001:crab,crab,铁钳蟹,normal,2.2,,multiplier,1.5,40,12,[],chase,110,,210,3,[],src/data/enemies.js,普通怪「铁钳蟹」：血量是基准怪的 2.2 倍、伤害倍率 1.5、移速 40；直线追击玩家；第 210 秒后开始出现，刷出权重 3。
+G001:mage,mage,兜帽术士,normal,1.4,,multiplier,1.3,42,10,"[""ranged""]",ranged,111,,240,1.2,[],src/data/enemies.js,普通怪「兜帽术士」：血量是基准怪的 1.4 倍、伤害倍率 1.3、移速 42；远程射击；第 240 秒后开始出现，刷出权重 1.2。
+G001:spore,spore,虚空孢子,normal,1.2,,multiplier,1,50,11,"[""split""]",split,108,,270,3,[],src/data/enemies.js,普通怪「虚空孢子」：血量是基准怪的 1.2 倍、伤害倍率 1、移速 50；死亡后分裂；第 270 秒后开始出现，刷出权重 3。
+G001:cyclops,cyclops,独眼巨人,normal,3.5,,multiplier,2,36,13,[],chase,109,,300,2,[],src/data/enemies.js,普通怪「独眼巨人」：血量是基准怪的 3.5 倍、伤害倍率 2、移速 36；直线追击玩家；第 300 秒后开始出现，刷出权重 2。
+G001:knight,knight,亡骸骑士,normal,3,,multiplier,1.8,42,12,"[""armor""]",armor,96,,360,2,[],src/data/enemies.js,普通怪「亡骸骑士」：血量是基准怪的 3 倍、伤害倍率 1.8、移速 42；带护甲减伤；第 360 秒后开始出现，刷出权重 2。
+G001:wraith,wraith,怨灵,normal,0.9,,multiplier,1.4,74,10,"[""phase"",""dash""]","phase,dash",121,,420,3,[],src/data/enemies.js,普通怪「怨灵」：血量是基准怪的 0.9 倍、伤害倍率 1.4、移速 74；相位穿行、冲刺突进；第 420 秒后开始出现，刷出权重 3。
+G001:warden,warden,铁卫,normal,4.5,,multiplier,2.2,38,13,"[""armor""]",armor,97,,480,1.5,[],src/data/enemies.js,普通怪「铁卫」：血量是基准怪的 4.5 倍、伤害倍率 2.2、移速 38；带护甲减伤；第 480 秒后开始出现，刷出权重 1.5。
+G001:brute,brute,强盗精英,elite,,4,seconds,1.8,54,14,[],chase,112,1.5,,,[],src/data/enemies.js,精英怪「强盗精英」：血量按 4 秒的精英/首领承伤基准计算、伤害倍率 1.8、移速 54；直线追击玩家；不走常规刷怪权重，由精英刷新计时单独生成。
+G001:viking,viking,狂战精英,elite,,4,seconds,1.8,56,14,[],chase,87,1.5,,,[],src/data/enemies.js,精英怪「狂战精英」：血量按 4 秒的精英/首领承伤基准计算、伤害倍率 1.8、移速 56；直线追击玩家；不走常规刷怪权重，由精英刷新计时单独生成。
+G001:paladin,paladin,堕落圣骑,elite,,4.5,seconds,2,50,14,[],chase,97,1.5,,,[],src/data/enemies.js,精英怪「堕落圣骑」：血量按 4.5 秒的精英/首领承伤基准计算、伤害倍率 2、移速 50；直线追击玩家；不走常规刷怪权重，由精英刷新计时单独生成。
+G001:goblin,goblin,宝箱怪,special,1,,multiplier,0.5,70,12,[],chase,92,,,,[],src/data/enemies.js,特殊怪「宝箱怪」：血量是基准怪的 1 倍、伤害倍率 0.5、移速 70；直线追击玩家；不参与常规刷怪，由对应事件或首领流程生成。
+G001:trial,trial,试炼守卫,special,,6,seconds,1.8,50,14,[],chase,84,1.6,,,[],src/data/enemies.js,特殊怪「试炼守卫」：血量按 6 秒的精英/首领承伤基准计算、伤害倍率 1.8、移速 50；直线追击玩家；不参与常规刷怪，由对应事件或首领流程生成。
+G001:meteorBoss,meteorBoss,陨星守护者,special,,14,seconds,2.4,44,20,[],chase,109,2.2,,,[],src/data/enemies.js,特殊怪「陨星守护者」：血量按 14 秒的精英/首领承伤基准计算、伤害倍率 2.4、移速 44；直线追击玩家；不参与常规刷怪，由对应事件或首领流程生成。
+G001:mini1,mini1,强盗头目,boss,,22,seconds,2.5,46,22,[],"boss:charge,ring",112,2.4,,,"[""charge"",""ring""]",src/data/enemies.js,首领「强盗头目」：血量按 22 秒的精英/首领承伤基准计算、伤害倍率 2.5、移速 46；首领AI，技能：冲锋、环形弹幕；不参与常规刷怪，按首领时间轴出场。
+G001:mini2,mini2,狂战之王,boss,,25,seconds,2.7,50,22,[],"boss:charge,ring,summon",87,2.4,,,"[""charge"",""ring"",""summon""]",src/data/enemies.js,首领「狂战之王」：血量按 25 秒的精英/首领承伤基准计算、伤害倍率 2.7、移速 50；首领AI，技能：冲锋、环形弹幕、召唤小怪；不参与常规刷怪，按首领时间轴出场。
+G001:final,final,暗影术士,boss,,38,seconds,2.6,44,24,[],"boss:ring,spiral,summon,charge",84,2.8,,,"[""ring"",""spiral"",""summon"",""charge""]",src/data/enemies.js,首领「暗影术士」：血量按 38 秒的精英/首领承伤基准计算、伤害倍率 2.6、移速 44；首领AI，技能：环形弹幕、螺旋弹幕、召唤小怪、冲锋；不参与常规刷怪，按首领时间轴出场。

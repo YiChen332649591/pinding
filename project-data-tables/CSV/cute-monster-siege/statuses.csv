@@ -1,0 +1,11 @@
+﻿id,source_id,name,kind,stackable,duration,desc,category,color,has_single,has_swarm,has_proc,summary,source_file,备注
+G001:status:bleed,bleed,裂伤,status,false,,积满时爆发 6 倍武器伤害，普通敌人额外损失 15% 生命（最多再加 3 倍武器伤害）,accumulation,#ff3b5c,false,false,false,积累触发 · 可叠加=否 · proc=无,src/data/status.js,异常状态「裂伤」：积满时爆发 6 倍武器伤害，普通敌人额外损失 15% 生命（最多再加 3 倍武器伤害）；属积累触发类，不可叠加。
+G001:status:frost,frost,冻伤,status,false,,积满时造成 3 倍武器伤害，目标 2.5 秒内受到的伤害 +25%、移速 -40%,accumulation,#7fd4ff,false,false,false,积累触发 · 可叠加=否 · proc=无,src/data/status.js,异常状态「冻伤」：积满时造成 3 倍武器伤害，目标 2.5 秒内受到的伤害 +25%、移速 -40%；属积累触发类，不可叠加。
+G001:status:poison,poison,中毒,status,true,,积满后叠一层中毒（最多 5 层）：8 秒内每层每秒受到 1.2 倍武器伤害,accumulation,#8be04e,false,false,false,积累触发 · 可叠加=是 · proc=无,src/data/status.js,异常状态「中毒」：积满后叠一层中毒（最多 5 层）：8 秒内每层每秒受到 1.2 倍武器伤害；属积累触发类，可叠加。
+G001:status:rot,rot,腐蚀,status,false,,积满后 6 秒内每秒受到 2 倍武器伤害，被腐蚀的敌人死亡时传染给附近 2 个敌人,accumulation,#ff8a3d,false,false,false,积累触发 · 可叠加=否 · proc=无,src/data/status.js,异常状态「腐蚀」：积满后 6 秒内每秒受到 2 倍武器伤害，被腐蚀的敌人死亡时传染给附近 2 个敌人；属积累触发类，不可叠加。
+G001:status:madness,madness,癫狂,status,false,,积满时造成 3 倍武器伤害；普通敌人陷入癫狂，转而攻击同伴，结束时爆炸（同时最多 4 个；癫狂越频繁，持续越短，最短 0.5 秒）；精英和 Boss 被震慑 0.5 秒,accumulation,#ffd84a,false,false,false,积累触发 · 可叠加=否 · proc=无,src/data/status.js,异常状态「癫狂」：积满时造成 3 倍武器伤害；普通敌人陷入癫狂，转而攻击同伴，结束时爆炸（同时最多 4 个；癫狂越频繁，持续越短，最短 0.5 秒）；精英和 Boss 被震慑 0.5 秒；属积累触发类，不可叠加。
+G001:status:toxicburst,toxicburst,毒爆,reaction,,,中毒的敌人裂伤爆发时：目标中毒 +2 层，周围敌人各中毒 1 层,reaction,,,,,状态联动反应: 中毒的敌人裂伤爆发时：目标中毒 +2 层，周围敌人各中毒 1 层,src/data/status.js,状态联动反应「毒爆」：中毒的敌人裂伤爆发时：目标中毒 +2 层，周围敌人各中毒 1 层。
+G001:status:shatter,shatter,霜裂,reaction,,,冻伤的敌人裂伤爆发时：周围敌人冻伤积累 +45%,reaction,,,,,状态联动反应: 冻伤的敌人裂伤爆发时：周围敌人冻伤积累 +45%,src/data/status.js,状态联动反应「霜裂」：冻伤的敌人裂伤爆发时：周围敌人冻伤积累 +45%。
+G001:status:bloodrain,bloodrain,血雨,reaction,,,癫狂的敌人裂伤爆发时：向周围喷洒，周围敌人裂伤积累 +45%,reaction,,,,,状态联动反应: 癫狂的敌人裂伤爆发时：向周围喷洒，周围敌人裂伤积累 +45%,src/data/status.js,状态联动反应「血雨」：癫狂的敌人裂伤爆发时：向周围喷洒，周围敌人裂伤积累 +45%。
+G001:status:plague,plague,疫潮,reaction,,,腐蚀的敌人中毒爆发时：周围敌人一起被腐蚀,reaction,,,,,状态联动反应: 腐蚀的敌人中毒爆发时：周围敌人一起被腐蚀,src/data/status.js,状态联动反应「疫潮」：腐蚀的敌人中毒爆发时：周围敌人一起被腐蚀。
+G001:status:brainfreeze,brainfreeze,冰狂,reaction,,,癫狂的敌人冻伤爆发时：冻结周围敌人 0.75 秒并造成 2 倍武器伤害,reaction,,,,,状态联动反应: 癫狂的敌人冻伤爆发时：冻结周围敌人 0.75 秒并造成 2 倍武器伤害,src/data/status.js,状态联动反应「冰狂」：癫狂的敌人冻伤爆发时：冻结周围敌人 0.75 秒并造成 2 倍武器伤害。
