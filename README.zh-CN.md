@@ -244,7 +244,6 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 ├─ normalize_cli.py           数据标准化统一 CLI 入口
 ├─ sprite_forge_bridge.py     ASF 切帧增强桥接层（去背 / 对位 / 锁色 / 质检 / 引擎导出）
 ├─ tools/
-│  └─ sprite_forge/           vendor 的 agent-sprite-forge（MIT）确定性脚本 + 许可声明
 ├─ 项目数值表/CSV/language.csv 整句级界面文案表（id / 汉语 / 英语）
 ├─ 历史版本/README版本/                按版本留存的只读 README 快照与索引
 ├─ 启动平台.bat                Windows 一键启动
@@ -253,12 +252,7 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 │     ├─ MODULE_SPEC.md        module.json 规范
 │     ├─ module.schema.json    JSON Schema
 │     └─ 示例模块/              示例插件包
-├─ 项目PRD/PRD.md             产品需求与路线文档
-├─ 提过需要记住的/             用户提过要记住的、列了还没做的待办与提示词
-│  ├─ 待开发记录/              待办清单、未做功能归档、拆解笔记
-│  └─ 提示词/                  沉淀的提示词
-├─ 商业模式/                   商业化与产品模式讨论
-├─ skills/                     AI 必备技能包（平台操作 / GitHub下载登记归类 / 游戏登记 / 拆解成模块 / 数据标准化）
+├─ skills/                     AI 必备技能
 ├─ .gitignore
 └─ README.md
 ```
