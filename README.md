@@ -246,7 +246,6 @@ Inside the repository (committed to Git):
 ├─ index.html                 Single-file frontend dashboard (inline CSS/JS)
 ├─ server.py                  Local HTTP service (Python standard library + optional openpyxl)
 ├─ normalize_cli.py           Unified data-normalization CLI entry
-├─ sprite_forge_bridge.py     ASF frame-cutting bridge (background removal / alignment / palette locking / QC / engine export)
 ├─ tools/
 │  └─ sprite_forge/           Vendored agent-sprite-forge (MIT) deterministic scripts and license notices
 ├─ project-data-tables/CSV/language.csv  Sentence-level UI text table (id / Chinese / English)

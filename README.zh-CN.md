@@ -242,7 +242,6 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 ├─ index.html                 单文件前端大面板（内联 CSS / JS）
 ├─ server.py                  本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
 ├─ normalize_cli.py           数据标准化统一 CLI 入口
-├─ sprite_forge_bridge.py     ASF 切帧增强桥接层（去背 / 对位 / 锁色 / 质检 / 引擎导出）
 ├─ tools/
 │  └─ sprite_forge/           vendor 的 agent-sprite-forge（MIT）确定性脚本 + 许可声明
 ├─ 项目数值表/CSV/language.csv 整句级界面文案表（id / 汉语 / 英语）
