@@ -98,7 +98,7 @@ Then open **http://127.0.0.1:8765** in your browser. On macOS/Linux use `python3
 
 > Do not double-click `index.html` directly through a `file://` URL: the page will show a red warning bar and cannot call local APIs. Access it through `http://127.0.0.1:8765`.
 
-On first run, the service and dashboard create the following local directories as needed (all are ignored by `.gitignore`):
+The service and dashboard use the following local runtime directories. They are created as needed when data is written and are not part of the public source tree:
 
 ```text
 game-library/            Game source code and local projects
@@ -210,23 +210,41 @@ The first button in the button row of a game-library card (for entries whose loc
 
 ## Directory Structure
 
-Inside the repository (committed to Git):
+The public repository uses English file and directory names by default. On Windows, double-click `A_点一下变中文.bat` to switch the local tree to Chinese names, or `A_click_to_English.bat` to switch back. `path_layout.py` maps both layouts at runtime.
+
+Committed to Git:
 
 ```text
 .
-├─ index.html                 Single-file frontend dashboard (inline CSS/JS)
-├─ server.py                  Local HTTP service (Python standard library + optional openpyxl)
-├─ project-data-tables/CSV/language.csv  Sentence-level UI text table (id / Chinese / English)
-├─ start-platform.bat         Windows one-click startup
-├─ skills/                    Public AI skill packs for the main workflow
+├─ index.html                                  Single-file frontend dashboard (inline CSS/JS)
+├─ server.py                                   Local HTTP service (Python standard library + optional openpyxl)
+├─ path_layout.py                              Chinese/English path mapping layer
+├─ normalize_cli.py                            Data-normalization CLI entry
+├─ start-platform.bat                          Windows one-click startup
+├─ A_click_to_English.bat                      Switch local file/directory names to English
+├─ A_点一下变中文.bat                            Switch local file/directory names to Chinese
+├─ project-data-tables/CSV/language.csv        Sentence-level UI text table (id / Chinese / English)
+├─ skills/                                     Five public AI skill packs plus skills/README.md
+├─ sample-games/                               Two bundled sample games
+│  ├─ three-room-dungeon-arpg/
+│  └─ cute-monster-siege/
+├─ standard-modules/                           Twenty-one bundled standard modules and index files
+├─ tools/structure_rename.py                   Rename implementation used by the language switch scripts
+├─ industry-news/                              Default asset-site configs, catalogs and public cover cache
+├─ features-this-release.json                  Feature selection for this release
+├─ release-notes.md                            Release notes
+├─ README.md                                   English README
+├─ README.zh-CN.md                             Chinese README
+├─ LICENSE                                     Apache-2.0 license
 ├─ .gitignore
-└─ README.md
+└─ .gitattributes                              Enforces CRLF for Windows .bat files
 ```
 
-Local only (not in Git):
+Runtime data is generated locally as needed. The public repository does not ship empty `.gitkeep` placeholders for these directories:
 
 ```text
-game-library/  game-library-archives/  game-registry/ (including module-packages/standard-shell/)  csv-data/  exports/  ai-config/  logs/
+game-library/  game-library-archives/  game-registry/  exports/  maintenance-data/  logs/
+ai-config/  asset-library/  external-downloads/  previews/  converted-output/  csv-data/
 ```
 
 > `game-registry/module-packages/` is the single module root: `<game-code>/<module-code>/` contains standard module packages, `generic-modules/` contains generic module definitions, and `standard-shell/` is the unified runtime base for generated projects (Python `app.py` + HTML/JS page shell).

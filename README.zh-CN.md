@@ -93,7 +93,7 @@ python server.py
 
 > 不要直接双击 `index.html` 以 `file://` 方式打开：页面会提示红色警告条且无法调用本地接口，必须通过 `http://127.0.0.1:8765` 访问。
 
-首次运行时，服务与面板会按需创建以下本地目录（均已在 `.gitignore` 中忽略）：
+以下本地运行数据目录会在写入或使用对应功能时按需创建，不属于公开源码内容：
 
 ```text
 游戏库/            游戏源码与本地项目
@@ -208,26 +208,44 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 
 ## 目录结构
 
-仓库内（进入 Git 的部分）：
+公开仓库默认使用英文文件名和目录名。Windows 下可双击 `A_点一下变中文.bat` 把本地结构切换为中文名，或双击 `A_click_to_English.bat` 切回英文；运行时由 `path_layout.py` 自动兼容两套路径。
+
+进入 Git 的内容：
 
 ```text
 .
-├─ index.html                 单文件前端大面板（内联 CSS / JS）
-├─ server.py                  本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
-├─ 项目数值表/CSV/language.csv 整句级界面文案表（id / 汉语 / 英语）
-├─ 启动平台.bat                Windows 一键启动
-├─ skills/                     
+├─ index.html                                  单文件前端大面板（内联 CSS / JS）
+├─ server.py                                   本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
+├─ path_layout.py                              中英文路径映射层
+├─ normalize_cli.py                            数据标准化命令行入口
+├─ start-platform.bat                          Windows 一键启动
+├─ A_click_to_English.bat                      一键切换为英文文件/目录名
+├─ A_点一下变中文.bat                            一键切换为中文文件/目录名
+├─ project-data-tables/CSV/language.csv        整句级界面文案表（id / 汉语 / 英语）
+├─ skills/                                     5 个公开 AI 技能与 skills/README.md
+├─ sample-games/                               随包示例游戏
+│  ├─ three-room-dungeon-arpg/                 三间地牢 ARPG
+│  └─ cute-monster-siege/                      萌怪围城
+├─ standard-modules/                           21 个随包标准模块与索引文件
+├─ tools/structure_rename.py                   中英切换脚本调用的结构改名程序
+├─ industry-news/                              素材站默认配置、目录与公开封面缓存
+├─ features-this-release.json                  本版本功能勾选清单
+├─ release-notes.md                            发布说明
+├─ README.md                                   英文说明
+├─ README.zh-CN.md                             中文说明
+├─ LICENSE                                     Apache-2.0 许可证
 ├─ .gitignore
-└─ README.md
+└─ .gitattributes                              保证 Windows .bat 使用 CRLF
 ```
 
-仅在本地存在（不进入 Git）：
+以下运行时数据只在本地按需生成，公开仓库不再提交空 `.gitkeep` 占位目录：
 
 ```text
-游戏库/  游戏库压缩包/  游戏登记汇总/（含 模块包/标准壳/）  CSV数据/  导出包/  AI配置/  运行日志/
+game-library/  game-library-archives/  game-registry/  exports/  maintenance-data/  logs/
+ai-config/  asset-library/  external-downloads/  previews/  converted-output/  csv-data/
 ```
 
-> `游戏登记汇总/模块包/` 是唯一模块总目录：`<游戏码>/<模块码>/` 为标准模块包，`通用模块/` 为通用模块定义，`标准壳/` 为生成新项目的统一运行底座（Python `app.py` + HTML/JS 页面壳）。
+> `game-registry/module-packages/`（中文布局为 `游戏登记汇总/模块包/`）是唯一模块总目录：`<游戏码>/<模块码>/` 为标准模块包，`generic-modules/` 为通用模块定义，`standard-shell/` 为生成新项目的统一运行底座（Python `app.py` + HTML/JS 页面壳）。
 
 ## 数据与安全
 
