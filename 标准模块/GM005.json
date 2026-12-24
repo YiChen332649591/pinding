@@ -1,0 +1,480 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:enemy-character",
+  "code": "GM005",
+  "name": "GM005 敌人角色",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "怪物",
+    "移动AI",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "pilot",
+  "provides": [
+    "monster.catalog",
+    "monster.ai",
+    "enemy.unit",
+    "enemy.view"
+  ],
+  "requires": [],
+  "summary": "所有敌人 / 怪物角色的通用标准模板：定义（EnemyDef）进 monster.catalog，运行时实例给 enemy.unit，AI 状态机固定 idle / patrol / chase / attack / stunned / dead 并输出 intent（monster.ai），技能统一走 get_abilities() / get_available_skills()，受击 / 死亡 / 掉落只发事件，渲染只读 get_view_state()（enemy.view）；属性（GM003）、网格碰撞（M007）、状态效果（M021）、掉落表（M029）、音效（M006）是 5 个可选插槽，按需 bindSlot + enableSlot 接上，核心不绑定也能完成找目标、追击、攻击、受击、死亡、发掉落事件。",
+  "when_to_use": [
+    "需要做一个由 AI 控制的怪物 / 敌人：会站岗巡逻、发现玩家、追击、进入攻击距离释放技能、受击、眩晕、死亡",
+    "需要把怪物静态定义与运行时实例分离：同一份怪物定义可以生成多只实例，定义进 monster.catalog，实例只维护当前状态",
+    "需要统一敌人技能接口：技能由定义表驱动、默认全部自动释放，get_abilities() 查冷却与 ready，get_available_skills() 取当前可用技能",
+    "需要把移动与碰撞解耦：AI 只输出 move / attack / wait / stunned / dead 意图；auto_move=False 时不改坐标，交给网格碰撞或寻路模块执行",
+    "需要渲染层只读：get_view_state() 输出 anim / facing / hp_ratio_bp / hit_flash / status_icons / dead，不反向改核心状态",
+    "需要按需接入属性、碰撞、状态、掉落、音效：5 个插槽默认关闭，需要时 bindSlot + enableSlot；不打开不强制连线",
+    "需要无界面跑敌人逻辑：用标准包 GM005/standard/python/main.py；需要界面：标准包 GM005/standard/web/index.html（双击即开）"
+  ],
+  "when_not_to_use": [
+    "玩家控制角色：走 GM004 玩家角色通用模板；玩家角色也可以挂 AI 控制，但不在 GM005 核心内",
+    "只做属性数值合成、不需要敌人行为：直接用 GM003 角色属性（unit.stats）",
+    "关卡刷怪、波次节奏、关卡导演：留在 M025 关卡导演，不在敌人模块核心",
+    "碰撞体 / 受击盒 / 寻路：2D 网格碰撞走 grid.collision 插槽（M007），寻路不在本模板内",
+    "伤害结算公式、掉落物生成与拾取、计分、音效播放：核心只发事件，结算和表现由外部消费事件或插槽处理",
+    "直接拿通用模块定义 GM005.json 参与拼装：通用模块定义层只负责定型契约；参与拼装走同目录 v2.0 标准包 GM005/（已过 manifest 门禁，平台目录已自动发现，key=generic:GM005）"
+  ],
+  "contract": {
+    "interface": "monster.catalog + monster.ai + enemy.unit + enemy.view；5 个外部能力插槽按需 bindSlot / enableSlot",
+    "interface_fields_ref": "game-registry/interfaces.json IF-001（monster.catalog / MonsterDef）、IF-005（monster.ai / BehaviorState）、IF-025（enemy.unit / EnemyState）、IF-026（enemy.view / EnemyViewState）",
+    "core_capabilities": [
+      "monster.catalog：EnemyCatalog.add / get / list / ids / has；内置 4 个示例定义（slime / skeleton / bat / training_dummy）；兼容旧字段 hp→max_health、speed→move_speed、damage→attack",
+      "enemy.unit：create_enemy(def_id, options) 生成实例；实例持有 health / max_health / alive / state / position / spawn_position / facing / target_id / intent 等状态；snapshot 返回深拷贝",
+      "monster.ai：tick(delta, target) 输出 AI 状态 {monster_id, state, vx, vy, facing, target_id, intent}；状态机 idle / patrol / chase / attack / stunned / dead",
+      "目标规则：进入 aggro_range 才锁定；已锁定目标离开 1.5×aggro_range 或 alive=false 时丢失；set_target 可强制锁定（跳过索敌）",
+      "技能接口：get_abilities() 返回 {name, kind:'auto', auto:true, description, cooldown, cooldown_remaining, ready, range, damage_bonus}；get_available_skills() 过滤 ready；一次只放一个技能，冷却按 tick 递减",
+      "伤害与死亡：apply_damage(amount, source_id) 扣血并发 damaged；归零发 state_changed→dead、died、loot_requested；heal / stun / add_status / remove_status 核心可独立调用",
+      "事件总线：所有事件为 {type, payload}，drain_events() 取队列；spawned / target_acquired / target_lost / state_changed / enemy_moved / enemy_attack / damaged / healed / stunned / status_added / status_expired / status_removed / died / loot_requested",
+      "渲染只读视图：get_view_state() 返回 anim / state / facing / x / y / hp / max_hp / hp_ratio_bp / hit_flash / show_hp_bar / status_icons / target_id / dead",
+      "可选插槽：stats / collision / status / loot / audio 默认关闭；bind_slot / unbind_slot / get_slot_binding / invoke_slot / enable_slot / disable_slot；invoke 仅在已启用且已绑定时允许"
+    ],
+    "states": [
+      {
+        "name": "idle",
+        "note": "无目标且不巡逻，或 ai=dummy 站桩"
+      },
+      {
+        "name": "patrol",
+        "note": "无目标且 patrol_radius>0，在出生点 ±patrol_radius 往返"
+      },
+      {
+        "name": "chase",
+        "note": "已锁定目标且距离大于 attack_range，输出 move 意图"
+      },
+      {
+        "name": "attack",
+        "note": "已锁定目标且距离小于等于 attack_range，有就绪技能则释放，否则等待冷却"
+      },
+      {
+        "name": "stunned",
+        "note": "stun(duration) 或眩晕期间不移动不攻击"
+      },
+      {
+        "name": "dead",
+        "note": "health<=0 后不再移动、追击或攻击"
+      }
+    ],
+    "slots": [
+      {
+        "key": "stats",
+        "name": "角色属性",
+        "interface": "unit.stats",
+        "required": false,
+        "default_enabled": false,
+        "provider": "GM003",
+        "status": "ready",
+        "note": "完整属性合成（base / bonus / final，万分比整数）；核心自带最小攻击/防御/生命字段"
+      },
+      {
+        "key": "collision",
+        "name": "网格碰撞",
+        "interface": "grid.collision",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M007",
+        "status": "ready",
+        "note": "2D 网格与碰撞底座；需要时绑定适配器后启用"
+      },
+      {
+        "key": "status",
+        "name": "异常状态",
+        "interface": "combat.status",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M021",
+        "status": "ready",
+        "note": "状态效果定义；核心只维护通用状态列表与晕眩计时"
+      },
+      {
+        "key": "loot",
+        "name": "奖励掉落",
+        "interface": "loot.table",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M029",
+        "status": "ready",
+        "note": "掉落表与稀有度 roll；核心死亡只发 loot_requested 事件"
+      },
+      {
+        "key": "audio",
+        "name": "音效反馈",
+        "interface": "audio.cue",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M006",
+        "status": "ready",
+        "note": "受击 / 攻击 / 死亡音效 cue"
+      }
+    ],
+    "operations": [
+      {
+        "name": "create_enemy",
+        "input": {
+          "def_id": "string",
+          "options": "{id, name, level, health, position, spawn_position, facing, seed, auto_move, hit_flash_duration, slot_adapters}"
+        },
+        "output": "Enemy 实例",
+        "note": "按 EnemyCatalog 定义生成实例；默认 id=def_id、位置 (0,0)、满血、auto_move=true、seed=1；未知 def_id 抛错"
+      },
+      {
+        "name": "tick",
+        "input": {
+          "delta": "number（秒，>=0）",
+          "target": "{id, x, y, alive}（可省，省略沿用上次记录位置）"
+        },
+        "output": "EnemyState 快照",
+        "note": "delta=0 无副作用；负值抛错；死亡后无副作用；先扣计时器/冷却/状态持续时间，再处理眩晕与 AI 意图"
+      },
+      {
+        "name": "apply_damage",
+        "input": {
+          "amount": "integer（>=0）",
+          "source_id": "string|undefined"
+        },
+        "output": "{dealt, health, max_health, alive}",
+        "note": "扣血并发 damaged，置 hit_flash；归零发 state_changed/died/loot_requested；已死或 amount=0 为 no-op"
+      },
+      {
+        "name": "heal",
+        "input": {
+          "amount": "integer（>=0）"
+        },
+        "output": "实际治疗量（integer）",
+        "note": "不超过 max_health；已死不能复活；发 healed"
+      },
+      {
+        "name": "stun",
+        "input": {
+          "duration": "number（>0）"
+        },
+        "output": "boolean",
+        "note": "进入 stunned 并发 stunned；已死或 duration=0 返回 false；负值抛错"
+      },
+      {
+        "name": "add_status",
+        "input": {
+          "status_id": "string",
+          "name": "string（可省）",
+          "duration": "number（0 表示永久）",
+          "stacks": "integer（>=1）"
+        },
+        "output": "StatusState[]",
+        "note": "同名状态刷新时长并取较大层数；发 status_added(updated)"
+      },
+      {
+        "name": "remove_status",
+        "input": {
+          "status_id": "string"
+        },
+        "output": "boolean",
+        "note": "移除并发 status_removed"
+      },
+      {
+        "name": "get_abilities",
+        "input": {},
+        "output": "AvailableSkill[]",
+        "note": "按 name 排序，含 auto=true、cooldown、cooldown_remaining、ready、range、damage_bonus"
+      },
+      {
+        "name": "get_available_skills",
+        "input": {},
+        "output": "AvailableSkill[]",
+        "note": "仅返回 ready=true 的技能"
+      },
+      {
+        "name": "get_ai_state",
+        "input": {},
+        "output": "BehaviorState（IF-005 兼容 + facing/target_id/intent）",
+        "note": "monster_id=def_id，vx/vy 为最近一次移动的实际速度"
+      },
+      {
+        "name": "get_view_state",
+        "input": {},
+        "output": "EnemyViewState（IF-026）",
+        "note": "只读渲染视图；hp_ratio_bp 万分比整数 0..10000"
+      },
+      {
+        "name": "snapshot",
+        "input": {},
+        "output": "EnemyState（IF-025）",
+        "note": "深拷贝完整状态（含技能冷却、状态列表、插槽状态、最近意图）"
+      },
+      {
+        "name": "set_target",
+        "input": {
+          "target": "{id, x, y, alive}"
+        },
+        "output": "EnemyState 快照",
+        "note": "强制锁定目标，跳过 aggro_range 判定；target=null 等价 clear_target"
+      },
+      {
+        "name": "clear_target",
+        "input": {
+          "reason": "string（默认 manual）"
+        },
+        "output": "EnemyState 快照",
+        "note": "清除目标并发 target_lost"
+      },
+      {
+        "name": "set_position",
+        "input": {
+          "x": "number",
+          "y": "number",
+          "facing": "string（可省）"
+        },
+        "output": "EnemyState 快照",
+        "note": "外部碰撞/寻路模块移动实例时回写位置"
+      },
+      {
+        "name": "roll_loot",
+        "input": {},
+        "output": "{item, count, chance_bp}[]",
+        "note": "用实例 seed 驱动确定性 LCG；chance_bp 为万分比整数，0 必不出、10000 必出"
+      },
+      {
+        "name": "bind_slot / enable_slot / invoke_slot",
+        "input": {
+          "key": "stats|collision|status|loot|audio",
+          "adapter/method/args": "可选"
+        },
+        "output": "SlotState[] 或 {ok, key, method, result}",
+        "note": "插槽口径与 GM004 一致；invoke 要求已启用且已绑定，args 必须是数组"
+      }
+    ]
+  },
+  "config": {
+    "defaults": {
+      "enemy_id": "slime",
+      "level": 1,
+      "seed": 0,
+      "auto_move": true
+    },
+    "builtin_definitions": [
+      {
+        "id": "slime",
+        "name": "史莱姆",
+        "max_health": 40,
+        "attack": 6,
+        "defense": 1,
+        "move_speed": 80,
+        "ai": "chaser",
+        "skills": [
+          "Bite"
+        ],
+        "loot": [
+          "slime_gel",
+          "gold_coin"
+        ]
+      },
+      {
+        "id": "skeleton",
+        "name": "骷髅兵",
+        "max_health": 64,
+        "attack": 9,
+        "defense": 3,
+        "move_speed": 105,
+        "ai": "chaser",
+        "skills": [
+          "Slash",
+          "HeavyStrike"
+        ],
+        "loot": [
+          "bone_shard",
+          "iron_coin"
+        ]
+      },
+      {
+        "id": "bat",
+        "name": "洞窟蝙蝠",
+        "max_health": 26,
+        "attack": 5,
+        "defense": 0,
+        "move_speed": 150,
+        "ai": "chaser",
+        "skills": [
+          "Dive"
+        ],
+        "loot": [
+          "bat_wing"
+        ]
+      },
+      {
+        "id": "training_dummy",
+        "name": "训练木桩",
+        "max_health": 999,
+        "attack": 0,
+        "defense": 0,
+        "move_speed": 0,
+        "ai": "dummy",
+        "skills": [
+          "None"
+        ],
+        "loot": []
+      }
+    ],
+    "units": "位置/距离/速度用游戏世界坐标（示例为像素/秒）；概率与血量比例用万分比整数（分母 10000）；冷却与持续时间用秒"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM005/standard/python/main.py",
+      "exports": [
+        "EnemyCatalog",
+        "Enemy",
+        "create_enemy",
+        "list_enemy_definitions",
+        "get_enemy_definition",
+        "register_enemy_definition",
+        "normalize_definition",
+        "demo_run",
+        "main"
+      ],
+      "from_modules": [
+        "M014",
+        "M023"
+      ],
+      "storage": "内存（定义 + 运行时实例 + 事件队列）；纯标准库，无界面依赖",
+      "tested": "2026-12-19 Python 3.13 unittest 39/39 通过；CLI demo/list 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM005/standard/web/gm005_enemy_core.js",
+      "exports": [
+        "EnemyCatalog",
+        "Enemy",
+        "createEnemy",
+        "createCatalog",
+        "listEnemyDefinitions",
+        "getEnemyDefinition",
+        "registerEnemyDefinition",
+        "normalizeDefinition",
+        "demoRun"
+      ],
+      "from_modules": [
+        "M014",
+        "M023"
+      ],
+      "storage": "内存（与 Python 核心同口径，供界面与 Node 直接调用）",
+      "tested": "2026-12-19 Node v22 自测 30/30 通过（目录/定义校验/索敌/追击/双技能冷却/意图模式/死亡掉落/眩晕/状态/插槽/视图）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM005/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M014",
+        "M023"
+      ],
+      "storage": "内存（场景运行时；file:/ 双击即开）",
+      "tested": "2026-12-19 无头 Edge file:/ 验收 11/11（图鉴/初始视图/单步索敌追击攻击/技能冷却/受伤眩晕中毒/插槽启用/死亡掉落/切换骷髅双技能/训练木桩站桩；0 控制台报错）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M014",
+      "code": "M014",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "game-registry/modules.json（来源项目源码登记）",
+      "language": "JavaScript",
+      "storage": "静态怪物定义表（图鉴）",
+      "fit": "core",
+      "implemented": [
+        "怪物静态定义结构（id / name / hp / speed / ai / damage → max_health / move_speed / ai / attack）",
+        "怪物图鉴按 id 管理静态定义、实例按 def_id 引用",
+        "定义与运行时实例分离"
+      ],
+      "took": "把怪物静态数据与图鉴抽成 EnemyCatalog（monster.catalog）；规格字段兼容原字段 hp/speed/damage，并补充 aggro_range / attack_range / attack_cooldown / patrol_radius / skills / loot 以支撑完整敌人模板。"
+    },
+    {
+      "module_id": "local:暗潮地牢/M023",
+      "code": "M023",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "game-registry/modules.json（来源项目源码登记）",
+      "language": "JavaScript",
+      "storage": "运行时行为状态（monster_id / state / vx / vy）",
+      "fit": "core",
+      "implemented": [
+        "怪物行为状态字段 monster_id / state / vx / vy",
+        "移动、追击、攻击的行为状态流转",
+        "速度分量输出"
+      ],
+      "took": "状态机规范为 idle / patrol / chase / attack / stunned / dead；monster.ai 兼容原字段并扩展 facing / target_id / intent；AI 只输出意图，默认无碰撞直线位移兜底，可关 auto_move 接外部碰撞/寻路。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [
+    {
+      "module_id": "local:暗潮地牢/M021",
+      "reason": "状态效果定义留给 status 插槽（combat.status）按需绑定；核心只维护通用状态列表与晕眩计时"
+    },
+    {
+      "module_id": "local:暗潮地牢/M025",
+      "reason": "关卡导演 / 刷怪波次 / 关卡节奏留在敌人模块之外，不由敌人模板负责"
+    },
+    {
+      "module_id": "local:暗潮地牢/M031",
+      "reason": "已归属 GM003 unit.stats；本模板只提供 stats 插槽供按需绑定，不重复实现属性公式"
+    },
+    {
+      "module_id": "local:暗潮地牢/M029",
+      "reason": "奖励掉落表留给 loot 插槽（loot.table）按需绑定；核心死亡只发 loot_requested 事件"
+    }
+  ],
+  "gaps": [
+    "不包含碰撞体 / 受击盒 / 寻路 / 无敌帧：2D 碰撞走 grid.collision 插槽，寻路与物理留给外部模块",
+    "不包含伤害公式、掉落物实例化与拾取、计分、音效播放：核心只发 enemy_attack / loot_requested / died 等事件",
+    "不含关卡刷怪、波次、难度节奏：留在 M025 关卡导演",
+    "敌人技能默认全部自动释放；手动技能/复杂技能编排由外部消费技能定义后接战斗模块，不在本模板核心内",
+    "首个通用敌人包只做 2D 平面位置与直线追击；3D 寻路、飞行高度、群体仇恨/阵型留待后续扩展"
+  ],
+  "created_at": 1797663821975,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM005",
+    "manifest": "GM005/module.json",
+    "module_id": "generic:enemy-character",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM005/standard/python/main.py",
+      "ui": "GM005/standard/web/index.html"
+    },
+    "tests": "GM005/tests/test_enemy_character.py",
+    "tested": {
+      "python_unittest": "39/39",
+      "js_core": "30/30",
+      "manifest_gate": "ModulePackageManager.validate_manifest errors=[]；enrich_item pluggable=true、readonly=true",
+      "web": "无头 Edge file:/ 11/11（图鉴、初始视图、单步索敌追击攻击、技能冷却、受伤眩晕中毒、插槽启用、死亡掉落、切换骷髅双技能、训练木桩站桩；0 控制台报错）"
+    },
+    "status": "verified",
+    "platform_catalog": "wired（AssemblyManager._catalog_modules 自动发现 模块包/通用模块/GM*/module.json，目录条目 key=generic:GM005、source=generic、game_name=通用模块、pluggable=true、readonly=true）"
+  }
+}

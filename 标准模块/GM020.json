@@ -1,0 +1,539 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:enemy-behavior",
+  "code": "GM020",
+  "name": "GM020 怪物感知与行为",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "怪物",
+    "移动AI",
+    "核心底座"
+  ],
+  "version": "0.3.0",
+  "status": "verified",
+  "provides": [
+    "enemy.behavior",
+    "enemy.behavior.view"
+  ],
+  "requires": [],
+  "summary": "GM020 怪物感知与行为 v0.3.0 标准包（完整 P0+P1）：提供 enemy.behavior / enemy.behavior.view 接口（IF-063 / IF-064），纯数据 2D 行为决策内核。P0 支持主动 / 被动怪、none / radius / route 三种巡逻（pingpong / loop）、警戒半径与反应延迟 alert_delay、追击半径、脱战半径 leash_radius、丢失宽限 forget_delay、攻击范围提示 in_attack_range、阵营 / 存活过滤、受击挑衅 on_damaged、强制目标 force_target、清除目标 clear_target、死亡终态 mark_dead；v0.2 P1 子集支持视锥视野 perception（circle / cone + fov_degrees + requires_los + 朝向 facing + set_facing + set_los_provider 遮挡槽）、仇恨表 threat_table（add_threat / get_threat_table / on_damaged(amount) / force_target 自动威胁 / 衰减 / switch_ratio 目标切换 / threat_changed 事件）、群体呼叫 social_aggro（自动或受击 / 强制目标时发 call_for_help 唤醒附近同队同伴进入追击）；v0.3.0 完整 P1 新增：听觉与潜行（perception.hearing_radius，目标 noise_level / stealth，有效听觉半径 = hearing_radius * noise_level / (1 + stealth)，忽略 FOV/LOS）、investigate / search 搜索状态（search.enabled / duration，noise_heard / search_started / search_finished 事件，追击失联按 last_known_position 转调查或搜索）、目标优先级槽（set_target_selector，nearest / lowest_hp / highest_threat / tag_priority，目标 hp / tags / priority 字段）、Boss 阶段 set_profile(behavior_id, profile_id, options={phase_tag}) 与 profile_switched 事件、完整状态快照 export_snapshot / import_snapshot（schema=gameplug.enemy_behavior_snapshot/1.0，严格字段级校验、失败零副作用）、巡逻路点到达事件 patrol_waypoint_reached（单次去重）、寻路槽 set_path_provider(provider) 输出 decision.path（不自行寻路）。输出 8 状态（idle / alert / patrol / investigate / search / chase / return / dead）与统一决策对象（mode / move_goal / speed_kind / reason / distance_* / path），只发移动意图与 15 类事件，由宿主移动角色并回写 set_position。内置 4 个默认档案（主动骷髅、主动精英骷髅、被动蝙蝠、训练木桩）与旧怪物定义映射 from_legacy_monster / from_legacy_behavior；21 个失败码且运行期失败零副作用；Python 71 项 / JS 70 项测试双核同口径（含 Python/JS demo_run 逐键对拍），附原生 Canvas 演示页（13 档案 / 11 实例、v0.3.0 完整 P1 实验室：听觉潜行 / 目标优先级 / Boss 阶段 / 快照往返 / 巡逻路点 / 寻路槽）与 GM005 / GM021 / GM022 / GM007 适配边界。不做真实寻路 / 碰撞 / 伤害 / 动画 / 渲染 / 真实时钟 / 持久化 / 联机 / 3D；requires=[]。",
+  "when_to_use": [
+    "2D / 2.5D ARPG、地牢、动作或射击游戏需要统一的怪物巡逻 / 警戒 / 主动被动 / 追击 / 脱战 / 回家模板，而不是每个怪物手写 AI",
+    "需要主动怪与被动怪共用一套档案：主动怪在 alert_radius 发现目标 → alert_delay → chase；被动怪发现只 alert 提醒、不凭视野进 chase，仅被 on_damaged 或 force_target 或噪音调查后看见目标才追",
+    "需要可配置警戒距离 alert_radius、追击距离 chase_radius、脱战距离 leash_radius、攻击范围 attack_range、反应延迟 alert_delay、丢失宽限 forget_delay、听觉半径 perception.hearing_radius，并以 6 位小数稳定输出距离 / 计时",
+    "需要视锥视野：perception.shape=cone + fov_degrees + facing / set_facing，并按地图墙体通过 set_los_provider 注入 LOS 遮挡判断",
+    "需要听觉与潜行：目标快照 noise_level / stealth，有效听觉半径 = hearing_radius * noise_level / (1 + stealth)，听到噪音发 noise_heard 并进入 investigate → search → return，忽略 FOV 与 LOS，被动怪也会响应噪音",
+    "需要调查与搜索：search.enabled / duration 开启后，追击丢失目标且有 last_known_position 时先走 investigate / search（search_started / search_finished），search.enabled=false 保持旧 P0 行为",
+    "需要目标优先级槽：set_target_selector 支持 nearest / lowest_hp / highest_threat / tag_priority 四种模式（目标快照 hp / tags / priority），按实例覆盖档案默认选择器",
+    "需要 Boss 多阶段：set_profile(behavior_id, profile_id, options={phase_tag}) 运行期切档案与阶段标记，保留位置 / 朝向 / id，清空目标 / 仇恨 / 计时器并发 profile_switched",
+    "需要状态快照：export_snapshot(behavior_id?) / import_snapshot(snapshot) 纯数据往返，schema=gameplug.enemy_behavior_snapshot/1.0，严格字段校验、失败 invalid_snapshot + field 零副作用",
+    "需要巡逻路点事件：patrol_waypoint_reached{index, goal, mode, wait_seconds} 首次到点触发一次，供宿主做巡逻检查点 / 开门 / 音效",
+    "需要仇恨表：threat_table 开启后按受击 / force_target / add_threat 累计威胁，tick 按 decay_per_second 衰减，超过 switch_ratio 切换到更高威胁目标并按 threat_changed / target_acquired(reason=threat) 通知宿主",
+    "需要群体呼叫：social_aggro 开启后，锁定 / 受击 / 强制目标时发 call_for_help 并自动唤醒半径内同队同伴进入追击",
+    "需要寻路槽：宿主 set_path_provider(provider) 注入路径回调，决策对象输出只读 decision.path（最多 512 个有效点），核心不自行寻路 / A*",
+    "需要巡逻模板：none 待机 / radius 围绕 home 半径往返 / route 路径点 pingpong 或 loop，支持每点等待 wait_seconds 与 start_index",
+    "需要宿主解耦：GM020 只输出决策 move_goal / speed_kind / in_attack_range / path，宿主负责移动、碰撞、限位与 LOS 几何判断并每帧 set_position 回写；不绑死物理引擎或渲染",
+    "需要把行为给 GM021 动作状态机与 GM022 攻击判定：按 decision.mode / speed_kind 播放 idle / walk / run / investigate / search / attack；in_attack_range=true 时宿主打开 GM022 攻击窗口；GM007 伤害结果回调 on_damaged(id, attacker, amount) 触发挑衅与仇恨",
+    "需要事件与只读视图给调试 / 表现 / 日志：15 类事件队列、get_view / list_views / get_decision / get_summary，事件统一 {type, revision, behavior_id, payload} 信封，max_events 满丢最旧",
+    "需要旧怪配置迁移：from_legacy_monster 把旧 ai=chaser|dummy + aggro_range + patrol_radius + attack_range 映射为 active / passive 档案，from_legacy_behavior 生成 init 供宿主 create_behavior",
+    "需要 Python 后端与 JS 前端同口径：同一档案、目标快照与 dt 序列得到一致决策 / 事件 / 摘要（容差 1e-9），并能 file:/ 打开 Canvas 演示页真实操作验收"
+  ],
+  "when_not_to_use": [
+    "移动角色 / 碰撞 / 避障 / 几何寻路 / 地形阻挡：归宿主 / GM008 / 物理层；GM020 只输出 move_goal 与 speed_kind，并只调用宿主注入的 set_path_provider 获取路径点，不自行寻路",
+    "视线遮挡几何求交：GM020 只保留 set_los_provider 槽位并调用宿主回调，不在核心做射线 / 地形求交（由宿主 / GM008 / 物理层提供）",
+    "伤害 / 血量 / 护盾 / 暴击 / 击退 / 死亡结算：归 GM007 / GM004 / GM005；GM020 只提供 on_damaged / mark_dead 行为入口，不扣血、不判命中",
+    "动作状态机 / 动作帧窗口 / 动画播放 / 受击硬直 / 无敌霸体：归 GM021 / GM018；GM020 只发行为意图，不切动画、不发帧事件",
+    "技能冷却 / 资源 / 技能效果与 Boss 技能循环：归 GM006 / GM013；GM020 的 set_profile 只切行为档案与 phase_tag，不释放技能",
+    "渲染 / 怪物美术素材 / 血条 / 飘字 / 音效 / 镜头：归宿主 / GM018 / GM009；GM020 无 Canvas / DOM 依赖",
+    "持久化存档 / 联机：export_snapshot / import_snapshot 只做内存状态纯数据往返，不写 localStorage、存档或网络；中立怪 / 召唤物 / 编队保持 / 阵营外交关系未提供",
+    "3D 感知 / 射线检测 / 服务端帧同步预测补偿：当前未提供或归后续扩展 / 网络层",
+    "UI 面板 / 输入监听 / 真实时钟 / 随机数：归宿主或对应模块；GM020 全部内存对象、无 localStorage / 网络 / 真实时钟 / 随机数"
+  ],
+  "contract": {
+    "interface": "enemy.behavior / enemy.behavior.view 由 GM020 提供，requires=[]；核心不依赖 GM001–GM022；宿主登记 EnemyProfile 并创建行为实例，每帧传入 dt 与目标快照（玩家 / 其他单位，含 noise_level / stealth / hp / tags / priority）调用 tick，按返回决策移动怪物并回写 set_position；宿主可注入 set_los_provider 提供视线遮挡判断、注入 set_path_provider 提供路径点、通过 set_facing 同步朝向；GM005 负责敌人实体位置与存活并调用 mark_dead；GM021 按决策 mode / speed_kind / in_attack_range 播放动作；GM022 在 in_attack_range=true 时做几何命中；GM007 伤害结果回调 on_damaged(id, attacker, amount) 处理挑衅与仇恨；GM006 / 剧情可调用 force_target、set_profile、set_target_selector",
+    "interface_fields_ref": "game-registry/interfaces.json IF-063、IF-064",
+    "core_capabilities": [
+      "构造与配置：create_enemy_behavior_system(config?) 严格校验 6 个顶层字段（schema=gameplug.enemy_behavior_config/1.0 / max_profiles=64 / max_behaviors=512 / max_events=512 / arrive_epsilon=2.0 / strict_unknown_fields=true）；非法配置抛 EnemyBehaviorError(code=invalid_config, field, detail)；运行期失败返回 {ok:false, error, field?, message?} 且零副作用（仅 tick 失败累加 tick_calls / failed_ticks）",
+      "EnemyProfile 登记：register_profile(raw) 校验 id / name / initiative(active|passive) / alert_radius>0 / chase_radius(默认 1.5*alert 且 >=alert) / leash_radius(null 或 >=alert) / attack_range(null 或 >0) / alert_delay>=0 / forget_delay>=0 / provoke_on_damage=true / team(null|str，空串归一 null) / patrol{none|radius|route, radius, route<=256 点, loop pingpong|loop, wait_seconds, start_index} / perception{shape circle|cone, fov_degrees(0,360], requires_los, hearing_radius>=0 默认 0} / threat_table{enabled, decay_per_second>=0, switch_ratio>=1.0, max_entries 1..256} / social_aggro{enabled, radius>0 when enabled} / search{enabled 默认 false, duration 默认 2.0 >0} / target_selector{mode, tag_order} / phase_tag(非空字符串或 null) / tags[] / meta{}；重复 duplicate_profile、上限 profile_limit_reached；严格模式拒绝未知字段",
+      "行为初始化 create_behavior(init)：严格字段 id / profile_id / home / position? / facing? / meta?；home 与 position 仅 {x,y} 有限数；facing 为非零向量自动归一化（默认 (1,0)，非法 invalid_facing）；id 重复 behavior_exists、profile 未知 unknown_profile、上限 behavior_limit_reached；初始有巡逻→patrol（radius 目标 home.x+radius,home.y；route 目标 route[start_index]，dir=1），否则 idle",
+      "感知候选（P0+P1）：目标快照 {id,x,y,alive=true,team=null|str,meta={},stealth>=0,noise_level>=0,tags=[],priority=0,hp=null|>=0} 严格校验（重复 id / 非数组 / 非法字段值 invalid_target）；视野候选跳过 alive=false、id==behavior.id、同非空 team；距离 <= alert_radius+EPS 且通过 perception 判定（circle 360° 或 cone 按 facing ± fov_degrees/2 点积判定；requires_los=true 时调用 provider，假值 / 异常视为遮挡）；再按有效目标优先级槽选中并赋值 target_id；chase 中不因朝向背对丢失当前目标",
+      "主动怪：base 发现候选 → alert + alerted(will_engage=true)，alert 当帧不扣 alert_delay；后续 tick 倒计时，到期锁定 chase + target_acquired(sighted)；alert 中每帧重选最近候选（切换重设计时并同帧扣 dt；候选消失回 base alert_lost）；alert_delay<=EPS 同帧直接锁定；进入 chase 时若 social_aggro 开启自动呼叫同伴",
+      "被动怪：new candidate 且 alert_delay>0 → alert + alerted(will_engage=false)，决策 alert/alert_waiting（不移动、不锁定目标）；超时 alert_timeout 回 base 并保留 noticed_target_id，未离开 alert_radius 不重复提醒；alert_delay=0 仅发一次 alerted(will_engage=false) 留在 base；被动怪永不凭视野 chase，只能 on_damaged / force_target",
+      "追击与丢失：目标 dead → target_lost(target_dead)；启用 leash 且 dist(position,home)>leash_radius+EPS → leash_exceeded + out_of_leash；dist(target)>chase_radius 时累计 lost_elapsed，forget_delay<=EPS 或 lost_elapsed>=forget_delay-EPS 丢失 out_of_chase_range，否则 target_lost_wait；目标缺失超时 target_missing；回到 chase 半径重置 lost_elapsed；攻击范围判定 in_attack_range（reason=in_attack_range, move_goal=null, speed_kind=chase），否则 chase_target 走向目标位置；threat_table 开启时 chase 开始按威胁表与 switch_ratio 判定目标切换",
+      "仇恨表（P1）：threat_table.enabled 时受击 on_damaged(amount 默认 1.0) / force_target(自动 +1.0 reason=forced) / add_threat 累计威胁并发 threat_changed；tick(dt>0) 按 decay_per_second*dt 衰减、<=EPS 删除；chase 中按 (-threat, target_id) 表选有效候选，v>cur+EPS 且 v+EPS>=cur*switch_ratio 才切换并发 target_acquired(reason=threat, previous_target_id)，等值不切；脱战 / clear_target / mark_dead 清空表",
+      "群体呼叫（P1）：social_aggro.enabled 且 chase 中当前目标未呼叫过时，遍历同队 / 存活 / 非自身 / 距离<=radius 的实例（按 id 升序）；已追同目标者仅计入 helpers，其余置 chase、同步目标与 last_known_position，发 state_changed(called_for_help) + alerted + target_acquired(called_for_help)；呼叫者追加 call_for_help{caller_id,target_id,radius,helpers}；help_called_for 避免同目标重复呼叫，新目标 / 失去目标 / 清空后复位",
+      "回家与巡逻：丢失统一事件序 target_lost → state_changed(chase→return) → return_started（leash 最前多 leash_exceeded）；return 下一 tick 到达 home（<=arrive_epsilon）→ home_reached → state_changed(return→patrol|idle) 并重置巡逻进度；radius 到点翻转 dir，route pingpong / loop 推进，wait_seconds 等待 patrol_wait（goal/speed=null），单点 route 永久 hold",
+      "控制与生命周期：set_position 回写位置（revision+1、不发事件）；set_facing 设置非零朝向向量；set_los_provider 注入 / 清空视线回调（非法 invalid_los_provider）；on_damaged 挑衅（provoke_disabled / out_of_leash 不增 revision，threat_table 开启时先累计威胁并可能发 threat_changed）；force_target 强制目标（threat_table 开启自动加 threat + call_for_help）；add_threat / get_threat_table；clear_target 清除目标回 return；mark_dead 死亡终态；reset_runtime 保留档案 / LOS provider / path provider，reset 全清",
+      "双核与失败码：Python 标准库与 JS UMD 同口径，距离/计时输出 6 位小数（EPS=1e-9）；tick dt=0 不推进计时器/tick_count，仅事件或状态变化时递增 revision；事件信封 {type,revision,behavior_id,payload}（无 seq），15 类事件，max_events 溢出丢最旧并计 dropped_events；21 个失败码 invalid_config / invalid_profile / duplicate_profile / unknown_profile / profile_limit_reached / invalid_behavior / behavior_exists / unknown_behavior / invalid_position / invalid_target / invalid_dt / behavior_dead / invalid_legacy_definition / behavior_limit_reached / invalid_facing / invalid_los_provider / invalid_threat / invalid_selector / invalid_snapshot / invalid_phase_tag / invalid_path_provider",
+      "听觉与潜行（v0.3.0）：perception.hearing_radius>=0（默认 0）；目标 noise_level>=0、stealth>=0（默认 0）；有效听觉半径 = hearing_radius * noise_level / (1 + stealth)；只响应非己方、存活、非自身且通过有效半径判定的噪音，忽略 FOV 与 LOS；发出 noise_heard{target_id,position,distance,noise_level,stealth,effective_range}，state_changed → investigate / investigate_noise，朝声源位置移动（已在到达半径内直接 search）；investigate 中再次听到更新声源；看到可见目标按主动 / 被动规则转 alert / chase / noticed",
+      "搜索状态（v0.3.0）：search{enabled:false,duration:2.0}；investigate 到达声源后若 search.enabled 转 search（发 search_started{position,duration}，reason=search_started），计时 search_remaining 到期发 search_finished{position,duration}，state_changed(search→return, reason=search_timeout) + return_started{reason:search_timeout} 回 home；search.enabled=false 时 investigate 到达后直接回 return；search 中看到可见目标按主动 / 被动 / 仇恨 / 呼叫规则处理，再次听到噪音更新声源并重置计时；追击因 out_of_chase_range / target_missing 丢失且存在 last_known_position 且 search.enabled=true 时先 target_lost，再转 investigate（reason=search_last_known）或直接 search；out_of_leash / target_dead / clear_target 仍直接 return",
+      "目标优先级槽（v0.3.0）：set_target_selector(behavior_id, selector) 运行期覆盖（selector 支持模式字符串或 {mode, tag_order}；None 清除覆盖；非法 invalid_selector，未知 unknown_behavior，死亡 behavior_dead）；档案 target_selector{mode: nearest|lowest_hp|highest_threat|tag_priority, tag_order: []}，tag_priority 要求非空 tag_order；排序键：nearest 距离/id，lowest_hp 有 hp 优先且 hp 低/距离/id（无 hp 排最后），highest_threat 仇恨表值高/距离/id，tag_priority tag_order 名次/-priority/距离/id；视图增加 target_selector",
+      "Boss 阶段 set_profile（v0.3.0）：set_profile(behavior_id, profile_id, options=None)，未知档案 unknown_profile、死亡 behavior_dead；options 仅允许 phase_tag（非空字符串或 None，否则 invalid_phase_tag；未知字段 invalid_profile）；保留 id/home/position/facing/meta/revision/tick_count，按新档案重置状态 / 目标 / 仇恨 / 计时器 / 巡逻进度并清空 selector_override，phase_tag 写入实例；发 profile_switched{from_profile_id,to_profile_id,phase_tag,from_state,to_state}，状态变化时再发 state_changed(reason=profile_switched)；视图增加 phase_tag",
+      "快照导入导出（v0.3.0）：export_snapshot(behavior_id=None) 返回纯数据 {schema:'gameplug.enemy_behavior_snapshot/1.0', version, revision, profiles[], behaviors[]}（指定 id 时只导出该实例但带全部 profiles；未知 behavior_id 返回 unknown_behavior）；import_snapshot(snapshot) 严格校验 schema / 允许字段 / profiles 重新归一化与重复 id / behaviors 27 个 SNAPSHOT_BEHAVIOR_KEYS 必填且不得有未知字段 / 类型与引用 / 数量上限，失败统一 invalid_snapshot + field 且零副作用；成功替换 profiles/behaviors、清空事件与计数器、保留 _los_provider 与 _path_provider，返回 {ok, profile_count, behavior_count, revision}",
+      "巡逻路点事件（v0.3.0）：route 巡逻首次到达当前路点时发 patrol_waypoint_reached{index, goal, mode:'route', wait_seconds}，实例 patrol_reached 标记去重；单点 route 也只触发一次；推进下一路点 / 离开巡逻 / alert / chase / return / dead / set_profile 时重置 patrol_reached",
+      "寻路槽（v0.3.0）：set_path_provider(provider)（callable 或 None，否则 invalid_path_provider）；_compute_path 调用 provider(behavior_id, position, goal) 返回只读路径点，异常或非数组返回 []，只保留含有限 x/y 的 dict 点（最多 512）；decision 新增 path（无 provider 或 move_goal=null 时为 null）；reset() 清空 path provider，reset_runtime() 保留"
+    ],
+    "states": [
+      {
+        "name": "idle",
+        "note": "无巡逻配置（patrol.mode=none）的初始 base；发 idle 决策，move_goal=null"
+      },
+      {
+        "name": "patrol",
+        "note": "有 radius / route 巡逻时的 base；patrol_move 走向航点或 patrol_wait 等待；被主动 / 被动 alert 打断时保留进度，回家后重置"
+      },
+      {
+        "name": "alert",
+        "note": "主动怪发现候选后的反应状态（倒计时到锁定 chase）；被动怪发现后的提醒状态（超时回 base 且不追）；决策 alert / alert_waiting，move_goal=null"
+      },
+      {
+        "name": "chase",
+        "note": "锁定唯一目标追击：攻击范围外 chase_target 走向目标，范围内 in_attack_range 停下交给 GM021 / GM022；丢失宽限 target_lost_wait；超 leash 或目标失效转 return"
+      },
+      {
+        "name": "return",
+        "note": "脱战 / 清除目标 / 目标失效后返回 home；decision return / return_home / speed_kind=return；下一 tick 到达 home 触发 home_reached 并恢复 patrol 或 idle"
+      },
+      {
+        "name": "dead",
+        "note": "mark_dead 后的终态；tick 直接返回 dead 决策，不变更 revision / tick_count / 事件；on_damaged / force_target 返回 behavior_dead"
+      },
+      {
+        "name": "investigate",
+        "note": "v0.3.0：听到噪音 / 追击失联后前往声源或 last_known_position；到达后按 search.enabled 进入 search 或直接 return"
+      },
+      {
+        "name": "search",
+        "note": "v0.3.0：在声源位置搜索 search.duration 秒；到期发 search_finished 并进入 return；期间可被可见目标 / 新噪音打断"
+      }
+    ],
+    "slots": [
+      {
+        "name": "enemy.behavior",
+        "note": "EnemyProfile 登记 / 行为实例创建 / tick 推动状态机 / 感知（视野 + 听觉潜行）/ 追击脱战 / 调查搜索 / 目标优先级槽 / 巡逻路点与寻路槽 / set_profile / 快照导入导出 / on_damaged 挑衅 / force_target / clear_target / mark_dead / set_position"
+      },
+      {
+        "name": "enemy.behavior.view",
+        "note": "决策对象（含 path）/ BehaviorView（含 target_selector / phase_tag / search 计时）/ 八状态摘要 / 15 类事件队列 / get_view / list_views / get_decision / get_summary / drain_events"
+      }
+    ],
+    "operations": [
+      "create_enemy_behavior_system(config?) / create_default_profiles() / reset() / reset_runtime()",
+      "register_profile / get_profile / list_profiles / has_profile / remove_profile",
+      "create_behavior / get_behavior / list_behaviors / get_view / list_views / get_decision",
+      "tick(id, dt, targets?) / set_position(id, {x,y})",
+      "set_facing(id, {x,y}) / set_los_provider(provider) / add_threat(id, target_id, amount?, reason?) / get_threat_table(id)",
+      "on_damaged(id, attacker, amount?) / force_target(id, target) / clear_target(id, reason?) / mark_dead(id)",
+      "drain_events() / get_summary()",
+      "from_legacy_monster(monsterDef, options?) / from_legacy_behavior(monsterDef, options?)",
+      "set_target_selector(id, selector?) / set_profile(id, profile_id, options?) / set_path_provider(provider)",
+      "export_snapshot(id?) / import_snapshot(snapshot)"
+    ],
+    "events": [
+      "state_changed",
+      "alerted",
+      "target_acquired",
+      "target_lost",
+      "provoked",
+      "leash_exceeded",
+      "return_started",
+      "home_reached",
+      "threat_changed",
+      "call_for_help",
+      "noise_heard",
+      "search_started",
+      "search_finished",
+      "patrol_waypoint_reached",
+      "profile_switched"
+    ],
+    "event_envelope": "事件信封 {type, revision, behavior_id, payload}（无 seq）；同 tick 事件共享系统 revision；payload 深拷贝；失败无事件；drain_events 清空队列并返回深拷贝；max_events 溢出丢最旧并计 dropped_events；v0.3.0 新增 noise_heard{target_id,position,distance,noise_level,stealth,effective_range}、search_started{position,duration}、search_finished{position,duration}、patrol_waypoint_reached{index,goal,mode,wait_seconds}、profile_switched{from_profile_id,to_profile_id,phase_tag,from_state,to_state}",
+    "data_model": {
+      "config_schema": "gameplug.enemy_behavior_config/1.0",
+      "enemy_behavior_view_schema": "gameplug.enemy_behavior_view/1.0",
+      "states": [
+        "idle",
+        "alert",
+        "patrol",
+        "investigate",
+        "search",
+        "chase",
+        "return",
+        "dead"
+      ],
+      "initiatives": [
+        "active",
+        "passive"
+      ],
+      "patrol_modes": [
+        "none",
+        "radius",
+        "route"
+      ],
+      "patrol_loops": [
+        "pingpong",
+        "loop"
+      ],
+      "event_types": [
+        "state_changed",
+        "alerted",
+        "target_acquired",
+        "target_lost",
+        "provoked",
+        "leash_exceeded",
+        "return_started",
+        "home_reached",
+        "threat_changed",
+        "call_for_help",
+        "noise_heard",
+        "search_started",
+        "search_finished",
+        "patrol_waypoint_reached",
+        "profile_switched"
+      ],
+      "fail_reasons": [
+        "invalid_config",
+        "invalid_profile",
+        "duplicate_profile",
+        "unknown_profile",
+        "profile_limit_reached",
+        "invalid_behavior",
+        "behavior_exists",
+        "unknown_behavior",
+        "invalid_position",
+        "invalid_target",
+        "invalid_dt",
+        "behavior_dead",
+        "invalid_legacy_definition",
+        "behavior_limit_reached",
+        "invalid_facing",
+        "invalid_los_provider",
+        "invalid_threat",
+        "invalid_selector",
+        "invalid_snapshot",
+        "invalid_phase_tag",
+        "invalid_path_provider"
+      ],
+      "default_templates": [
+        "skeleton_active",
+        "skeleton_elite_active",
+        "cave_bat_passive",
+        "training_dummy_static"
+      ],
+      "template_count": 4,
+      "default_config": {
+        "schema": "gameplug.enemy_behavior_config/1.0",
+        "max_profiles": 64,
+        "max_behaviors": 512,
+        "max_events": 512,
+        "arrive_epsilon": 2.0,
+        "strict_unknown_fields": true
+      },
+      "decision_fields": [
+        "id",
+        "profile_id",
+        "mode",
+        "target_id",
+        "alert_target_id",
+        "move_goal",
+        "in_attack_range",
+        "speed_kind",
+        "reason",
+        "distance_to_target",
+        "distance_from_home",
+        "path",
+        "revision",
+        "tick_count"
+      ],
+      "defaults_units": "dt / alert_delay / forget_delay / wait_seconds / search.duration / search_remaining 秒；alert_radius / chase_radius / leash_radius / attack_range / perception.hearing_radius / social_aggro.radius / home / position / facing 世界单位；距离与计时输出 6 位小数（_r6）；EPS=1e-9",
+      "decision_semantics": "mode∈idle/alert/patrol/investigate/search/chase/return/dead；speed_kind∈patrol/chase/return/null（investigate / search 使用 patrol 档并给 move_goal）；攻击范围外 chase_target→move_goal=目标坐标；in_attack_range→move_goal=null；宽限 target_lost_wait→move_goal=last_known_position；return_home→move_goal=home；provoked/forced 为 on_damaged/force_target 初始决策 reason；v0.3.0 decision 新增 path（set_path_provider 注入且 move_goal 非空时为只读路径点数组，否则 null），view 新增 target_selector / phase_tag / timers.search_remaining；threat 切换 target_acquired.reason=threat；群体呼叫 reason=called_for_help",
+      "event_order": "主动发现 [state_changed(base→alert,alerted), alerted(will_engage:true), (到期) state_changed(alert→chase,sighted), target_acquired(sighted)]；丢失 [target_lost, state_changed(chase→return), return_started]（leash 前加 leash_exceeded；search 开启时超追击半径 / 目标缺失先转 investigate/search，不直接 return）；回家 [home_reached, state_changed(return→resumed,home_reached)]；噪音 [noise_heard, state_changed(base→investigate,noise_heard), 到达后 state_changed(investigate→search,search_started)? / search_started{position,duration}, 到期 search_finished{position,duration}, state_changed(search→return,search_timeout), return_started(search_timeout)]；Boss 切阶段 [profile_switched{...}, (状态变化时) state_changed(reason=profile_switched)]；巡逻到点 [patrol_waypoint_reached{index,goal,mode,wait_seconds}]",
+      "perception_shapes": [
+        "circle",
+        "cone"
+      ],
+      "threat_table_defaults": {
+        "enabled": false,
+        "decay_per_second": 0.0,
+        "switch_ratio": 1.2,
+        "max_entries": 16
+      },
+      "social_aggro_defaults": {
+        "enabled": false,
+        "radius": 0.0
+      },
+      "default_facing": {
+        "x": 1.0,
+        "y": 0.0
+      },
+      "view_fields_p1": [
+        "facing",
+        "threat_table",
+        "target_selector",
+        "phase_tag"
+      ],
+      "snapshot_schema": "gameplug.enemy_behavior_snapshot/1.0",
+      "target_snapshot_fields": [
+        "id",
+        "x",
+        "y",
+        "alive",
+        "team",
+        "meta",
+        "stealth",
+        "noise_level",
+        "tags",
+        "priority",
+        "hp"
+      ],
+      "target_selector_modes": [
+        "nearest",
+        "lowest_hp",
+        "highest_threat",
+        "tag_priority"
+      ],
+      "search_defaults": {
+        "enabled": false,
+        "duration": 2.0
+      },
+      "target_selector_defaults": {
+        "mode": "nearest",
+        "tag_order": []
+      },
+      "hearing_defaults": {
+        "hearing_radius": 0.0
+      },
+      "snapshot_behavior_keys": [
+        "id",
+        "profile_id",
+        "home",
+        "position",
+        "facing",
+        "state",
+        "target_id",
+        "alert_target_id",
+        "last_known_position",
+        "threat_table",
+        "help_called_for",
+        "alert_remaining",
+        "lost_elapsed",
+        "wait_remaining",
+        "search_remaining",
+        "patrol_index",
+        "patrol_dir",
+        "patrol_goal",
+        "patrol_reached",
+        "noticed_target_id",
+        "heard_target_id",
+        "phase_tag",
+        "selector_override",
+        "revision",
+        "tick_count",
+        "meta",
+        "last_decision"
+      ]
+    },
+    "storage_targets": [
+      "内存（profiles / behaviors / events / revision / tick_calls / failed_ticks / dropped_events / 统计计数）；export_snapshot 只返回纯数据对象，不持久化，不写 localStorage / 存档 / 网络；import_snapshot 失败零副作用",
+      "入参在登记 / 创建行为 / tick / on_damaged / force_target 后深拷贝隔离；get_* / list_* / drain_events / get_view / list_views 返回深拷贝"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "config": {
+        "schema": "gameplug.enemy_behavior_config/1.0",
+        "max_profiles": 64,
+        "max_behaviors": 512,
+        "max_events": 512,
+        "arrive_epsilon": 2.0,
+        "strict_unknown_fields": true
+      },
+      "coordinates": "世界坐标 x 右 y 下；距离 / 计时输出统一保留 6 位小数；EPS=1e-9",
+      "decision_fields": [
+        "id",
+        "profile_id",
+        "mode",
+        "target_id",
+        "alert_target_id",
+        "move_goal",
+        "in_attack_range",
+        "speed_kind",
+        "reason",
+        "distance_to_target",
+        "distance_from_home",
+        "path",
+        "revision",
+        "tick_count"
+      ],
+      "facing": {
+        "x": 1.0,
+        "y": 0.0
+      },
+      "snapshot_schema": "gameplug.enemy_behavior_snapshot/1.0",
+      "search": {
+        "enabled": false,
+        "duration": 2.0
+      },
+      "target_selector": {
+        "mode": "nearest",
+        "tag_order": []
+      },
+      "perception_hearing_radius": 0.0
+    },
+    "units": "dt / alert_delay / forget_delay / wait_seconds / search.duration / search_remaining 秒；alert_radius / chase_radius / leash_radius / attack_range / perception.hearing_radius / social_aggro.radius / home / position / facing 世界单位；距离与计时 6 位小数；EPS=1e-9",
+    "dependency": "requires=[]（核心不依赖 GM001–GM022）；宿主每帧喂目标快照并调用 tick，按决策移动怪物后 set_position；宿主可注入 set_los_provider / set_path_provider 与 set_facing；GM005 维护敌人实体并 mark_dead；GM021 按 mode / speed_kind 播放动作；GM022 在 in_attack_range=true 时做命中判定；GM007 伤害结果回调 on_damaged(id, attacker, amount)；GM006 / 剧情可用 force_target / set_profile"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM020/standard/python/main.py",
+      "exports": [
+        "EnemyBehaviorSystem",
+        "EnemyBehaviorError",
+        "create_enemy_behavior_system",
+        "create_default_profiles",
+        "from_legacy_monster",
+        "from_legacy_behavior",
+        "demo_run",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "STATES",
+        "INITIATIVES",
+        "PATROL_MODES",
+        "PATROL_LOOPS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "PERCEPTION_SHAPES",
+        "TARGET_SELECTOR_MODES",
+        "SNAPSHOT_SCHEMA"
+      ],
+      "from_modules": [
+        "M184"
+      ],
+      "storage": "内存对象；不落盘",
+      "tested": "2026-12-20 v0.3.0 Python unittest 71/71 通过（P0 48 项 + P1 23 项：视锥/朝向/LOS/仇恨表/群体呼叫 + 听觉潜行 / investigate.search / 目标优先级槽 / set_profile / 快照往返与严格校验 / 巡逻路点 / path_provider）；CLI --demo 可用（13 个确定性 cases：active / dummy / legacy / p1_boss / p1_fov / p1_hearing / p1_path / p1_patrol / p1_selector / p1_snapshot / p1_social / p1_threat / passive）"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM020/standard/web/gm020_enemy_behavior_core.js",
+      "exports": [
+        "EnemyBehaviorError",
+        "EnemyBehaviorSystem",
+        "create_enemy_behavior_system",
+        "createEnemyBehaviorSystem",
+        "create_default_profiles",
+        "createDefaultProfiles",
+        "from_legacy_monster",
+        "fromLegacyMonster",
+        "from_legacy_behavior",
+        "fromLegacyBehavior",
+        "demo_run",
+        "demoRun",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "STATES",
+        "INITIATIVES",
+        "PATROL_MODES",
+        "PATROL_LOOPS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "PERCEPTION_SHAPES",
+        "TARGET_SELECTOR_MODES",
+        "SNAPSHOT_SCHEMA"
+      ],
+      "from_modules": [
+        "M184"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 方法别名；不依赖 DOM，仅在浏览器挂载 window.GM020",
+      "tested": "2026-12-20 v0.3.0 Node 自测 70 passed / 0 failed（P0 49 项 + P1 21 项 + camelCase 别名 / 深拷贝 / 失败矩阵 / 新事件）；node tests/test_enemy_behavior_core.js 内置 --parity 与 Python demo_run 逐键对拍一致（容差 1e-9，0 diff，13 cases）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM020/standard/web/index.html",
+      "exports": [
+        "__gm020Demo"
+      ],
+      "from_modules": [
+        "M184"
+      ],
+      "storage": "演示宿主内存状态（自己的 EnemyBehaviorSystem 实例 + 玩家 / 陪练假人 bait + straw / warden 选择器候选 + 噪音源 + 11 怪物位置与 alive + 遮挡墙 LOS_WALL + 快照缓存 + 日志 + 特效计时）；无 localStorage / 网络请求 / 外部 CDN / 外部图片",
+      "tested": "2026-12-20 v0.3.0 真实 Edge CDP 31/31 通过（0 JS 异常 / 0 控制台 error）+ 15 张验收截图目检（含桌面、移动端 390×844 与完整 P1 实验室卡片）；覆盖 P0 回归、听觉 / 潜行噪音、investigate→search→return 事件链、四种选择器、Boss 双阶段、快照往返、巡逻路点、寻路槽、键盘 G/T/N 与 11 个实验室按钮"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "olistic/warriorjs/M184",
+      "code": "M184",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "libs/units/src/MeleeUnit.ts",
+      "language": "TypeScript",
+      "storage": "game-library/warriorjs/libs/units/src/MeleeUnit.ts（MeleeUnit：playTurn 内用 RELATIVE_DIRECTIONS.find 找 turn.feel(direction).getUnit() 的敌对未束缚单位后 turn.attack(direction)）",
+      "fit": "reference",
+      "implemented": [
+        "只读借鉴「敌对单位在自身感知范围内被发现后主动接敌」的单点思路，抽象为 initiative=active + alert_radius 警戒发现 → alert_delay 反应延迟 → chase 追击",
+        "只借鉴感知到接敌的因果顺序，不吸收 WarriorJS 回合制 Turn / feel 相邻格 / 方向枚举 / 单位攻击 / 束缚模型"
+      ],
+      "took": "概念级参考（MIT License，Copyright (c) 2015-present Matías Olivera，已保留许可与版权声明）；未复制任何源码、类名或数据结构；8 状态机、主动 / 被动差异、none/radius/route 巡逻、alert_delay / forget_delay / leash_radius、视锥/LOS/仇恨表/群体呼叫、听觉潜行/investigate.search/目标优先级槽/Boss set_profile/快照导入导出/巡逻路点事件/寻路槽、15 类事件、决策 / 视图 / 摘要、4 默认档案、legacy 映射、21 失败码、双核与 Canvas 演示页均为本包自研。PRD 原文引用的 local:暗潮试炼/M064 经核查其 behaviors.js 为武器行为（bullet/chain）而非怪物 AI，故不采用。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不移动角色 / 不做寻路 / 避障 / 碰撞 / 地形阻挡：归宿主 / GM008 / 物理层；GM020 只输出 move_goal / speed_kind / path（path 由宿主注入的 set_path_provider 提供，核心不自行寻路），宿主移动后 set_position 回写",
+    "视线遮挡只提供 set_los_provider 回调槽，不实现几何射线 / 地形求交（由宿主 / GM008 / 物理层提供）；默认 requires_los=false 时不做遮挡判断",
+    "听觉只按宿主目标快照 noise_level / stealth 计算有效半径，不主动扫描声源 / 音频 / 场景实体；潜行只作感知衰减系数",
+    "不算伤害 / 血量 / 护盾 / 击退 / 命中判定：归 GM007 / GM022 / GM005；GM020 只提供 in_attack_range 提示与 on_damaged / mark_dead 行为入口（on_damaged 的 amount 仅用于仇恨累计，不扣血）",
+    "不控制动作 / 动作帧窗口 / 动画播放：归 GM021 / GM018；GM020 只输出 mode / speed_kind / reason；Boss set_profile 只切档案与 phase_tag，不释放技能 / 不控制 Boss 技能循环",
+    "不做渲染 / 怪物美术 / 血条 / 飘字 / 音效 / 镜头：归宿主 / GM018 / GM009",
+    "不做持久化存档 / 联机 / 网络同步 / 3D / 骨骼；export_snapshot / import_snapshot 仅内存纯数据快照；不写 localStorage，不依赖真实时钟 / 随机数；中立怪 / 召唤物 / 编队保持 / 阵营外交 / 3D 感知 / 服务端预测补偿仍预留未做",
+    "v0.3.0 已实现：P0 全部 + P1 完整子集（视锥/LOS/朝向、仇恨表、群体呼叫、听觉/潜行、investigate/search、目标优先级槽、Boss set_profile、快照导入导出、patrol_waypoint_reached、path_provider 寻路槽）；原游戏源码与原模块不改；GM001–GM022 与未登记模块保持只读不改；M184 只作主动接敌概念参考"
+  ],
+  "created_at": 1797769925094,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM020",
+    "manifest": "GM020/module.json",
+    "module_id": "generic:enemy-behavior",
+    "schema": "gameplug.module/2.0",
+    "version": "0.3.0",
+    "entry": {
+      "logic": "GM020/standard/python/main.py",
+      "ui": "GM020/standard/web/index.html"
+    },
+    "tests": [
+      "GM020/tests/test_enemy_behavior_core.py",
+      "GM020/tests/test_enemy_behavior_core.js"
+    ],
+    "tested": {
+      "python_unittest": "71/71",
+      "js_core": "Node 70 passed / 0 failed + --parity 1/1（与 Python demo_run 容差 1e-9，0 diff，13 cases）",
+      "manifest_gate": "通过（ModulePackageManager.validate_manifest）",
+      "web": "真实 Edge CDP 31/31，0 JS 异常 / 0 console error，15 张截图目检",
+      "generic_validator": "通过（validate_generic_modules.py）",
+      "modules_validator": "通过（validate_modules.py）"
+    },
+    "status": "verified",
+    "platform_catalog": "通过（ModulePackageManager catalog / plan / graph_plan + 配方参数校验）",
+    "recipe": "game-registry/assembly-recipes/gm020-enemy-behavior.json"
+  }
+}

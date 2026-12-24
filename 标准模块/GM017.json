@@ -1,0 +1,358 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:camera-2d",
+  "code": "GM017",
+  "name": "GM017 摄像机",
+  "category": "表现",
+  "role": "表现",
+  "tags": [
+    "渲染表现",
+    "场景关卡"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "camera.control",
+    "camera.view",
+    "camera.cull"
+  ],
+  "requires": [],
+  "summary": "2D 镜头与视口裁剪通用模板（P0，纯数据内核）：以相机中心（base）为逻辑位置，统一管理 viewport、zoom、可见世界矩形 visible_rect、世界↔屏幕投影 render（scale=zoom、offset=viewport/2-effective*zoom）；支持 fixed / follow / manual / scripted 四种模式；follow 支持指数平滑、死区矩形（含 offset、目标在死区内不漂移）、构图 offset、瞬移吸附（teleport_distance，触发 camera_snapped）；bounds + bounds_behavior=clamp 按当前半视口逐轴夹紧，边界小于视口时该轴居中，命中轴合并发 camera_bounds_hit；set_zoom 严格范围校验（zoom_out_of_range）、zoom_by 夹紧、smooth 目标缩放与 tick 逼近；手动 set_position / pan_by（world/screen）不改 mode；cull_items 做闭区间 AABB 视口裁剪（always_visible、全局/单项 margin、输入顺序保持、整批失败零副作用）；只读 CameraView（gameplug.camera_view/1.0）、CameraSummary、7 类事件与 revision 版本号；Python / JS 双核同口径，附 Canvas 演示页。不绘制、不读时钟、不轮询实体、不改 GM009、不碰存档 / 输入 / UI / 相机拖拽；P1 效果 / 覆盖栈 / 像素对齐 / 视角预设统一返回 unsupported_feature。",
+  "when_to_use": [
+    "需要一个与渲染器解耦的 2D 镜头内核：宿主提供 viewport 像素尺寸，核心给出 visible_rect 与统一渲染投影参数 render{scale,offset_x,offset_y,center}",
+    "横版平台、俯视角动作、RPG、地图浏览等需要镜头平滑跟随目标，并希望用死区减少轻微抖动、用 teleport_distance 处理远距离跳转吸附",
+    "需要按关卡世界边界约束镜头，并在缩放变化时按当前半视口重新夹紧（边界比视口小时自动居中该轴）",
+    "需要严格的缩放范围控制：滚轮 / 按钮用 zoom_by 夹紧，过场 / 演出用 set_zoom(smooth:true) 让 tick 指数逼近目标缩放",
+    "需要手动自由视角：manual / scripted 模式下 set_position / pan_by（screen 坐标按 1/zoom 换算），fixed 模式保持当前位置",
+    "需要视口裁剪：把实体 / 地块 AABB 候选批量传入 cull_items，按闭区间相交返回保持输入顺序的 visible_ids，支持 always_visible 与全局/单项 margin",
+    "需要只读状态快照与事件流：get_view()（CameraView）、get_summary()、drain_events()，供渲染、调试覆盖层、UGC 回放、自动化测试同步",
+    "需要 Python 后端仿真与 JS 前端表现同口径：同一配置 / 操作 / dt 序列在双核得到一致结果（容差 1e-9）"
+  ],
+  "when_not_to_use": [
+    "实际绘制、Canvas / WebGL / SVG 图层、主题、粒子、光照、迷雾、动画状态机、音效：由渲染表现层或宿主负责",
+    "8 层绘制顺序、纵深视差、实体显示坐标插值、事件 cue：归 GM009 场景表现；GM017 不直接调用或修改 GM009，宿主可把 GM017 的 effective / zoom 或投影结果交给 GM009",
+    "场景静态定义、区域 / 障碍 / 传送门 / 实体运行时碰撞与交互：归 GM008 场景模块；GM017 不判定物理碰撞、不管理实体列表",
+    "存档槽、设置值、输入映射、UI 面板与 HUD：分别归 GM001 / GM014 / 输入模块 / GM015 / GM016 / HUD 模块",
+    "鼠标定点锚定缩放、zoom_to_fit、像素对齐 snap=integer、震屏 / offset / zoom pulse 效果、镜头模式覆盖栈、多目标优先级、前瞻 lookahead、空间索引裁剪：P1 预留，当前 P0 统一返回 unsupported_feature（snap=integer 配置创建返回 invalid_config）",
+    "旋转 / 斜投影 / 3D 相机 / CSS DPR 适配：GM017 只处理 2D 轴对齐视口与 zoom，不改设备像素比",
+    "实体锚点换算：CullItem.bounds 必须是左上角 + 宽高 AABB；中心点实体需由宿主先转成 x-w/2, y-h/2",
+    "把 GM017 当成持久化组件：核心状态全在内存，不写 localStorage / 存档 / 网络；事件队列需宿主每帧 drain"
+  ],
+  "contract": {
+    "interface": "camera.control / camera.view / camera.cull 由 GM017 提供，requires=[]；核心不硬依赖 GM008 / GM009 / GM001 / GM014 / GM016；宿主负责输入、渲染与每帧 set_target / tick / drain_events",
+    "interface_fields_ref": "game-registry/interfaces.json IF-054、IF-055、IF-056",
+    "core_capabilities": [
+      "构造与配置：create_camera(config?) 严格校验 12 个顶层字段及 follow / deadzone / offset / bounds 子字段；未知字段、null 非法字段、非有限数、越界、snap=integer 统一抛 CameraError(code=invalid_config, field)；无参用默认配置；创建不产生事件；reset() 回到创建时归一化配置",
+      "坐标系与投影：相机中心制；世界 x 右 y 下，视口原点左上；visible_rect.width=viewport.width/zoom，height=viewport.height/zoom，左上角=effective-width/2；world_to_screen=(p-effective)*zoom+viewport/2；screen_to_world 为逆变换；render{scale=zoom, offset_x=viewport.width/2-effective.x*zoom, offset_y=viewport.height/2-effective.y*zoom, center=effective}",
+      "跟随与死区：仅 follow 模式且存在 target 时执行；focus=target+follow.offset；死区中心=base+deadzone.offset，允许范围 cx±width/2、cy±height/2；focus 超出时 desired=base+(focus-最近死区边界)，否则 desired=base；0×0 死区等价 desired=focus；目标在死区内不会因 offset 逐帧漂移",
+      "指数平滑与瞬移：alpha=1-exp(-smoothing*dt)；smoothing=0 立即、dt=0 不改变值；teleport_distance>0 且 base 到 focus 欧氏距离大于阈值时本帧 base=desired 并记录 snapped；tick(dt) 校验有限且 >=0，成功即 tick_count+1（含 dt=0），同一次 tick 多个变化只 revision+1",
+      "缩放感知边界：clamp 且 bounds 非空时按 hw=viewport.width/(2*zoom)、hh=viewport.height/(2*zoom) 逐轴夹紧；bounds.width>=2*hw 时 base.x∈[bounds.x+hw, bounds.x+bounds.width-hw]，否则 base.x=bounds.x+bounds.width/2；y 同理；none 或 bounds=null 不约束；set_viewport / set_bounds / set_bounds_behavior / set_position / pan_by / set_zoom(立即) / tick 后均立即约束",
+      "边界命中语义：只有与操作前相比实际改变 base 才记 bounds_hit 并发 camera_bounds_hit（同一操作 x/y 合并为 axes:[x,y]，最多一条）；夹紧只是把越界请求拉回操作前原位时净状态不变、不记 bounds_hit、不发事件、不增 revision；带 last_bounds_hit 的后续有效 tick 会重置为本次命中轴",
+      "缩放：set_zoom 严格范围检查，越界返回 zoom_out_of_range；zoom_by(delta,{smooth}) 基于对应当前/目标缩放线性相加再夹紧到 [zoom_min,zoom_max]；smooth:false 立即设 zoom=target_zoom=value，发 camera_zoom_changed(reason=set)，随后按新半视口夹紧可追加 camera_bounds_hit；smooth:true 仅更新 target_zoom，发 camera_zoom_changed(reason=target)；tick 按 zoom_smoothing 指数逼近并在到达时发 camera_zoom_changed(reason=smoothing)；set_zoom_limits 要求正有限、min<=max 且当前 zoom 在范围内，否则 invalid_zoom",
+      "模式与目标：fixed 保持位置；follow 下一 tick 按目标驱动（无目标保持）；manual 仅命令改变；scripted 为宿主驱动被动模式（P0 行为等同 manual）；set_mode 同值无变化，变化发 camera_mode_changed{from,to}；set_target(null) 清除，对象校验 target_id 非空字符串与 x/y、可选 vx/vy 有限，未知字段忽略；target_id 变化（含 null↔非null）才 revision+1 并发 camera_target_changed{from_target_id,to_target_id}，同 ID 坐标更新不改 revision / 不发事件但下一 tick 使用新坐标；切换模式保留 target",
+      "手动自由镜头：set_position(x,y) 与 pan_by(dx,dy,{space}) 不改 mode；space=screen 时 world_delta=delta/zoom；立即 bounds 夹紧；净位置不变则 changed=false、不改 revision、不发事件；零位移不改 revision",
+      "视口裁剪：cull_items(items, options?) 校验顺序 invalid_items → invalid_margin → 逐项 invalid_item → duplicate_item_id；options.margin 省略或 null 用配置 cull_margin，显式 0 不留边；always_visible 直接入选；否则用 bounds 扩 item.margin 与 visible_rect 扩全局 margin 后的判定矩形做闭区间 AABB 相交（边界相接算可见）；visible_ids 严格保持输入顺序；空数组合法；返回 revision/rect/margin/visible_ids/visible_count/culled_count/total_count；成功 cull_count+1，纯查询不增 revision / 不发事件 / 不改输入",
+      "视图、摘要与事件：get_view() 返回 CameraView（gameplug.camera_view/1.0，含 schema/module_id/version/revision/mode/base/effective/zoom/target_zoom/viewport/visible_rect/target_id/bounds/bounds_hit/snap/render/effects）；get_summary() 返回 revision/mode/target_id/has_bounds/zoom/visible_rect/tick_count/cull_count/pending_event_count/effect_count；7 类事件信封 {seq,type,revision,payload}，seq 从 1 递增，drain_events 返回深拷贝并清空；所有入参/出参/事件 payload 深拷贝隔离",
+      "失败码与双核：16 个失败码；所有运行期失败返回 {ok:false,error,field?,index?} 且不改可观察状态、不发事件、不递增任何计数；构造配置错误抛 CameraError(code=invalid_config)；Python 纯标准库与 JS UMD 核心方法、事件、失败码、demo_run 输出等价；JS 同时提供 snake_case 与 camelCase 别名；P1 预留 apply_effect/clear_effects/push_override/pop_override/list_overrides/save_view_preset/restore_view_preset 与 set_snap(integer) 统一返回 unsupported_feature",
+      "演示宿主：standard/web/index.html 为原生 Canvas 深色演示页，file:/ 可直开、无外部 CDN；展示世界边界 / 死区 / visible_rect / 相机中心 / 目标跟随 / always_visible HUD / 裁剪芯片 / 事件流 / CameraView 快照，并提供 __GM017Demo 探针接口"
+    ],
+    "states": [
+      {
+        "name": "fixed",
+        "note": "保持当前位置与缩放，仅 set_position / pan_by / set_zoom / tick 的缩放平滑等命令改变；不执行跟随"
+      },
+      {
+        "name": "follow",
+        "note": "下一 tick 按 target + follow.offset + 死区计算 desired 并平滑 / 瞬移；无 target 时保持 base；保留 target 直到 set_target(null) 或 reset"
+      },
+      {
+        "name": "manual",
+        "note": "仅由 set_position / pan_by / set_zoom / zoom_by / tick 的缩放平滑改变；不执行跟随"
+      },
+      {
+        "name": "scripted",
+        "note": "P0 行为等同 manual，供演出/过场宿主驱动；P1 接覆盖栈与脚本策略"
+      }
+    ],
+    "slots": [
+      {
+        "name": "camera.control",
+        "note": "构造、配置 setter、模式/目标、手动 set_position/pan_by、set_zoom/zoom_by、tick、reset 与 P1 预留方法"
+      },
+      {
+        "name": "camera.view",
+        "note": "只读 CameraView / CameraSummary / visible_rect / world_to_screen / screen_to_world / 事件队列"
+      },
+      {
+        "name": "camera.cull",
+        "note": "cull_items 闭区间 AABB 视口裁剪查询与 CullResult"
+      }
+    ],
+    "operations": [
+      "create_camera(config?) / reset()",
+      "set_viewport / set_bounds / set_bounds_behavior / set_follow_config / set_zoom_limits / set_cull_margin / set_snap",
+      "set_mode / set_target / set_position / pan_by",
+      "set_zoom / zoom_by / tick",
+      "get_visible_rect / world_to_screen / screen_to_world",
+      "cull_items",
+      "get_view / drain_events / get_summary",
+      "预留：apply_effect / clear_effects / push_override / pop_override / list_overrides / save_view_preset / restore_view_preset / set_snap(\"integer\")"
+    ],
+    "events": [
+      "camera_mode_changed",
+      "camera_target_changed",
+      "camera_viewport_changed",
+      "camera_bounds_changed",
+      "camera_zoom_changed",
+      "camera_bounds_hit",
+      "camera_snapped"
+    ],
+    "event_envelope": "{seq,type,revision,payload}；seq 从 1 单调递增；revision 为事件发生后的相机 revision；payload 深拷贝；失败无事件；reset 清空队列并把 seq 归零",
+    "data_model": {
+      "camera_view_schema": "gameplug.camera_view/1.0",
+      "cull_result_schema": "gameplug.cull_result/1.0",
+      "modes": [
+        "fixed",
+        "follow",
+        "manual",
+        "scripted"
+      ],
+      "bounds_behaviors": [
+        "clamp",
+        "none"
+      ],
+      "snap_modes_p0": [
+        "none"
+      ],
+      "default_config": {
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "zoom": 1,
+        "zoom_min": 0.25,
+        "zoom_max": 4,
+        "zoom_smoothing": 10,
+        "mode": "fixed",
+        "follow": {
+          "smoothing": 8,
+          "deadzone": {
+            "width": 0,
+            "height": 0,
+            "offset_x": 0,
+            "offset_y": 0
+          },
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "teleport_distance": 0
+        },
+        "bounds": null,
+        "bounds_behavior": "clamp",
+        "snap": "none",
+        "cull_margin": 64
+      },
+      "render_formula": "scale=zoom；offset_x=viewport.width/2-effective.x*zoom；offset_y=viewport.height/2-effective.y*zoom；world_to_screen=(point-effective)*zoom+viewport/2",
+      "follow_formula": "focus=target+follow.offset；死区中心=base+deadzone.offset；focus 超出允许范围时 desired=base+(focus-最近死区边界)，否则 desired=base；teleport_distance>0 且 dist(base,focus)>阈值则 base=desired 并发 camera_snapped；否则 base+=(desired-base)*(1-exp(-smoothing*dt))",
+      "bounds_formula": "hw=viewport.width/(2*zoom)，hh=viewport.height/(2*zoom)；bounds.width>=2*hw 时 base.x=clamp(base.x,bounds.x+hw,bounds.x+bounds.width-hw)，否则 base.x=bounds.x+bounds.width/2；y 同理",
+      "cull_rule": "rect=visible_rect 各方向扩 effective_margin；item 非 always_visible 时用 bounds 各方向扩 item.margin 与 rect 闭区间相交（left<=rect.right 且 right>=rect.left 且 top<=rect.bottom 且 bottom>=rect.top）",
+      "defaults_units": "viewport 为屏幕像素；position/base/offset/deadzone/cull_margin/bounds 为世界单位；zoom 为无量纲倍率；dt 为秒；smoothing/zoom_smoothing 为指数平滑速率（1/秒）；teleport_distance 为世界距离"
+    },
+    "storage_targets": [
+      "内存（config / base / zoom / target_zoom / mode / target / bounds / effects / last_bounds_hit / revision / events / seq / tick_count / cull_count）；不持久化，不写 localStorage / 存档 / 设置",
+      "宿主传入的 config / target / bounds / items 在入口校验后深拷贝；核心不持有外部对象引用"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "zoom": 1,
+      "zoom_min": 0.25,
+      "zoom_max": 4,
+      "zoom_smoothing": 10,
+      "mode": "fixed",
+      "follow": {
+        "smoothing": 8,
+        "deadzone": {
+          "width": 0,
+          "height": 0,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "teleport_distance": 0
+      },
+      "bounds": null,
+      "bounds_behavior": "clamp",
+      "snap": "none",
+      "cull_margin": 64
+    },
+    "units": "viewport 屏幕像素；世界坐标 x 右 y 下；zoom 倍率；dt 秒；其余世界单位",
+    "dependency": "requires=[]（核心不依赖 GM008 / GM009 / GM001 / GM014 / GM016）；宿主负责输入、渲染、实体轮询与每帧 set_target / tick / drain_events；GM009 继续只管 8 层 / 纵深视差 / 插值 / cue / 遮挡，不被本包修改"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM017/standard/python/main.py",
+      "exports": [
+        "Camera2D",
+        "CameraError",
+        "create_camera",
+        "demo_run",
+        "main",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CAMERA_VIEW_SCHEMA",
+        "CULL_RESULT_SCHEMA",
+        "MODES",
+        "BOUNDS_BEHAVIORS",
+        "SNAP_MODES",
+        "EVENT_TYPES",
+        "RESERVED_EVENT_TYPES",
+        "FAIL_REASONS",
+        "RESERVED_FEATURES",
+        "DEFAULT_VIEWPORT",
+        "DEFAULT_POSITION",
+        "DEFAULT_FOLLOW"
+      ],
+      "from_modules": [
+        "M112"
+      ],
+      "storage": "内存对象；不落盘",
+      "tested": "2026-12-20 Python unittest 30/30 通过（AC-01～AC-17 核心行为、边界、幂等、深拷贝隔离、16 失败码零副作用矩阵、P1 预留、demo_run）；CLI --demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM017/standard/web/gm017_camera_core.js",
+      "exports": [
+        "Camera2D",
+        "CameraError",
+        "createCamera",
+        "create_camera",
+        "demoRun",
+        "demo_run",
+        "clone",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CAMERA_VIEW_SCHEMA",
+        "CULL_RESULT_SCHEMA",
+        "MODES",
+        "BOUNDS_BEHAVIORS",
+        "SNAP_MODES",
+        "EVENT_TYPES",
+        "RESERVED_EVENT_TYPES",
+        "FAIL_REASONS",
+        "RESERVED_FEATURES",
+        "DEFAULT_VIEWPORT",
+        "DEFAULT_POSITION",
+        "DEFAULT_FOLLOW"
+      ],
+      "from_modules": [
+        "M112"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 双入口；不依赖 DOM，仅在浏览器挂载 window.GM017Core",
+      "tested": "2026-12-20 Node 自测 30/30 通过（含 camelCase 别名、深拷贝、失败矩阵、P1 预留）；node tests/test_camera_core.js --parity 与 Python demo_run 对拍通过（容差 1e-9），1/1"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM017/standard/web/index.html",
+      "exports": [
+        "__GM017Demo"
+      ],
+      "from_modules": [
+        "M112"
+      ],
+      "storage": "演示宿主内存状态（自己的 canvas 演示相机实例 + 巡航 hero 目标 + 事件日志 + 裁剪结果）；无 localStorage / 网络请求 / 外部 CDN",
+      "tested": "2026-12-20 无头 Edge file:/ 验收 36 组断言全部通过、0 控制台报错（Canvas 实际绘制、模式按钮、follow 瞬移与边界命中、panBy、zoom 徽标、裁剪结果与顺序、滚轮缩放、重置按钮、事件流、CameraView JSON 刷新）；截图目检布局正常"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "ksanadock/microverse/M112",
+      "code": "M112",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/CameraController.gd",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/script/CameraController.gd（extends Camera2D：follow_speed=5.0、zoom_level=0.8、character_zoom=1.5、drag_speed=1.0、zoom_speed=0.1、min_zoom=0.5、max_zoom=2.0；_process 中 position.lerp / zoom.lerp；右键拖拽 + 滚轮缩放 + 空格 restore_view + follow_character）",
+      "fit": "core",
+      "implemented": [
+        "参考 CameraController.gd 的跟随目标 lerp，抽象为 follow 模式 + 帧率无关指数平滑 alpha=1-exp(-smoothing*dt)",
+        "参考全局 / 角色两档缩放、滚轮缩放与 min_zoom / max_zoom 范围，抽象为 set_zoom 严格范围校验、zoom_by 夹紧、zoom_smoothing 平滑到达",
+        "参考右键拖拽与空格恢复视角，抽象为 manual / scripted 模式 + pan_by(space=screen) + set_position；恢复视角落 P1 save_view_preset / restore_view_preset 预留",
+        "参考地图边界与角色居中，抽象为缩放感知 bounds + bounds_behavior=clamp（视口大于边界时该轴居中）"
+      ],
+      "took": "只读借鉴其跟随 / 缩放 / 拖拽 / 范围的交互语义，不复制 GDScript 源码，不照搬 Godot 节点 API；纯数据相机中心制、死区 / 瞬移 / 事件 / 裁剪 / 视图 schema / 双核 / 演示页为本包自研；greed-island M280/M284 属卡面视差与工具特效，不回挂 GM017。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不绘制、不实现 Canvas/WebGL/SVG 图层、光照、迷雾、动画状态机、音效：由渲染表现层或宿主负责",
+    "不实现 8 层绘制顺序 / 纵深视差 / 实体插值 / 事件 cue / 遮挡：归 GM009 场景表现；GM017 不直接调用或修改 GM009",
+    "不做场景静态定义 / 碰撞 / 障碍 / 区域 / 实体列表：归 GM008 场景模块；cull_items 只是纯 AABB 查询，不做空间索引",
+    "不做鼠标定点锚定缩放、zoom_to_fit、像素对齐 snap=integer、震屏 / offset / zoom pulse、覆盖栈、多目标优先级、前瞻 lookahead：P1 预留，P0 统一返回 unsupported_feature（配置 snap=integer 返回 invalid_config）",
+    "不做视角预设持久化、镜头回放录制、动画曲线（只支持指数平滑）",
+    "不做输入映射、滚轮 / 键盘 / 拖拽监听、HUD / 面板 / 设置存储 / 存档：由宿主与对应模块负责",
+    "不做旋转 / 斜投影 / 3D / CSS DPR 适配：GM017 仅处理 2D 轴对齐视口与 zoom",
+    "不做实体锚点换算：CullItem.bounds 必须由宿主转成左上角 + 宽高 AABB",
+    "不做事件持久化：事件队列需宿主每帧 drain_events；长时间不 drain 会增长（宿主责任）",
+    "原游戏源码与原模块不改；GM009 标准包保持只读不改；M280 / M284 不误挂本模块"
+  ],
+  "created_at": 1797749981372,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM017",
+    "manifest": "GM017/module.json",
+    "module_id": "generic:camera-2d",
+    "schema": "gameplug.module/2.0",
+    "version": "0.1.0",
+    "entry": {
+      "logic": "GM017/standard/python/main.py",
+      "ui": "GM017/standard/web/index.html"
+    },
+    "tests": [
+      "GM017/tests/test_camera_core.py",
+      "GM017/tests/test_camera_core.js"
+    ],
+    "tested": {
+      "python_unittest": "30/30",
+      "js_core": "Node 30/30 + --parity 1/1（与 Python demo_run 容差 1e-9）",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest 返回 errors=[]，manifest_id=generic:camera-2d，files=7",
+      "web": "2026-12-20 无头 Edge file:/ 验收：36 组断言全部通过、0 控制台报错；截图目检布局正常",
+      "generic_validator": "通过：validate_generic_modules.py 通用模块 17 个、回挂 47 条、0 问题",
+      "modules_validator": "通过：validate_modules.py 7 项目 303 模块、字段/编号/角色/标签/路径全部正常"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules 找到 generic:GM017，pluggable=true、readonly=true、tags=[渲染表现,场景关卡]、provides=[camera.control,camera.view,camera.cull]、requires=[]、package_errors=[]、package_ui_exists=true；graph_plan 与 beginner plan 均 valid=true、errors=0、warnings=0、nodes=1、params=2",
+    "recipe": "game-registry/assembly-recipes/gm017-camera-2d.json"
+  }
+}

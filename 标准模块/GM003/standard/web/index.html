@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM003 标准包界面 · 角色属性</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121926; --panel2:#172132; --line:#25324a; --text:#e7edf7; --muted:#8da0bc; --accent:#62d6ff; --accent2:#9d7bff; --green:#64e0a3; --warn:#ffb35c; --gold:#ffcc66; --red:#ff6b7a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--text); background:radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%); font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif; padding:28px; }
+  .wrap { max-width:1200px; margin:0 auto; }
+  .topbar { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+  h1 { margin:0 0 6px; font-size:24px; letter-spacing:.5px; }
+  .sub { color:var(--muted); font-size:13px; }
+  code { background:#0d1522; border:1px solid #23314a; border-radius:5px; padding:1px 5px; color:var(--accent); font-size:12px; }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:12px; color:var(--accent); background:#101a2a; }
+  .panel { background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .card { background:#0f1724; border:1px solid #213049; border-radius:10px; padding:12px; min-height:78px; }
+  .card .k { color:var(--muted); font-size:12px; margin-bottom:4px; display:flex; justify-content:space-between; gap:6px; }
+  .card .v { font-size:21px; font-weight:700; letter-spacing:.3px; font-variant-numeric:tabular-nums; }
+  .card .raw { color:var(--muted); font-size:11px; margin-top:3px; font-variant-numeric:tabular-nums; }
+  .card.highlight .v { color:var(--gold); }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  button { background:#16243a; color:var(--text); border:1px solid #355077; border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; font-size:12px; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  button.primary { border-color:#2a5a7c; color:var(--accent); }
+  button.gold { border-color:#6c5624; color:var(--gold); }
+  h2 { font-size:15px; margin:0 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  .field { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+  input { width:100%; background:#0d1522; color:var(--text); border:1px solid #2a3b57; border-radius:8px; padding:7px 9px; font:inherit; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 7px; border-bottom:1px solid #1d2a40; vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .fmt { color:var(--accent); font-size:12px; }
+  .status { font-size:12px; border-radius:8px; padding:8px 10px; background:#0f1724; border:1px solid #213049; color:var(--muted); margin-top:12px; }
+  .status.ok { color:var(--green); border-color:#2b6650; }
+  .status.err { color:var(--warn); border-color:#6b4b22; }
+  .rules { color:var(--muted); font-size:12px; margin:0; padding-left:18px; }
+  .rules li { margin:3px 0; }
+  .cols { display:grid; grid-template-columns:1.15fr .85fr; gap:14px; align-items:start; }
+  .events { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow:auto; }
+  .evt { font-size:12px; background:#0f1724; border:1px solid #213049; border-radius:8px; padding:6px 9px; color:var(--muted); }
+  .evt b { color:var(--accent); font-weight:600; }
+  @media (max-width:900px) { .cards,.grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .cols { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>GM003 角色属性 <span style="font-size:14px;color:var(--muted)">v2.0 标准包</span></h1>
+      <div class="sub">接口 <code>unit.stats</code> · base / bonus / final 三段 · 百分比与倍率统一万分比整数（100=1%，15000=150%=1.5 倍）</div>
+    </div>
+    <div class="pill">逻辑入口 standard/python/main.py · 纯渲染界面</div>
+  </div>
+
+  <div class="panel">
+    <div class="actions">
+      <button id="presetDefault">默认基础</button>
+      <button id="presetSample" class="gold">示例加成</button>
+      <button id="setBaseBtn" class="primary">应用基础输入 setBase</button>
+      <button id="setBonusBtn" class="primary">应用加成输入 setBonus</button>
+      <button id="addBonusBtn">累加当前加成 addBonus</button>
+    </div>
+    <div id="statCards" class="cards"></div>
+    <div id="status" class="status">已加载默认角色属性。</div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>属性明细 <span style="font-size:12px;color:var(--muted)">base / bonus / final 原值（万分比整数）</span></h2>
+      <table>
+        <thead><tr><th>属性</th><th class="num">base</th><th class="num">bonus</th><th class="num">final</th><th>展示</th></tr></thead>
+        <tbody id="detailRows"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h2>边界与口径</h2>
+      <ul id="rules" class="rules"></ul>
+      <div id="eventLog" class="events" style="margin-top:12px"><div class="evt">暂无属性变化事件</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>基础属性输入 base <span style="font-size:12px;color:var(--muted)">整数；暴击率 / 韧性 / 闪避 / 暴击伤害为万分比</span></h2>
+    <div id="baseForm" class="grid"></div>
+  </div>
+
+  <div class="panel">
+    <h2>加成输入 bonus <span style="font-size:12px;color:var(--muted)">*_bonus_pct 为万分比加成（1500 = +15%）</span></h2>
+    <div id="bonusForm" class="grid"></div>
+  </div>
+</div>
+<script src="gm003_stats_core.js"></script>
+<script>
+(function(){
+  var BP = GM003Core.BP_DENOMINATOR;
+  var RULES = GM003Core.RULES;
+  var BASE_DEFAULTS = GM003Core.BASE_DEFAULTS;
+  var BONUS_DEFAULTS = GM003Core.BONUS_DEFAULTS;
+  var LABELS = { attack:'攻击', defense:'防御', max_health:'生命', max_mana:'魔法', attack_bonus_pct:'攻击加成%', defense_bonus_pct:'防御加成%', max_health_bonus_pct:'生命加成%', max_mana_bonus_pct:'魔法加成%', crit_rate:'暴击率', crit_damage:'暴击伤害', tenacity:'韧性', dodge:'闪避' };
+  var BASE_KEYS = Object.keys(BASE_DEFAULTS), BONUS_KEYS = Object.keys(BONUS_DEFAULTS);
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var formatBasisPoints = GM003Core.formatBasisPoints;
+  var formatMultiplier = GM003Core.formatMultiplier;
+  var createUnitStats = GM003Core.createUnitStats;
+  var events = [];
+  function logEvent(evt){
+    events.unshift(evt); if (events.length > 12) events.pop();
+    $('eventLog').innerHTML = events.map(function(e){
+      return '<div class="evt"><b>stats_changed</b> reason=' + esc(e.reason) + ' · ' + new Date().toLocaleTimeString('zh-CN',{hour12:false}) + '</div>';
+    }).join('');
+  }
+  function setStatus(text, cls){ var el=$('status'); el.textContent=text; el.className='status'+(cls?' '+cls:''); }
+  var stats = createUnitStats({ onChange: logEvent });
+  function fillForms(base, bonus){
+    BASE_KEYS.forEach(function(k){ var el = document.querySelector('[data-base-key="'+k+'"]'); if (el) el.value = base[k]; });
+    BONUS_KEYS.forEach(function(k){ var el = document.querySelector('[data-bonus-key="'+k+'"]'); if (el) el.value = bonus[k]; });
+  }
+  function readPatch(selector, prefix, keys){
+    var patch = {};
+    keys.forEach(function(k){ var el = document.querySelector('['+selector+'="'+prefix+k+'"]'); if (el) patch[k] = Number(el.value); });
+    return patch;
+  }
+  function render(){
+    var s = stats.get();
+    var cards = stats.getPanelModel().map(function(row){
+      var isSpecial = row.key === 'crit_rate' || row.key === 'crit_damage' || row.key === 'attack' || row.key === 'defense';
+      return '<div class="card" data-stat="'+row.key+'"><div class="k"><span>'+esc(row.label)+'</span><span>'+esc(row.key)+'</span></div>' +
+        '<div class="v'+(isSpecial?' highlight':'')+'">'+esc(row.display)+'</div>' +
+        '<div class="raw">final 原值：'+esc(row.value)+'</div></div>';
+    }).join('');
+    $('statCards').innerHTML = cards;
+    var rows = [
+      ['max_health','生命'],['max_mana','魔法'],['attack','攻击'],['defense','防御'],
+      ['crit_rate','暴击率'],['crit_damage','暴击伤害'],['tenacity','韧性'],['dodge','闪避']
+    ].map(function(pair){
+      var k = pair[0], label = pair[1];
+      var b = s.base[k], bo = s.bonus[k], f = s.final[k];
+      var fmt = (k === 'crit_rate' || k === 'tenacity' || k === 'dodge') ? formatBasisPoints(f)
+        : (k === 'crit_damage') ? formatBasisPoints(f) + '（' + formatMultiplier(f) + '）'
+        : (k === 'attack' || k === 'defense') ? f + '（' + formatMultiplier(s.final[k + '_pct']) + '）'
+        : String(f);
+      var bonusShow = (k === 'attack' || k === 'defense' || k === 'max_health' || k === 'max_mana')
+        ? String(bo) + ' + ' + s.bonus[k + '_bonus_pct'] + '‱' : String(bo);
+      return '<tr data-detail="'+k+'"><td>'+esc(label)+' <span class="fmt">'+esc(k)+'</span></td><td class="num">'+esc(b)+'</td><td class="num">'+esc(bonusShow)+'</td><td class="num">'+esc(f)+'</td><td class="fmt">'+esc(fmt)+'</td></tr>';
+    }).join('');
+    $('detailRows').innerHTML = rows;
+  }
+  function buildForms(){
+    $('baseForm').innerHTML = BASE_KEYS.map(function(k){
+      return '<label class="field">'+esc(LABELS[k]||k)+'（'+esc(k)+'）<input data-base-key="'+k+'" type="number" value="'+BASE_DEFAULTS[k]+'"></label>';
+    }).join('');
+    $('bonusForm').innerHTML = BONUS_KEYS.map(function(k){
+      return '<label class="field">'+esc(LABELS[k]||k)+'（'+esc(k)+'）<input data-bonus-key="'+k+'" type="number" value="'+BONUS_DEFAULTS[k]+'"></label>';
+    }).join('');
+  }
+  function runPatch(patchFn, label){
+    try {
+      var result = patchFn();
+      render();
+      setStatus(label + ' 成功：攻击 ' + result.final.attack + ' / 防御 ' + result.final.defense + ' / 生命 ' + result.final.max_health, 'ok');
+    } catch(e){ setStatus(label + ' 失败：' + e.message, 'err'); }
+  }
+  $('presetDefault').addEventListener('click', function(){
+    runPatch(function(){ var r = stats.setBase(BASE_DEFAULTS); r = stats.setBonus(BONUS_DEFAULTS); fillForms(BASE_DEFAULTS, BONUS_DEFAULTS); return r; }, '默认基础');
+  });
+  $('presetSample').addEventListener('click', function(){
+    var base = { attack:120, defense:60, max_health:1000, max_mana:200, crit_rate:500, crit_damage:15000, tenacity:500, dodge:500 };
+    var bonus = { attack:10, defense:5, max_health:50, max_mana:20, attack_bonus_pct:1500, defense_bonus_pct:1000, max_health_bonus_pct:500, max_mana_bonus_pct:2500, crit_rate:2500, crit_damage:2000, tenacity:500, dodge:1000 };
+    runPatch(function(){ var r = stats.setBase(base); r = stats.setBonus(bonus); fillForms(base, bonus); return r; }, '示例加成');
+  });
+  $('setBaseBtn').addEventListener('click', function(){ runPatch(function(){ return stats.setBase(readPatch('data-base-key','',BASE_KEYS)); }, 'setBase'); });
+  $('setBonusBtn').addEventListener('click', function(){ runPatch(function(){ return stats.setBonus(readPatch('data-bonus-key','',BONUS_KEYS)); }, 'setBonus'); });
+  $('addBonusBtn').addEventListener('click', function(){ runPatch(function(){ return stats.addBonus(readPatch('data-bonus-key','',BONUS_KEYS)); }, 'addBonus'); });
+  $('rules').innerHTML = RULES.map(function(r){ return '<li>'+esc(r)+'</li>'; }).join('');
+  buildForms(); render();
+})();
+</script>
+</body>
+</html>

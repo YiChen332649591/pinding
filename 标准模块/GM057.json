@@ -1,0 +1,270 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:settings-panel",
+  "code": "GM057",
+  "name": "GM057 通用设置面板",
+  "category": "界面",
+  "role": "界面",
+  "tags": [
+    "UI交互",
+    "存档进度",
+    "音频反馈"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "settings.panel"
+  ],
+  "requires": [],
+  "summary": "把《暗潮地牢》的设置面板做成跨游戏可复用的通用模块：默认四项（音效/伤害数字/华丽特效/自动释放主动道具）与暗潮地牢 showSettings 逐项一致，金色标题 + 开关行 + 返回 + 底部说明同款视觉；纯函数归一化/切换/设值、Web Storage 持久化 store、只读视图、可挂载 overlay（Esc/返回关闭）。宿主可传 items 只保留自己支持的项（如仅 sound）。",
+  "when_to_use": [
+    "游戏需要一个和《暗潮地牢》同款的设置面板（音效开关 + 立即生效 + 刷新后保持）时",
+    "萌怪围城 / 三间地牢 ARPG 等已有 GM016 面板壳的游戏要加设置入口，且不能被暂停弹窗 sync 覆盖时",
+    "某个小游戏只有音效一个设置项，想复用成熟的面板视觉、持久化与事件口径时"
+  ],
+  "when_not_to_use": [
+    "设置项本身不归本模块：音效合成走 GM027，存档归 GM001，画质/自动施放逻辑由宿主实现",
+    "只做设置功能盘点与注册表索引时用 GM014，不重复注册",
+    "需要面板容器/栈管理（开始/暂停/结算多面板切换）用 GM016，本模块只挂设置面板这一个 overlay"
+  ],
+  "contract": {
+    "interface": "settings.panel",
+    "interface_fields_ref": [
+      "IF-101"
+    ],
+    "core_capabilities": [
+      "默认四项与《暗潮地牢》showSettings 逐项一致：sound(true)/numbers(true)/fx(high|low, 默认 high)/autoCast(false)，标签与副说明一字不差",
+      "纯函数：defaults / normalize / isOn / toggle / setValue，非法值回落默认值、未知 key 零副作用",
+      "createStore：Web Storage / 内存 storage 注入，创建即读取并写回归一化结果；toggle/set/reset/replace 持久化；subscribe 事件；snapshot 可 JSON 序列化",
+      "buildViewModel / renderPanelHtml：标题+每项开关行（role=switch, aria-checked, .on）+返回+credit，全部文本 HTML 转义",
+      "mount：固定定位 overlay（gm057- 前缀隔离，z-index:9999），点击开关即时 onApply + 重绘，返回/Esc 关闭调 onBack，开/关/变化均发 onEvent；支持 startOpen / applyOnMount / items / credit / container",
+      "宿主自定义 items：只保留传入项并补默认值，例如仅 sound 一项时 store 只存 {sound:bool}，避免出现假开关"
+    ],
+    "states": [
+      "settings（归一化后的设置对象，持久化于 storageKey，默认 gm057_settings_v1）",
+      "overlay.hidden（面板开合；打开时 render 重绘，关闭只隐藏）"
+    ],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "defaultItems"
+      },
+      {
+        "name": "defaults"
+      },
+      {
+        "name": "normalize"
+      },
+      {
+        "name": "isOn"
+      },
+      {
+        "name": "toggle"
+      },
+      {
+        "name": "setValue"
+      },
+      {
+        "name": "buildViewModel"
+      },
+      {
+        "name": "renderPanelHtml"
+      },
+      {
+        "name": "createStore"
+      },
+      {
+        "name": "mount"
+      }
+    ],
+    "events": [
+      {
+        "name": "panel_opened"
+      },
+      {
+        "name": "panel_closed"
+      },
+      {
+        "name": "setting_changed"
+      },
+      {
+        "name": "settings_reset"
+      },
+      {
+        "name": "settings_replaced"
+      }
+    ],
+    "data_model": {
+      "state": "内存状态对象 + 宿主传入的 storage（Web Storage 同形接口）；JSON 可序列化",
+      "item": "{key, label, desc, kind:'bool'|'enum', default, onValue?, offValue?}",
+      "settings": "{sound:bool, numbers:bool, fx:'high'|'low', autoCast:bool}",
+      "view_model": "{schema, title, items:[{key,label,desc,kind,role:'switch',value,on}], backLabel, credit}",
+      "store_result": "{ok, changed?, reason?, key, value?, on?, settings}"
+    }
+  },
+  "config": {
+    "defaults": {
+      "storage_key": "gm057_settings_v1",
+      "items": [
+        "sound=true",
+        "numbers=true",
+        "fx=high",
+        "autoCast=false"
+      ],
+      "title": "设置",
+      "backLabel": "返回"
+    },
+    "units": {
+      "settings": "布尔 / 枚举字符串（fx: high|low）",
+      "storage": "JSON 字符串（localStorage 或 Web Storage 同形对象）",
+      "overlay.z-index": "9999"
+    },
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM057/standard/web/gm057_settings_panel_core.js",
+      "exports": [
+        "GM057Settings",
+        "createStore",
+        "mount",
+        "buildViewModel",
+        "renderPanelHtml",
+        "createMemoryStorage"
+      ],
+      "from_modules": [
+        "local:暗潮地牢/M037",
+        "local:暗潮试炼/M078"
+      ],
+      "storage": "Web Storage（可注入）/ 内存 MemoryStorage 兜底；默认 key gm057_settings_v1",
+      "tested": "2026-12-24 Node v22 单测 24/24 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM057/standard/python/main.py",
+      "exports": [
+        "SettingsStore",
+        "create_store",
+        "defaults",
+        "normalize_settings",
+        "toggle_setting",
+        "set_setting",
+        "build_view_model",
+        "demo_run"
+      ],
+      "from_modules": [
+        "local:暗潮地牢/M037",
+        "local:暗潮试炼/M078"
+      ],
+      "storage": "内存 MemoryStorage（Web Storage 同形 get_item/set_item）",
+      "tested": "2026-12-24 Python 3 unittest 19/19 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM057/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "local:暗潮地牢/M037",
+        "local:暗潮试炼/M078"
+      ],
+      "storage": "localStorage（key gm057_demo_settings_v1）",
+      "tested": "2026-12-24 无头 Edge 31/31 项断言通过（1280x820，截图见验收记录）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M037",
+      "code": "M037",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/ui/ui.js",
+      "language": "JavaScript / HTML",
+      "storage": "game-library/暗潮地牢/game1-master/src/ui/ui.js",
+      "fit": "reference",
+      "implemented": [
+        "参考 showSettings(fromPause)（293–315 行）：设置页标题“设置”、四项开关（音效/伤害数字/华丽特效/自动释放主动道具）、返回按钮、底部 credit 文案；切换后写 save.settings、persist()、game.applySettings() 并重绘。",
+        "默认四项与默认值取自 src/core/save.js settings（sound:true, numbers:true, fx 默认高/低, autoCast:false）与 src/main.js applySettings（sfx.on / showNumbers / hiFx）。",
+        "开关视觉 .tog（42×22 金色轨道 + 圆点）与 .h2 金色渐变标题取自 src/index.html CSS，移植为 gm057- 前缀隔离样式。"
+      ],
+      "took": "从 G001 拆出「游戏 UI」中的设置面板部分，本轮归并为 GM057 的视觉/交互参考来源。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M078",
+      "code": "M078",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/ui/ui.js",
+      "language": "JavaScript / HTML",
+      "storage": "game-library/暗潮试炼/src/ui/ui.js",
+      "fit": "reference",
+      "implemented": [
+        "同源 showSettings 实现与 G001 逐行一致，验证四项设置与持久化口径在系列作品里可复用为同一个通用模块。"
+      ],
+      "took": "从 G002 拆出「游戏 UI」中的设置面板部分，本轮作为 GM057 参考来源归并。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不实现具体设置项的游戏逻辑（画质渲染、自动施放、音效播放）：宿主通过 onApply / subscribe 同步自己的系统。",
+    "不读写游戏进度存档，不做云同步与账号体系。",
+    "Python 入口只覆盖逻辑与持久化，不提供 DOM 面板（面板挂载在 JS 核心 mount 中）。",
+    "未内置多语言与键位重绑定 UI；宿主可传自定义 items 扩展项。"
+  ],
+  "created_at": 1798085322852,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM057",
+    "manifest": "GM057/module.json",
+    "module_id": "generic:settings-panel",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM057/standard/python/main.py",
+      "ui": "GM057/standard/web/index.html"
+    },
+    "tests": "GM057/tests/test_settings_panel.py",
+    "tested": {
+      "python_unittest": "19/19",
+      "node_js_core": "24/24",
+      "manifest_gate": "passed（ModulePackageManager.validate_manifest errors=[]）",
+      "web_ui": "31/31（无头 Edge，演示页；随后复用到萌怪围城 v22 / 三间地牢 ARPG v7 各 32/32 通过）"
+    },
+    "status": "verified"
+  },
+  "integrations": [
+    {
+      "game": "萌怪围城",
+      "path": "exports/测试/萌怪围城",
+      "version": "v22",
+      "storage_key": "mengguai_settings_v1",
+      "items": [
+        "sound"
+      ],
+      "entry": [
+        "标题页 #btnSettingsTitle",
+        "暂停弹窗 #btnSettingsPause"
+      ],
+      "verified": "32/32，0 页面报错"
+    },
+    {
+      "game": "三间地牢 ARPG",
+      "path": "exports/测试/三间地牢ARPG",
+      "version": "v7",
+      "storage_key": "arpg_settings_v1",
+      "items": [
+        "sound"
+      ],
+      "entry": [
+        "开始界面 #btn-settings-title",
+        "HUD 操作区 #btn-settings-hud"
+      ],
+      "verified": "32/32，0 页面报错"
+    }
+  ]
+}

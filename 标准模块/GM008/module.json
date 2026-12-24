@@ -1,0 +1,66 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:scene-core",
+  "name": "GM008 场景",
+  "version": "0.2.0",
+  "description": "2D 场景空间逻辑与场景运行时通用底座 GM008：第一版只做 2D 矩形场景 + 网格，提供 scene.catalog（静态场景定义：出生点 / 传送门 / 区域 / 交互点 / 巡逻路线；区域支持 zone_type = normal / pvp / pve / build 与可选 territory_id 空间关联）、scene.runtime（当前场景、实体坐标注册、区域进入离开、trigger once、传送切换、交互请求校验、事件总线）、scene.view（只读视图快照）。负责场景定义 / 运行时逻辑 / 只读视图，渲染、寻路、视线、物理、镜头、3D 后置或预留（find_path / check_line_of_sight 返回 reserved，third_dimension=not_in_scope）；不管生命、属性、技能、AI、战斗、掉落。",
+  "origin": "plugin",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM008",
+    "module_code": "GM008",
+    "rel": "通用模块/GM008",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / GDScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "scene.catalog",
+      "scene.runtime",
+      "scene.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "system_id": "gm008-demo",
+    "start_scene": "dungeon_corridor",
+    "tile_size": 32,
+    "default_radius": 28,
+    "area_kinds": [
+      "zone",
+      "trigger"
+    ],
+    "area_zone_types": [
+      "normal",
+      "pvp",
+      "pve",
+      "build"
+    ],
+    "scenes": [
+      "dungeon_corridor",
+      "branch_room"
+    ]
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm008_scene_core.js",
+    "tests/test_scene_module.py",
+    "tests/test_scene_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

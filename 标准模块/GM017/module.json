@@ -1,0 +1,127 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:camera-2d",
+  "name": "GM017 摄像机",
+  "version": "0.1.0",
+  "tags": [
+    "渲染表现",
+    "场景关卡"
+  ],
+  "description": "GM017 摄像机 v0.1.0 标准包（P0）：提供 camera.control / camera.view / camera.cull 接口（IF-054～IF-056），纯数据内核实现相机中心制 2D 镜头的视口与坐标投影、跟随与死区、瞬移吸附、缩放感知边界约束、严格范围缩放与平滑、fixed/follow/manual/scripted 四种模式、目标管理、手动自由镜头、闭区间 AABB 视口裁剪、7 类事件、只读 CameraView 与诊断摘要；Python / JS 双核同口径，附 Canvas 演示页。不绘制、不读时钟、不轮询实体、不改 GM009、不碰存档；P1 预留效果 / 覆盖栈 / 像素对齐 / 视角预设统一返回 unsupported_feature。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "presentation",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM017",
+    "module_code": "GM017",
+    "rel": "通用模块/GM017",
+    "sha256": ""
+  },
+  "language": {
+    "source": "GDScript / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "camera.control",
+      "camera.view",
+      "camera.cull"
+    ],
+    "requires": []
+  },
+  "params": {
+    "camera_view_schema": "gameplug.camera_view/1.0",
+    "cull_result_schema": "gameplug.cull_result/1.0",
+    "modes": [
+      "fixed",
+      "follow",
+      "manual",
+      "scripted"
+    ],
+    "bounds_behaviors": [
+      "clamp",
+      "none"
+    ],
+    "snap_modes": [
+      "none"
+    ],
+    "defaults": {
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "zoom": 1,
+      "zoom_min": 0.25,
+      "zoom_max": 4,
+      "zoom_smoothing": 10,
+      "mode": "fixed",
+      "follow": {
+        "smoothing": 8,
+        "deadzone": {
+          "width": 0,
+          "height": 0,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "teleport_distance": 0
+      },
+      "bounds": null,
+      "bounds_behavior": "clamp",
+      "snap": "none",
+      "cull_margin": 64
+    },
+    "event_types": [
+      "camera_mode_changed",
+      "camera_target_changed",
+      "camera_viewport_changed",
+      "camera_bounds_changed",
+      "camera_zoom_changed",
+      "camera_bounds_hit",
+      "camera_snapped"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_argument",
+      "invalid_viewport",
+      "invalid_bounds",
+      "invalid_mode",
+      "invalid_target",
+      "invalid_position",
+      "invalid_zoom",
+      "zoom_out_of_range",
+      "invalid_follow",
+      "invalid_dt",
+      "invalid_margin",
+      "invalid_items",
+      "invalid_item",
+      "duplicate_item_id",
+      "unsupported_feature"
+    ]
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm017_camera_core.js",
+    "tests/test_camera_core.py",
+    "tests/test_camera_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

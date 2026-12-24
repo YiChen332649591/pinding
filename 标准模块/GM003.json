@@ -1,0 +1,374 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:unit-stats",
+  "code": "GM003",
+  "name": "GM003 角色属性",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "升级成长",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "pilot",
+  "provides": [
+    "unit.stats"
+  ],
+  "requires": [],
+  "summary": "角色数值属性的通用底座：把生命上限、魔法上限、攻击、防御、暴击率、暴击伤害、韧性、闪避统一成 base（基础）/ bonus（加成）/ final（最终）三段，所有百分比、概率、倍率都用万分比整数（分母 10000，禁止小数），由纯函数按 (基础 + 加法加成) × 总倍率 合成最终值。碰撞体、胶囊体、受击盒、受击判定不在这里，留在通用碰撞/物理/战斗模块。",
+  "when_to_use": [
+    "角色、怪物、英雄、随从、Boss 的数值面板：生命上限、魔法上限、攻击、防御、暴击率、暴击伤害、韧性、闪避",
+    "装备、技能、Buff、等级、遗物、成长树等对基础属性叠加加法、百分比加成、最终倍率",
+    "需要一个统一的万分数整数口径，让前端显示时再把 15000 换算成 150% / 1.5 倍，避免各游戏写一套小数与格式",
+    "通用人物属性面板（adapters/GM003_character_panel.html）读取 unit.stats 的 base / bonus / final 并配合 player.unit 的 health / mana 展示"
+  ],
+  "when_not_to_use": [
+    "碰撞体 / 胶囊体 / 受击盒 / 刚体体积 / 射线检测：属于通用碰撞/物理模块（2D 用 grid.collision，3D 后续做 physics.collider），不要塞进 unit.stats",
+    "受击判定、无敌帧、击退、硬直、伤害结算流程：属于通用战斗 / 受击系统，不是属性数值定义",
+    "单纯一个计数的资源累加（金币 / 步数 / 分数）：用 GM002 统计与累加（counter.state）",
+    "具体游戏的装备词条表、遗物池、升级曲线：留在各游戏玩法模块；本底座只定义属性数值结构与合成规则",
+    "最终伤害公式（攻防减伤、暴击判定、护盾吸收）：由战斗模块读取 unit.stats.final 后自行结算，本模块不规定伤害公式"
+  ],
+  "contract": {
+    "interface": "unit.stats",
+    "interface_fields_ref": "game-registry/interfaces.json IF-023（base / bonus / final / rules）",
+    "operations": [
+      {
+        "name": "get",
+        "input": {},
+        "output": {
+          "base": "UnitStatBase",
+          "bonus": "UnitStatBonus",
+          "final": "UnitStatFinal",
+          "rules": "string[]"
+        },
+        "note": "只读快照：返回深拷贝的 base / bonus / final / rules，不改状态、不发事件。"
+      },
+      {
+        "name": "setBase",
+        "input": {
+          "patch": "object（base 字段的子集，整数；百分比字段为万分比整数）"
+        },
+        "output": "UnitStats（同 get 的结构）",
+        "note": "覆盖指定的基础字段，重新计算 final；未给的字段保持不变；非法数字抛 TypeError 且不改状态；发 stats_changed（reason=set_base）。"
+      },
+      {
+        "name": "setBonus",
+        "input": {
+          "patch": "object（bonus 字段的子集，整数；*_bonus_pct 与 crit_* / tenacity / dodge 为万分比整数）"
+        },
+        "output": "UnitStats（同 get 的结构）",
+        "note": "覆盖指定的加成字段，重新计算 final；发 stats_changed（reason=set_bonus）。"
+      },
+      {
+        "name": "addBonus",
+        "input": {
+          "patch": "object（要累加的 bonus 字段，整数，可为负）"
+        },
+        "output": "UnitStats（同 get 的结构）",
+        "note": "把 patch 里的数值累加到当前 bonus 上（装备/升级/Buff 常用），重新计算 final；发 stats_changed（reason=add_bonus）。"
+      },
+      {
+        "name": "getPanelModel",
+        "input": {},
+        "output": "Array<{key,label,value,display,kind}>",
+        "note": "返回 8 行面板展示模型（生命、魔法、攻击、防御、暴击率、暴击伤害、韧性、闪避），display 为换算成百分比/倍率后的文本（15000→150% / 1.5 倍）。"
+      },
+      {
+        "name": "formatBasisPoints",
+        "input": {
+          "value": "number（万分比整数）"
+        },
+        "output": "string",
+        "note": "纯函数：15000→150%，500→5%，125→1.25%，-300→-3%。"
+      },
+      {
+        "name": "formatMultiplier",
+        "input": {
+          "value": "number（万分比倍率整数）"
+        },
+        "output": "string",
+        "note": "纯函数：15000→1.5 倍，10000→1 倍，12500→1.25 倍。"
+      }
+    ],
+    "events": [
+      {
+        "name": "stats_changed",
+        "payload": {
+          "type": "stats_changed",
+          "reason": "set_base|set_bonus|add_bonus",
+          "prev": "UnitStats",
+          "next": "UnitStats"
+        }
+      }
+    ],
+    "data_model": {
+      "state": {
+        "base": {
+          "attack": "number（整数）",
+          "defense": "number（整数）",
+          "max_health": "number（整数）",
+          "max_mana": "number（整数）",
+          "crit_rate": "number（万分比整数，0..10000）",
+          "crit_damage": "number（万分比倍率，默认 15000 = 150%）",
+          "tenacity": "number（万分比整数，0..10000）",
+          "dodge": "number（万分比整数，0..10000）"
+        },
+        "bonus": {
+          "attack": "number（加法整数）",
+          "defense": "number（加法整数）",
+          "max_health": "number（加法整数）",
+          "max_mana": "number（加法整数）",
+          "attack_bonus_pct": "number（万分比加成，1500 = +15%）",
+          "defense_bonus_pct": "number（万分比加成）",
+          "max_health_bonus_pct": "number（万分比加成）",
+          "max_mana_bonus_pct": "number（万分比加成）",
+          "crit_rate": "number（万分比加法）",
+          "crit_damage": "number（万分比加法）",
+          "tenacity": "number（万分比加法）",
+          "dodge": "number（万分比加法）"
+        },
+        "final": {
+          "attack": "number（整数）",
+          "defense": "number（整数）",
+          "max_health": "number（整数）",
+          "max_mana": "number（整数）",
+          "attack_pct": "number（总倍率万分比，10000 = 100%，11500 = 115% = 1.15 倍）",
+          "defense_pct": "number（总倍率万分比）",
+          "max_health_pct": "number（总倍率万分比）",
+          "max_mana_pct": "number（总倍率万分比）",
+          "crit_rate": "number（0..10000 封顶）",
+          "crit_damage": "number（万分比倍率，可超过 10000）",
+          "tenacity": "number（0..10000 封顶）",
+          "dodge": "number（0..10000 封顶）"
+        }
+      },
+      "rules": [
+        "所有百分比 / 概率 / 倍率字段都以 10000 为分母的整数表示；禁止写 0.15、0.05，写成 1500、500。",
+        "100=1%，500=5%，10000=100%=1.0 倍，15000=150%=1.5 倍，20000=200%=2.0 倍。",
+        "物理属性：final[key] = max(0, round((base[key] + bonus[key]) × (10000 + bonus[`${key}_bonus_pct`]) / 10000))；final[`${key}_pct`] = 10000 + bonus[`${key}_bonus_pct`]。",
+        "概率类：crit_rate / tenacity / dodge = clamp(base + bonus, 0, 10000)；暴击伤害 crit_damage = max(0, base.crit_damage + bonus.crit_damage)，允许 >10000（例如 15000=150%=1.5 倍）。",
+        "输入统一 Math.trunc 取整，非有限数字抛 TypeError 且不污染已有状态；状态快照返回拷贝，外部修改返回值不会影响内部状态。",
+        "变化通知同步发出，单个回调抛错被隔离，不影响其它回调与数值；多回调顺序未规定为业务依赖。",
+        "不属于本接口：碰撞体/胶囊体/受击盒/物理体尺寸/受击判定/无敌帧 -> 通用碰撞/物理/战斗模块。"
+      ]
+    },
+    "storage_targets": [
+      "内存（运行时状态 base / bonus）",
+      "与 GM001 存档联动：保存时把 base / bonus 存入 save.state.payload 对应字段，读档后 setBase / setBonus 恢复；本模块不直接读写存储"
+    ]
+  },
+  "config": [
+    {
+      "key": "percent_denominator",
+      "type": "number",
+      "default": 10000,
+      "desc": "万分比分母，固定 10000（不要改，避免出现小数口径）"
+    },
+    {
+      "key": "default_crit_damage",
+      "type": "number",
+      "default": 15000,
+      "desc": "基础暴击伤害默认万分比倍率，15000 = 150% = 1.5 倍（参考暗潮地牢 stats.js 的 cm=1.5）"
+    },
+    {
+      "key": "default_crit_rate",
+      "type": "number",
+      "default": 0,
+      "desc": "基础暴击率，万分比整数，0..10000"
+    },
+    {
+      "key": "default_tenacity",
+      "type": "number",
+      "default": 0,
+      "desc": "基础韧性，万分比整数，0..10000"
+    },
+    {
+      "key": "default_dodge",
+      "type": "number",
+      "default": 0,
+      "desc": "基础闪避，万分比整数，0..10000"
+    }
+  ],
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（ES Module，浏览器 / Node 通用）",
+      "file": "adapters/GM003_js-core.js",
+      "exports": [
+        "createUnitStats",
+        "formatBasisPoints",
+        "formatMultiplier",
+        "BP_DENOMINATOR",
+        "RULES"
+      ],
+      "from_modules": [
+        "M031",
+        "M072",
+        "M225",
+        "M228"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-19 Node v22 自测 29/29 通过（默认值 / base+bonus 合成 / 示例 138 攻 66 防 1155 生命 231 魔法 / 万分比格式化 / 概率封顶 / crit_damage 超 10000 / 非负 / 非法输入抛错 / 回调隔离 / 取消订阅 / 快照隔离）"
+    },
+    {
+      "id": "character-panel",
+      "lang": "HTML + CSS + 原生 JS 单文件（通用人物属性面板模板）",
+      "file": "adapters/GM003_character_panel.html",
+      "exports": [],
+      "from_modules": [
+        "M031",
+        "M072",
+        "M225",
+        "M228"
+      ],
+      "storage": "无（只读展示模板，接 unit.stats + player.unit）",
+      "tested": "2026-12-19 无头 Edge 验收 19/19 通过：默认基础/示例加成切换、8 项属性卡、8 行 base/bonus/final 明细、万分比原值整数、碰撞边界说明；0 控制台报错"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM003/standard/python/main.py",
+      "exports": [
+        "UnitStats",
+        "create_unit_stats",
+        "format_basis_points",
+        "format_multiplier",
+        "demo",
+        "run_commands",
+        "main"
+      ],
+      "from_modules": [
+        "M031",
+        "M072",
+        "M225",
+        "M228"
+      ],
+      "storage": "内存（运行时 base / bonus）；纯标准库，无界面依赖",
+      "tested": "2026-12-19 Python 3.13 unittest 16/16 通过；CLI demo/run 可用"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM003/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M031",
+        "M072",
+        "M225",
+        "M228"
+      ],
+      "storage": "内存（运行时 base / bonus，file:/ 双击即开）",
+      "tested": "2026-12-19 无头 Edge file:/ 验收 4/4（默认/示例加成计算、8 项卡片、8 行明细、万分比与碰撞边界说明；0 控制台报错）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M031",
+      "code": "M031",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/game/stats.js",
+      "language": "JavaScript / HTML",
+      "storage": "无（computeStats(loadout) 纯函数合成属性对象）",
+      "fit": "core",
+      "implemented": [
+        "PLAYER_BASE",
+        "STAT_LABEL（cc 暴击率 / cm 暴击伤害 / maxHp 最大生命）",
+        "computeStats(loadout, opts)",
+        "pushMod(acc, m, k, power, soft)"
+      ],
+      "took": "属性合成三段口径：(基础 + Σadd) × (1 + Σpct) × Πmul；暴击率 cc 夹到 0..1、暴击伤害 cm 默认 1.5、最大生命下限 1；标准层把比例统一改写成万分比整数（1.5 → 15000，0.15 → 1500），保留基础/加法/百分比三段推导并输出 final 与 *_pct 总倍率。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M072",
+      "code": "M072",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/game/stats.js",
+      "language": "JavaScript / HTML",
+      "storage": "无（computeStats(loadout) 纯函数合成属性对象）",
+      "fit": "core",
+      "implemented": [
+        "PLAYER_BASE",
+        "STAT_LABEL",
+        "computeStats(loadout, opts)"
+      ],
+      "took": "与暗潮地牢 M031 同一套战斗数值与成长实现（第二款游戏复现），验证属性基础 + 加成 + 乘区公式的跨游戏复用价值；作为第二个 core 来源，不额外引入另一套字段命名。"
+    },
+    {
+      "module_id": "magefree/mage/M225",
+      "code": "M225",
+      "game_code": "G004",
+      "game": "mage",
+      "rel": "Mage/src/main/java/mage/game/permanent",
+      "language": "Java",
+      "storage": "PermanentImpl 实例字段 power / toughness（MageInt，基础值 + boosted 加成）",
+      "fit": "reference",
+      "implemented": [
+        "PermanentImpl 的 power / toughness 字段",
+        "getPower() / getToughness()",
+        "addPower(int) / addToughness(int)（boosted 值累加）"
+      ],
+      "took": "参考永久物把攻防拆成基础值与加成值（base + boosted）的建模方式，对应本接口的 base.attack / bonus.attack 与 base.defense / bonus.defense；不搬永久物状态/变身/复制等万智牌机制。"
+    },
+    {
+      "module_id": "magefree/mage/M228",
+      "code": "M228",
+      "game_code": "G004",
+      "game": "mage",
+      "rel": "Mage/src/main/java/mage/players",
+      "language": "Java",
+      "storage": "PlayerImpl 实例字段 life / manaPool（ManaPool）",
+      "fit": "reference",
+      "implemented": [
+        "PlayerImpl.life（生命值）",
+        "PlayerImpl.manaPool（ManaPool）",
+        "getManaPool()"
+      ],
+      "took": "参考玩家同时持有生命池与法术力池（life + manaPool）的结构，对应本接口 max_health / max_mana 两个资源上限字段；当前法术力消耗/颜色/自动支付不属于数值属性，留在各自战斗/施法模块。"
+    }
+  ],
+  "consumers": [
+    {
+      "module_id": "olistic/warriorjs/M151",
+      "why": "标准包已提供 player.unit（含 health / mana 基础状态）与 player.buff；需要展示完整属性时由界面对接 unit.stats，基础生命/魔法显示从 player.unit 取，攻防暴击等从本通用模块取"
+    }
+  ],
+  "excluded": [
+    {
+      "module_id": "local:暗潮地牢/M007",
+      "reason": "网格/碰撞底座（grid.collision）：碰撞体、胶囊体、受击盒与移动碰撞不放进 unit.stats，继续走通用碰撞/物理模块"
+    },
+    {
+      "module_id": "magefree/mage/M223",
+      "reason": "攻击/阻挡宣告与战斗伤害结算（Combat/CombatGroup）：属于战斗流程，读取 unit.stats.final 后再结算，不并入属性数值定义"
+    }
+  ],
+  "gaps": [
+    "只覆盖属性数值合成；升级经验曲线、装备词条池、遗物概率仍留在各游戏玩法模块",
+    "最终伤害公式（攻防减伤、暴击判定、护盾吸收）不在本模块，由战斗模块消费 final 后结算",
+    "碰撞体 / 胶囊体 / 受击盒 / 受击流程明确不在这里：2D 走 grid.collision，3D 胶囊/射线/hitbox/hurtbox 需另做 physics.collider 或 combat.hitbox"
+  ],
+  "created_at": 1797646979722,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM003",
+    "manifest": "GM003/module.json",
+    "module_id": "generic:unit-stats",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM003/standard/python/main.py",
+      "ui": "GM003/standard/web/index.html"
+    },
+    "tests": "GM003/tests/test_unit_stats.py",
+    "tested": {
+      "python_unittest": "16/16",
+      "manifest_gate": "ModulePackageManager.validate_manifest errors=[]；enrich_item pluggable=true、readonly=true",
+      "web": "无头 Edge file:/ 4/4（默认/示例加成计算、8 项卡片、8 行明细、万分比与碰撞边界说明；0 控制台报错）"
+    },
+    "status": "verified",
+    "platform_catalog": "wired（AssemblyManager._catalog_modules 自动发现 模块包/通用模块/GM*/module.json，目录条目 key=generic:GM003、source=generic、game_name=通用模块、pluggable=true、readonly=true）"
+  }
+}

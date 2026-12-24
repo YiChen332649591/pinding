@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM058 数据表装载与索引 · 标准演示</title>
+<style>
+  :root { --bg:#0e1420; --panel:#161f2e; --line:#27354a; --text:#dce6f5; --muted:#8ea0b8; --accent:#5db6ff; --ok:#5bd69b; --warn:#ffbf5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:18px; font-weight:650; }
+  .ver { color:var(--accent); font-size:12px; border:1px solid var(--line); padding:2px 8px; border-radius:99px; }
+  .sub { color:var(--muted); font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(300px, 420px) 1fr; gap:16px; padding:16px 24px 28px; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+  h2 { margin:0 0 10px; font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.02em; }
+  textarea { width:100%; min-height:220px; resize:vertical; background:#0b111b; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:12px/1.5 ui-monospace,Consolas,monospace; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  button { background:#1f3350; color:#eaf3ff; border:1px solid #35557f; border-radius:7px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  button:hover { background:#29456b; }
+  button.primary { background:#1d5c96; border-color:#2f7fc4; }
+  .status { margin-top:10px; font-size:12px; color:var(--muted); min-height:20px; }
+  .status.ok { color:var(--ok); } .status.err { color:var(--warn); }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .stat { background:#0f1826; border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-width:96px; }
+  .stat b { display:block; font-size:18px; color:#fff; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:11px; }
+  .tablewrap { overflow:auto; max-height:360px; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { padding:6px 9px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { background:#111b2a; color:var(--muted); position:sticky; top:0; }
+  td { font-family:ui-monospace,Consolas,monospace; }
+  .pack { margin-top:12px; }
+  .pack pre { margin:0; max-height:150px; overflow:auto; background:#0b111b; border:1px solid var(--line); border-radius:8px; padding:10px; font:11px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; word-break:break-all; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>GM058 数据表装载与索引</h1>
+  <span class="ver" id="ver">v-</span>
+  <span class="sub">CSV 解析 · 短 ID / source_id 双索引 · 二级索引 · tables.js 打包</span>
+</header>
+<main>
+  <section>
+    <h2>CSV 源（可编辑）</h2>
+    <textarea id="csv" spellcheck="false">id,source_id,name,value,备注
+G001:config:run.seconds,run.seconds,run.seconds,720,单局总时长 720 秒
+G001:config:director.rangedEvery,rangedEvery,director.rangedEvery,30,每 30 秒额外刷一只远程怪</textarea>
+    <div class="row">
+      <button class="primary" id="btnLoad">解析并建表</button>
+      <button id="btnIndex">建二级索引</button>
+      <button id="btnValidate">校验</button>
+      <button id="btnPack">打包 tables.js</button>
+    </div>
+    <div class="status" id="status">准备就绪</div>
+  </section>
+  <section>
+    <h2>运行结果</h2>
+    <div class="stats">
+      <div class="stat"><b id="sTables">0</b><span>已装载表</span></div>
+      <div class="stat"><b id="sRows">0</b><span>配置行数</span></div>
+      <div class="stat"><b id="sAlias">0</b><span>短 ID 索引</span></div>
+      <div class="stat"><b id="sList">0</b><span>当前表</span></div>
+    </div>
+    <div class="row" id="tableTabs"></div>
+    <div class="tablewrap" id="tableWrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+    <div class="pack hidden" id="packBox">
+      <h2 style="margin-top:12px">打包输出（tables.js 预览）</h2>
+      <pre id="packText"></pre>
+    </div>
+  </section>
+</main>
+<script src="gm058_data_table_core.js"></script>
+<script>
+(function () {
+  var reg = null;
+  var current = null;
+  var $ = function (id) { return document.getElementById(id); };
+  function setStatus(msg, cls) { var el = $('status'); el.textContent = msg; el.className = 'status' + (cls ? ' ' + cls : ''); }
+  $('ver').textContent = 'v' + (window.GM058 ? GM058.VERSION : '?');
+  function showTable(name) {
+    current = name;
+    var rows = reg ? reg.list(name) : [];
+    var cols = [];
+    for (var i = 0; i < rows.length; i++) for (var k in rows[i]) if (cols.indexOf(k) < 0) cols.push(k);
+    var thead = $('tbl').querySelector('thead'), tbody = $('tbl').querySelector('tbody');
+    thead.innerHTML = ''; tbody.innerHTML = '';
+    var tr = document.createElement('tr');
+    cols.forEach(function (c) { var th = document.createElement('th'); th.textContent = c; tr.appendChild(th); });
+    thead.appendChild(tr);
+    rows.forEach(function (r) {
+      var row = document.createElement('tr');
+      cols.forEach(function (c) { var td = document.createElement('td'); var v = r[c]; td.textContent = v !== null && typeof v === 'object' ? JSON.stringify(v) : (v === undefined ? '' : String(v)); row.appendChild(td); });
+      tbody.appendChild(row);
+    });
+    var tabs = $('tableTabs'); tabs.innerHTML = '';
+    if (reg) reg.names().forEach(function (n) {
+      var b = document.createElement('button'); b.textContent = n + ' (' + reg.count(n) + ')';
+      if (n === current) b.className = 'primary';
+      b.onclick = function () { showTable(n); }; tabs.appendChild(b);
+    });
+    $('sList').textContent = rows.length;
+  }
+  function refreshTabs() {
+    var tabs = $('tableTabs'); tabs.innerHTML = '';
+    if (!reg) return;
+    var names = reg.names();
+    names.forEach(function (n) {
+      var b = document.createElement('button'); b.textContent = n + ' (' + reg.count(n) + ')';
+      if (n === current) b.className = 'primary';
+      b.onclick = function () { showTable(n); }; tabs.appendChild(b);
+    });
+  }
+  $('btnLoad').onclick = function () {
+    var csv = $('csv').value;
+    try {
+      reg = GM058.createDataTables();
+      var r = reg.registerTable('config', csv);
+      if (!r.ok) { setStatus('建表失败：' + r.reason + (r.errors ? ' · ' + JSON.stringify(r.errors.slice(0, 3)) : ''), 'err'); return; }
+      var r2 = reg.registerTable('weapons', [
+        { id: 'G001:weapons:0', name: '手枪', value: '{"dmg":12,"rate":3.2}' },
+        { id: 'G001:weapons:1', name: '步枪', value: '{"dmg":18,"rate":2.4}' }
+      ]);
+      var r3 = reg.registerTable('monsters', [
+        { id: 'G001:monsters:0', name: '史莱姆', value: '{"hp":8,"speed":42}', kind: 'normal' },
+        { id: 'G001:monsters:1', name: '弓箭手', value: '{"hp":14,"speed":55}', kind: 'normal' }
+      ]);
+      if (!r2.ok || !r3.ok) { setStatus('附加表演示建表失败', 'err'); return; }
+      $('sTables').textContent = reg.names().length;
+      $('sRows').textContent = reg.list('config').length;
+      var idx = reg.compatIndex();
+      $('sAlias').textContent = Object.keys(idx.config || {}).length;
+      showTable('config'); refreshTabs();
+      setStatus('已装载 ' + reg.names().join(' / ') + '；短 ID 与 source_id 双索引就绪', 'ok');
+    } catch (e) { setStatus('异常：' + e.message, 'err'); }
+  };
+  $('btnIndex').onclick = function () {
+    if (!reg) { setStatus('请先解析并建表', 'err'); return; }
+    var a = reg.buildSecondaryIndex('config', 'source_file');
+    var r = reg.byField('monsters', 'kind', 'normal');
+    setStatus('二级索引已建立：config.source_file keys=' + (a.keys || 0) + '；monsters.kind=normal 命中 ' + r.length + ' 行（示例）', 'ok');
+  };
+  $('btnValidate').onclick = function () {
+    if (!reg) { setStatus('请先解析并建表', 'err'); return; }
+    var v = reg.validate({ requiredTables: ['config'], requiredFields: { config: ['id', 'name', 'value'] } });
+    setStatus(v.ok ? '校验通过：必填表与必填字段齐全' : '校验失败：' + JSON.stringify(v.errors.slice(0, 3)), v.ok ? 'ok' : 'err');
+  };
+  $('btnPack').onclick = function () {
+    if (!reg) { setStatus('请先解析并建表', 'err'); return; }
+    var text = reg.packJs('DEMO_TABLES');
+    $('packBox').classList.remove('hidden');
+    $('packText').textContent = text.length > 1400 ? text.slice(0, 1400) + '\n…（已截断预览）' : text;
+    setStatus('已生成 tables.js 文本：' + text.length + ' 字符（window.DEMO_TABLES）', 'ok');
+  };
+  $('btnLoad').click();
+  window.__demoReady = true;
+})();
+</script>
+</body>
+</html>

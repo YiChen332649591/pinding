@@ -1,0 +1,404 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:panel-host",
+  "code": "GM016",
+  "name": "GM016 通用面板",
+  "category": "界面",
+  "role": "界面",
+  "tags": [
+    "UI交互",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "panel.host",
+    "panel.stack",
+    "panel.view"
+  ],
+  "requires": [],
+  "summary": "通用面板壳与页面栈：把界面面板抽象成可注册的 PanelDef + 运行时单栈 PanelHost，统一管理面板定义、打开/关闭/聚焦/toggle、modal/drawer/floating 三形态、模态阻断、焦点回退、标题栏/内容插槽/动作栏、closable/backdrop_close/escape_close 关闭策略、动作意图事件、只读 PanelViewState、事件队列与最小 DOM 绑定层；附带可选 GM015 form 适配器（只渲染表单体）。只提供外壳与生命周期，不保存设置值（GM014 管）、不做表单字段/草稿/校验（GM015 管）、不碰存档槽与存读档操作（GM001 管）、不执行业务动作、不做主题/动画/HUD/路由/具体业务面板。",
+  "when_to_use": [
+    "设置页、存读档页、确认弹窗、暂停菜单、存档槽抽屉、调试浮层等需要一个统一的面板外壳和打开/关闭/聚焦生命周期",
+    "需要模态遮罩阻断下层输入、弹窗叠弹窗、关闭后焦点自动回退到下层或原面板",
+    "需要把面板动作栏按钮和业务逻辑解耦：按钮只发 panel_action_requested 意图，由宿主执行后再决定是否关闭",
+    "需要只读 PanelViewState 和事件流供宿主、DOM 绑定、自动化测试或多个内容适配器共享",
+    "需要把 GM015 表单渲染器套进统一面板外壳，并用面板底部动作栏接管应用/取消/恢复默认"
+  ],
+  "when_not_to_use": [
+    "设置定义、默认值、校验真源、值存储、重置、快照导入导出：归 GM014 设置注册表",
+    "表单字段定义、六种控件、分组页签、草稿/脏值、严格校验、patch 与应用/重置意图：归 GM015 表单渲染器",
+    "存档槽数据、保存/读取/删除、快照文件、本地存储、记忆码、碎片找回：归 GM001 或存档模块",
+    "主菜单、选关、单局流程、场景切换、URL 路由：归入口/流程/场景模块，不是面板栈",
+    "HUD、血条、快捷栏、升级选择、飘字、头顶气泡、Toast：归 HUD / 通知 / 气泡表现模块",
+    "主题设计系统、字体图标、动画音效、响应式断点：归宿主项目 CSS / 主题 / 音频模块",
+    "背包、商店、卡牌编辑器、聊天、上帝控制台等具体业务面板内容：由对应业务模块 + custom 内容适配器组合，不属于 GM016 内核",
+    "游戏逻辑动作执行（写设置、读档、扣费、切场景、开下一局）：由宿主或对应能力模块在动作事件回调中执行",
+    "同 def 多实例、拖拽/缩放/停靠/多窗口并排、动画钩子、主题 token、i18n 词表、焦点陷阱、异步内容加载、UI 状态快照：P1/P2 预留，当前 v0.1.0 只返回 reserved；面板栈不持久化"
+  ],
+  "contract": {
+    "interface": "panel.host / panel.stack / panel.view 由 GM016 提供，requires=[]；可选配套 gm016_form_adapter.js 消费 GM015 的只读 form_view / FormRenderer 渲染表单体，核心不硬依赖 GM015/GM014/GM001",
+    "interface_fields_ref": "game-registry/interfaces.json IF-051、IF-052、IF-053",
+    "core_capabilities": [
+      "定义与注册：register_panel 严格校验 PanelDef（schema/id/kind/modal/尺寸/position/closable/backdrop_close/escape_close/content/actions/meta），拒绝未知字段与非法类型；失败零副作用；get_panel_def / list_panel_defs 深拷贝隔离；同 id 重复注册返回 panel_exists",
+      "三形态与默认值：kind=modal/drawer/floating 默认 modal；modal 强制 modal=true；drawer 默认 modal=true；floating 默认 modal=false；默认尺寸 modal 480px/auto、drawer 420px/100vh、floating 320px/auto；position 仅 floating 有意义",
+      "打开/聚焦/关闭：open_panel 支持 options.content 覆盖；单栈单实例；已开非活动未阻塞聚焦提升；toggle_panel 未开则开、活动则按 close_button 请求关闭、非活动则聚焦；request_close 走 UI 关闭策略（closable/backdrop_close/escape_close），close_panel 走 program/action 绕过策略",
+      "模态与栈：栈顶为活动面板；上方存在 modal 时 blocked=true；活动 modal 时 input_blocked=true；模态存在期间禁止打开 modal=false（modal_blocking）；模态可叠栈；关闭活动面板后焦点回退新栈顶并触发 panel_focused(cause=close)",
+      "内容与动作：set_content 深度比较相同返回 changed=false 无事件；不同发 panel_content_changed；被阻塞面板允许后台刷新；request_action 只发 panel_action_requested（含 panel_id/action_id/action_kind/label/payload），不改栈/revision、不自动关闭、不执行业务",
+      "只读视图与隔离：get_view_model 输出 gameplug.panel_view/1.0（顶层含 schema/version/revision/active_panel_id/input_blocked/stack/summary；栈项含 layout/content/actions/is_active/blocked）；所有入参/出参/事件 payload 深拷贝；JSON 校验拒绝函数/循环引用/NaN/Infinity",
+      "失败与事件：19 个失败原因、6 类事件；所有失败零状态变化/零事件/零 revision；事件信封 {seq,type,payload}，seq 从 1 单调递增；subscribe 隔离回调异常并返回 unsubscribe；drain_events 清空队列不回退 seq",
+      "Python/JS 同口径：Python 纯标准库 PanelHost 与 JavaScript UMD 核心 API/事件/失败原因/view/demo_run 输出等价；JS 同时提供 snake_case 与 camelCase；P1/P2 预留接口统一返回 reserved_feature",
+      "最小 DOM 绑定层：mountPanelHost(container, host, options) 支持 labels/contentAdapters/formAdapter/handle_escape，语义类名 gm016-*，body 节点按 panel_id 复用，内容适配器异常隔离并渲染 gm016-content-missing；只用 textContent，无 alert/prompt/confirm，不注入主题 CSS",
+      "可选 GM015 form 适配器：gm016_form_adapter.js 的 createFormAdapter(form, options) 只渲染表单体（分组页签 + 字段 + 控件），不渲染 GM015 自带标题/工具栏/页脚；底部动作栏由 GM016 接管；不修改 GM015 标准包"
+    ],
+    "states": [
+      {
+        "name": "empty",
+        "note": "未注册定义或栈为空；get_view_model 仍返回合法对象（stack=[]、active_panel_id=null、input_blocked=false、summary 全 0）"
+      },
+      {
+        "name": "active",
+        "note": "栈内有面板，栈顶为 active_panel_id；下层面板按上方是否存在 modal 计算 blocked；纯非模态栈可 focus 提升"
+      },
+      {
+        "name": "modal_blocked",
+        "note": "活动面板 modal=true → input_blocked=true；禁止再开非模态（modal_blocking）；可在其上叠另一个模态；关闭栈顶后下层恢复活动"
+      }
+    ],
+    "slots": [
+      {
+        "name": "panel.host",
+        "note": "PanelDef 注册、打开/关闭/聚焦/toggle、内容更新、动作意图、事件、只读视图"
+      },
+      {
+        "name": "panel.stack",
+        "note": "单栈单实例、模态阻断、焦点回退、栈查询与关闭策略"
+      },
+      {
+        "name": "panel.view",
+        "note": "只读 PanelViewState（gameplug.panel_view/1.0）"
+      }
+    ],
+    "operations": [
+      "register_panel / get_panel_def / list_panel_defs",
+      "open_panel / toggle_panel / request_close / close_panel / focus_panel",
+      "get_stack / get_active_panel / is_input_blocked",
+      "set_content / request_action",
+      "get_view_model / get_revision / get_stats / get_event_count / subscribe / drain_events",
+      "预留：open_panel_instance / dock_panel / set_panel_animation / set_theme_tokens / set_focus_trap / load_content_async / export_ui_state / import_ui_state / arrange_windows / set_window_drag_resize / set_nested_container"
+    ],
+    "events": [
+      "panel_registered",
+      "panel_opened",
+      "panel_focused",
+      "panel_closed",
+      "panel_content_changed",
+      "panel_action_requested"
+    ],
+    "data_model": {
+      "panel_def_schema": "gameplug.panel_def/1.0",
+      "panel_view_schema": "gameplug.panel_view/1.0",
+      "panel_kinds": [
+        "modal",
+        "drawer",
+        "floating"
+      ],
+      "content_types": [
+        "empty",
+        "form",
+        "custom"
+      ],
+      "action_kinds": [
+        "primary",
+        "secondary",
+        "danger",
+        "ghost"
+      ],
+      "ui_close_reasons": [
+        "close_button",
+        "backdrop",
+        "escape"
+      ],
+      "program_close_reasons": [
+        "program",
+        "action"
+      ],
+      "default_layout": {
+        "modal": {
+          "width": "480px",
+          "height": "auto"
+        },
+        "drawer": {
+          "width": "420px",
+          "height": "100vh"
+        },
+        "floating": {
+          "width": "320px",
+          "height": "auto"
+        }
+      }
+    },
+    "storage_targets": [
+      "内存（defs / stack / active / runtime content / revision / events）；不持久化，不写 localStorage / 存档 / 设置",
+      "内容适配器渲染的数据由宿主或业务模块提供（GM014 settings_view、GM015 form_view、GM001 存档槽数据等）；面板核心只持有只读快照深拷贝"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "module_id": "generic:panel-host",
+      "version": "0.1.0",
+      "panel_def_schema": "gameplug.panel_def/1.0",
+      "panel_view_schema": "gameplug.panel_view/1.0",
+      "default_kind": "modal",
+      "modal_modal": true,
+      "drawer_modal": true,
+      "floating_modal": false,
+      "closable": true,
+      "backdrop_close": "跟随 modal",
+      "escape_close": "跟随 closable",
+      "default_layout": {
+        "modal": "480px / auto",
+        "drawer": "420px / 100vh",
+        "floating": "320px / auto"
+      }
+    },
+    "units": "width/height 正有限数字按 px，字符串按 CSS 尺寸；position {x,y} 按 px；核心不做 DOM 测量与布局计算",
+    "dependency": "requires=[]（核心不依赖 GM015/GM014/GM001）；可选 gm016_form_adapter.js 消费 GM015；宿主负责内容适配器、业务动作回调与主题 CSS"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM016/standard/python/main.py",
+      "exports": [
+        "PanelHost",
+        "create_panel_host",
+        "demo_run",
+        "main",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "PANEL_DEF_SCHEMA",
+        "PANEL_VIEW_SCHEMA",
+        "PANEL_KINDS",
+        "CONTENT_TYPES",
+        "ACTION_KINDS",
+        "UI_CLOSE_REASONS",
+        "PROGRAM_CLOSE_REASONS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "RESERVED_FEATURES",
+        "DEFAULT_WIDTH",
+        "DEFAULT_HEIGHT"
+      ],
+      "from_modules": [
+        "M140",
+        "M109"
+      ],
+      "storage": "内存对象（_defs/_stack/_active/_revision/_events 等）；不落盘",
+      "tested": "2026-12-20 Python unittest 35/35 通过（覆盖 PRD 13.2 核心 30 组用例、GM014+GM015+GM016 设置面板链路、确认弹窗、预留接口、校验顺序、深拷贝与 JSON 循环/NaN/函数拒绝，含 Node --parity 对拍）；CLI --demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM016/standard/web/gm016_panel_host.js",
+      "exports": [
+        "PanelHost",
+        "createPanelHost",
+        "create_panel_host",
+        "mountPanelHost",
+        "mount_panel_host",
+        "demo_defs",
+        "demoDefs",
+        "demo_run",
+        "demoRun",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "PANEL_DEF_SCHEMA",
+        "PANEL_VIEW_SCHEMA",
+        "PANEL_KINDS",
+        "CONTENT_TYPES",
+        "ACTION_KINDS",
+        "UI_CLOSE_REASONS",
+        "PROGRAM_CLOSE_REASONS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "RESERVED_FEATURES"
+      ],
+      "from_modules": [
+        "M140",
+        "M109"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 双入口；可选择性挂载最小 DOM 绑定层",
+      "tested": "2026-12-20 Node 自测 36/36 通过（含 camelCase 别名、demo_run sanity）；--parity 输出与 Python demo_run JSON 等价"
+    },
+    {
+      "id": "web-form-adapter",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM016/standard/web/gm016_form_adapter.js",
+      "exports": [
+        "createFormAdapter",
+        "create_form_adapter"
+      ],
+      "from_modules": [
+        "M140",
+        "M109"
+      ],
+      "storage": "无自有存储；消费 GM015 FormRenderer 的只读 form_view 与事件，渲染 body-only 表单体（分组页签 + 字段 + 六类控件 + notice）",
+      "tested": "2026-12-20 无头 Edge file:/ 验收通过：GM015 表单体挂在 GM016 设置面板 body 内（无 GM015 自带工具栏）、页签切换、字段编辑草稿、apply/cancel/reset 联动 GM014 真源全部通过、0 控制台报错；未修改 GM015 标准包"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM016/standard/web/index.html",
+      "exports": [
+        "__GM016Demo"
+      ],
+      "from_modules": [
+        "M140",
+        "M109"
+      ],
+      "storage": "演示宿主内存状态（GM014 设置真源 + GM015 表单草稿 + 存档槽模拟列表 + 调试 tick + 事件日志）；深色演示页，左侧舞台 + 右侧宿主状态 / PanelViewState / 事件日志 / 边界说明",
+      "tested": "2026-12-20 无头 Edge file:/ 验收 69 组断言全部通过、0 控制台报错（初始挂载、三形态打开、栈叠模态、模态阻断、backdrop/ESC/close 关闭、动作意图、GM015 表单联动、缺失适配器占位、事件 seq 连续、无外部 CDN）；截图目检布局正常"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "ksanadock/microverse/M140",
+      "code": "M140",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/ui/SaveLoadUIManager.gd",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/script/ui/SaveLoadUIManager.gd（存读档界面的打开/关闭与数据刷新管理）",
+      "fit": "core",
+      "implemented": [
+        "参考其「界面打开 / 关闭 / 数据刷新」生命周期，抽象为 PanelDef + 单栈 PanelHost 的 open_panel / close_panel / set_content",
+        "参考其按界面数据刷新内容的方式，抽象为宿主收到动作意图后调用 set_content 更新 custom 内容"
+      ],
+      "took": "只读借鉴面板生命周期与刷新分层，不复制 GDScript 源码；单栈单实例、模态阻断、关闭策略、动作意图、视图 schema、事件队列、双核与 DOM 绑定层为自研。"
+    },
+    {
+      "module_id": "ksanadock/microverse/M109",
+      "code": "M109",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "scene/ui",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/scene/ui（主菜单、上帝控制台、设置、存读档、对话气泡等 UI 场景文件集合）",
+      "fit": "reference",
+      "implemented": [
+        "参考其多界面集合形态，归纳 modal（设置/确认弹窗）、drawer（存读档/列表抽屉）、floating（调试浮层）三种通用面板形态",
+        "参考其把不同界面内容隔离为独立场景/组件的做法，确定「面板壳固定 + 内容适配器插槽」的架构；主菜单/地图选择等全屏页面路由不归 GM016"
+      ],
+      "took": "仅作为多面板形态与内容隔离参考；不复制 UI 场景文件，不把具体业务面板或路由逻辑塞入 GM016。"
+    },
+    {
+      "module_id": "local:ember-route/M1423",
+      "code": "M1423",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/main.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/main.ts",
+      "fit": "reference",
+      "implemented": [
+        "牌面布局、选牌/目标交互、标题、补给站与结算弹窗及 Phaser 场景装配。"
+      ],
+      "took": "牌面布局、选牌/目标交互、标题、补给站与结算弹窗的面板组织并入 GM016 panel.host 的界面壳参考。"
+    },
+    {
+      "module_id": "local:wetland-birdwatching/M1452",
+      "code": "M1452",
+      "game_code": "G062",
+      "game": "wetland-birdwatching",
+      "rel": "src/ui",
+      "language": "TypeScript / JavaScript / HTML / CSS",
+      "storage": "game-library/wetland-birdwatching/src/ui",
+      "fit": "reference",
+      "implemented": [
+        "引导提示、野外手册视图、探索 HUD 与状态文字显示。"
+      ],
+      "took": "引导提示、野外手册视图、探索 HUD 与状态文字显示并入 GM016 panel.host 的界面壳参考。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1470",
+      "code": "M1470",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/main.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/main.ts",
+      "fit": "reference",
+      "implemented": [
+        "标题、工坊升级、季节进度、结算/暂停弹窗与中英文界面装配。"
+      ],
+      "took": "标题、工坊升级、季节进度、结算/暂停弹窗与中英文界面装配并入 GM016 panel.host 的界面壳参考。"
+    },
+    {
+      "module_id": "local:circuit-craftsman/M1491",
+      "code": "M1491",
+      "game_code": "G064",
+      "game": "circuit-craftsman",
+      "rel": "src/main.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/circuit-craftsman/src/main.ts",
+      "fit": "reference",
+      "implemented": [
+        "标题、关卡选择、提示、撤销/重来、结算与设置弹窗及中英文界面装配。"
+      ],
+      "took": "标题、关卡选择、提示、撤销/重来、结算与设置弹窗及界面装配并入 GM016 panel.host 的界面壳参考。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不做设置定义/默认值/值存储/重置/快照导入导出：归 GM014 设置注册表",
+    "不做表单字段/六类控件/分组页签/草稿/脏值/严格校验/patch：归 GM015 表单渲染器",
+    "不做存档槽数据、保存/读取/删除、快照文件、本地存储、记忆码：归 GM001 或存档模块",
+    "不做业务动作执行（写设置/读档/扣费/切场景/开下一局）：由宿主订阅 panel_action_requested 后执行",
+    "不做主题设计系统、字体图标、动画音效、响应式断点：由宿主项目 CSS / 主题 / 音频模块负责",
+    "不做 HUD / 血条 / 快捷栏 / 升级选择 / 飘字 / 头顶气泡 / Toast：归表现与通知模块",
+    "不做主菜单、选关、单局流程、场景切换、URL 路由：归入口/流程/场景模块",
+    "不做具体业务面板内容（背包/商店/卡牌编辑器/聊天/上帝控制台/设置字段本身）：由业务模块 + custom 内容适配器组合",
+    "不做同 def 多实例、拖拽/缩放/停靠/多窗口并排、动画钩子、主题 token、i18n 词表、键盘焦点陷阱、异步内容加载、UI 状态快照：P1/P2 预留，当前统一返回 reserved_feature",
+    "不做面板栈持久化/跨刷新恢复：P0 不持久化，P1 可选 export_ui_state / import_ui_state",
+    "原游戏源码与原模块不改；GM015 标准包保持只读 v0.1.0 不改"
+  ],
+  "created_at": 1797739603249,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM016",
+    "manifest": "GM016/module.json",
+    "module_id": "generic:panel-host",
+    "schema": "gameplug.module/2.0",
+    "version": "0.1.0",
+    "entry": {
+      "logic": "GM016/standard/python/main.py",
+      "ui": "GM016/standard/web/index.html"
+    },
+    "tests": [
+      "GM016/tests/test_panel_host.py",
+      "GM016/tests/test_panel_host_core.js"
+    ],
+    "tested": {
+      "python_unittest": "35/35",
+      "js_core": "Node 自测 36/36 + demo_run sanity；--parity 与 Python demo_run JSON 等价",
+      "manifest_gate": "通过（ModulePackageManager.validate_manifest：errors=[]，files=8）",
+      "web": "2026-12-20 无头 Edge file:/ 验收：69 组断言全部通过、0 控制台报错；截图目检布局正常",
+      "generic_validator": "通过（validate_generic_modules.py：通用模块数 16，索引/定义/来源回挂/适配文件/接口 key 全部正常）",
+      "modules_validator": "通过（validate_modules.py：7 项目 / 303 模块，字段、编号、角色/标签、路径全部正常）"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules() 自动发现 generic:GM016，pluggable=true/readonly=true/package_ui_path 存在，package_errors=[]；配方 gm016-panel-host.json graph_plan（params=2）valid=true/errors=0/warnings=0，beginner plan valid=true/errors=0"
+  }
+}

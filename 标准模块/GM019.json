@@ -1,0 +1,342 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:scene-art",
+  "code": "GM019",
+  "name": "GM019 场景美术表现",
+  "category": "表现",
+  "role": "表现",
+  "tags": [
+    "渲染表现",
+    "场景关卡"
+  ],
+  "version": "0.2.0",
+  "status": "verified",
+  "provides": [
+    "scene.art",
+    "scene.art.view"
+  ],
+  "requires": [],
+  "summary": "场景美术表现通用模板（P0 + P1，纯数据 2D 场景绘制描述内核）：P0 提供 SceneAssetPackDef 原子登记（assets / tilesets / themes，跨包全局 ID 唯一）、SceneAssetDef（src 不透明元数据）、TilesetDef（row_major 行优先切图，tile_rect 公式）、SceneThemeDef（tiles.floor/wall/border、tile_aliases、tile_overrides、backgrounds、decorations、overlays、fallback）；bind_scene / rebind_scene / unbind_scene 维护 scene_id → {pack_id, theme_id}；build_draw_list(scene, options?) 按逐格优先级 scene.tiles > tile_overrides > border > blocked_tiles 墙 / 其余地板（null / \"empty\" / \"-1\" 显式留空），生成固定顺序 background → floor → floor_decor → obstacle → overlay 的 SceneDrawItem 列表；背景 stretch / cover / contain / center 四种适配；装饰锚点 / 翻转 / 透明度 / tint / channel / sort_order / always_visible；纯色覆盖层；options.visible_rect 世界坐标闭区间裁剪；缺素材兜底 placeholder_binding / missing_pack / missing_theme / missing_tileset / missing_asset / tile_out_of_range 永不黑屏；5 类事件；失败零副作用。P1 新增：theme_sets 主题组（get_theme_set / list_theme_sets / resolve_theme_set / apply_theme_set 按 key 昼夜切换，走 rebind_scene 发 scene_bound(rebound:true)）；tile_overrides_by_scene 场景级覆盖（顺序：tile_overrides → \"*\" → scene_id）；auto_tile_rules 自动图块（kind=wang16|wall_corner，target=wall|floor，16 邻域掩码 北1/东2/南4/西8，out_of_bounds_matches，tiles[0..15] / default，仅非显式 tiles 格生效）；TilesetDef.animations 动画图块（frames / frame_duration / loop / start，@animation_id 引用，tile 附 animation_id / animation_frame，loop 循环 / 非 loop 停末帧）；tick(dt) 推进 animation_time 并递增 revision（dt=0 不变，负/非数 invalid_dt）；背景 fit 扩到 8 种（新增 repeat / repeat_x / repeat_y / nine_slice 拆 3×3 九项，子项 bg:<id>#seq）；parallax 视差（x_factor / y_factor / scroll_x / scroll_y + options.parallax_offset，偏移 = -(offset*factor + time*scroll)，裁剪 rect）；options.time / options.parallax_offset（strict 模式拒绝未知键）；lighting_masks 光照 / 迷雾遮罩（scene_id|\"*\"，kind light|fog|darkness，blend normal|multiply|screen|add|overlay，默认 light→screen 其余→multiply，输出 channel=lighting、id=light:<id>、mask{kind,blend}，缺素材兜底矩形）；preload_plan(pack_id?) 预加载清单（gameplug.scene_art_preload/1.0，asset_id/src/width/height/tags 去重）；view 带 time / parallax_offset；summary 带 lighting_items / auto_tiled_items / animated_items / time；get_summary 带 theme_set_count / animation_time；FAIL_REASONS 28 个（新增 invalid_dt / invalid_theme_set / duplicate_theme_set / unknown_theme_set / unknown_theme_key）；Python / JS 双核同口径，附原生 Canvas 演示页（P0 全场景 + P1 动态房：昼夜 / 动画 / 视差 / 自动图块 / 九宫格 / 重复带 / 光照遮罩 / 预加载卡片）。不加载图片 / 不绘制 / 不做场景逻辑 / 不做碰撞与寻路 / 不做 8 层排序 / 不做镜头算法 / 不做角色与动态实体 / 不持久化 / 不联机 / 不做 3D；requires=[]。",
+  "when_to_use": [
+    "2D / 2.5D 地牢、房间制、关卡制游戏需要统一的「给场景上素材包」模块：一次登记素材包（含主题组），多个场景按 scene_id 绑定主题",
+    "需要素材包四层模型：SceneAssetPackDef → SceneAssetDef / TilesetDef / SceneThemeDef，且整包原子校验、跨包 ID 全局唯一",
+    "需要图块集行优先切图并按场景几何推导地板 / 墙体 / 边界墙：逐格优先级 scene.tiles > tile_overrides_by_scene[scene_id] > tile_overrides_by_scene[\"*\"] > tile_overrides > border > blocked_tiles 墙 / 其余地板，显式 null / \"empty\" / \"-1\" 留空",
+    "需要自动图块：墙 / 地板按 16 邻域掩码（wang16 / wall_corner）自动选边角图块，支持 default 与越界邻居匹配口径",
+    "需要动画图块：图块集定义 frames / frame_duration / loop / start，宿主每帧 tick(dt) 或传 options.time 得到当前帧索引，支持循环与停末帧",
+    "需要静态场景元素统一描述：多层背景 8 种适配（stretch / cover / contain / center / repeat / repeat_x / repeat_y / nine_slice）、视差滚动、装饰（图片或图块、锚点 / 翻转 / 透明度 / tint / sort_order）、纯色覆盖层",
+    "需要昼夜 / 多主题组：theme_sets 把同一场景的白天 / 夜晚 / 其他主题编组，apply_theme_set 一键切换并保持绑定一致",
+    "需要光照 / 迷雾遮罩描述：lighting_masks 按场景输出 light / fog / darkness 贴图项与 mask{kind,blend}，宿主按 blend 混合绘制",
+    "需要相机解耦：宿主或 GM017 传世界坐标 visible_rect 与 parallax_offset，GM019 只做闭区间裁剪、视差位移与 always_visible 保留，不读相机、不缩放坐标",
+    "需要缺素材不黑屏：未绑定走占位主题（旧三间地牢配色），包 / 主题 / 图块集 / 素材缺失、单格越界、动画帧越界、光照 / 装饰缺素材均按口径兜底并标 fallback_reason",
+    "需要只读视图与诊断：固定通道顺序（含 lighting）、SceneDrawItem 深拷贝、5 类事件、get_summary 统计（各通道计数 / auto_tiled_items / animated_items / lighting_items / fallback_items / culled_items / theme_set_count / animation_time）",
+    "需要预加载适配：preload_plan(pack_id?) 输出去重资源清单（gameplug.scene_art_preload/1.0），宿主解码 / 建图集缓存",
+    "需要旧场景配置迁移或宿主对接：普通场景 / 储藏室显式 tiles 2D 数组、覆盖层警示区、visible_rect 裁剪、故障容错测试",
+    "需要 Python 后端与 JS 前端同口径：同一素材包、绑定、场景与 options 得到一致 SceneArtView（容差 1e-9），并能 file:/ 打开 Canvas 演示页真实操作验收"
+  ],
+  "when_not_to_use": [
+    "加载图片 / 解码 / 图集缓存 / 绘制 / Canvas / WebGL / DOM：归宿主渲染层或适配层；GM019 只输出绘制描述与 preload_plan 清单，不读文件、不持有图片对象",
+    "像素级光照 / 混合 / 后处理 / 天气：归宿主或渲染层；lighting_masks 只输出贴图描述与 mask{kind,blend}，核心不执行混合绘制",
+    "场景逻辑 / 碰撞 / 寻路 / 区域类型 / 实体走动：归 GM008 / GM011 / GM020；GM019 只读场景几何，不建场景运行时",
+    "8 层渲染排序 / Y 排序 / 角色与动态实体 / 特效：归 GM009 / GM018 / 宿主；GM019 只画静态场景底图（含动画图块与光照遮罩描述），装饰不代表可交互单位",
+    "相机移动 / 缩放 / 跟随 / 视口算法：归 GM017；GM019 仅消费传入的 visible_rect 与 parallax_offset，不拥有相机",
+    "角色 / 怪物素材绑定与帧动画：归 GM018；GM019 的动画图块仅用于场景自身地板 / 墙体，装饰是静态道具",
+    "图集打包器 / 位图缓存实现 / 更复杂的 47 邻域自动图块 / 逐帧光照动画：P2 再议，当前未实现",
+    "3D / 着色器 / 天气 / 高度层：不在本包范围",
+    "持久化 / 存档 / 联机 / 编辑器 UI / 皮肤包写文件：归宿主 / GM001 / 工具侧；GM019 全部内存对象，无 localStorage / 网络 / 真实时钟 / 随机数（animation_time 由 tick / options.time 驱动）"
+  ],
+  "contract": {
+    "interface": "scene.art / scene.art.view 由 GM019 提供，requires=[]；核心不依赖 GM001–GM022。宿主登记 SceneAssetPackDef（含 theme_sets）并绑定场景主题；GM008 提供场景几何；GM017 提供 visible_rect（可选 parallax_offset）；宿主每帧 tick(dt) 驱动动画时间；宿主或 GM009 按 items 顺序绘制（background → floor → floor_decor → obstacle → overlay → lighting）；GM019 提供 preload_plan 供宿主预加载 / 图集缓存；GM018 角色与动态实体由宿主叠在场景之上。",
+    "interface_fields_ref": "game-registry/interfaces.json IF-065、IF-066",
+    "core_capabilities": [
+      "构造与配置：create_scene_art(config?) 严格校验顶层字段（schema=gameplug.scene_art_config/1.0 / max_packs=32 / max_assets=1024 / max_tilesets=256 / max_themes=256 / max_events=256 / strict_unknown_fields=true / default_fallback=null）；非法配置抛 SceneArtError(code=invalid_config, field, detail)；运行期失败返回 {ok:false, error, field?, message?} 且零副作用",
+      "素材包原子登记 register_pack(pack)：schema=gameplug.scene_asset_pack/1.0，assets / tilesets / themes / theme_sets 先建包内临时索引再校验引用，任何失败整包不落地；重复 duplicate_pack / duplicate_asset / duplicate_tileset / duplicate_theme / duplicate_theme_set；上限 registry_limit_reached；unregister_pack 仍被绑定时 pack_in_use",
+      "素材 SceneAssetDef：id 非空唯一（跨包全局）、src 非空不透明字符串、width/height 可空且 >0、kind=image、tags[]、meta{}；TilesetDef：asset_id 必须已存在、tile_width/tile_height>0、margin/spacing>=0、start>=0、order=row_major、素材宽高已知自动推导 columns/rows 并校验 frame_out_of_bounds，未知宽高时允许不校验越界",
+      "P1 动画图块 TilesetDef.animations：{id, frames[], frame_duration>0, loop=true, start=0, meta{}}；id 唯一、frames 非空且索引 < count（越界 frame_out_of_bounds）、start 为帧数组下标；tile_aliases 可映射到 @animation_id；构建时 step=floor(time/frame_duration)，loop 取 (start+step)%len，非 loop 取 min(start+step, len-1)，tile.index=frames[fi] 并附 animation_id / animation_frame",
+      "主题 SceneThemeDef：tileset_id 存在；tiles.floor/wall 必填，border{enabled,width,tile}；tile_aliases（索引或 @animation_id）；tile_overrides 与 tile_overrides_by_scene{scene_id|\"*\": {\"tx,ty\": ref|null|\"empty\"|\"-1\"}}；auto_tile_rules[]（id 唯一、kind wang16|wall_corner、target wall|floor、tiles{\"0\"..\"15\"}、default、out_of_bounds_matches，仅非显式 tiles 格生效，掩码 北1/东2/南4/西8）；backgrounds；decorations；overlays；lighting_masks；theme.fallback 局部覆盖",
+      "P1 背景 8 种 fit：stretch / cover / contain / center 保持 P0；repeat 按原尺寸平铺并 clip；repeat_x 按 rect 高度等比 dw=aw*(rh/ah) 横向循环；repeat_y 按 rect 宽度等比 dh=ah*(rw/aw) 纵向循环；nine_slice 需 nine_slice{left,top,right,bottom}≥0 且 left+right<aw、top+bottom<ah，拆 3×3 共 9 项 bg:<id>#0..8；parallax{x_factor,y_factor,scroll_x,scroll_y} 偏移 = -(parallax_offset*factor + time*scroll)，偏移时 clip_rect=背景 rect",
+      "P1 光照遮罩 lighting_masks{scene_id|\"*\": []}：{id, asset_id, x, y, width?, height?, anchor{0.5,0.5}, opacity=1, kind light|fog|darkness（默认 fog）, blend normal|multiply|screen|add|overlay（默认 light→screen 其余→multiply）, always_visible=false, sort_order=0, meta{}}；输出 channel=lighting、id=light:<id>、mask{kind,blend}，排在最末；素材缺失 fallback.type=rect（rgba(0,0,0,0.35)）并标 missing_asset",
+      "场景绑定：bind_scene({scene_id,pack_id,theme_id}) 校验包存在、主题存在且属于该包，重复 scene_already_bound；rebind_scene(scene_id,options) 覆盖绑定并发 scene_bound(rebound:true)；unbind_scene(scene_id) 解绑；get_scene_binding / list_scene_bindings 深拷贝；未绑定查询返回 null",
+      "P1 主题组 ThemeSetDef：包内 theme_sets[] {id, name, themes{key: theme_id}, default}；get_theme_set / list_theme_sets / resolve_theme_set(set_id, key?) / apply_theme_set(scene_id, set_id, key?)；错误 invalid_theme_set / duplicate_theme_set / unknown_theme_set / unknown_theme_key / theme_not_in_pack / unknown_scene_binding；目标主题相同返回 changed=false 不重绑，不同则走 rebind_scene 发事件",
+      "构建 build_draw_list(scene, options?)：严格校验 SceneGeometryView（id、width/height 正整数、tile_size>0、width_px/height_px 若给出必须等于 width*tile_size、blocked_tiles 合法、tiles 2D 或扁平长度 width*height、border.width <= min(width,height)/2）；options 允许 visible_rect（>0 有限数）、time（≥0 有限数，省略用 animation_time）、parallax_offset{x,y 有限数}；strict 模式其他键 invalid_option；不修改输入与内部绑定，构建除兜底事件外不增 revision",
+      "逐格布局与解析：未显式 tiles 时优先级 tile_overrides_by_scene[scene_id] > tile_overrides_by_scene[\"*\"] > tile_overrides > border > blocked_tiles 墙 / 其余 floor；显式 scene.tiles 优先且跳过覆盖与自动图块；null / \"empty\" / \"-1\" 跳过；整数直接作索引，字符串查 tile_aliases 或 @动画；非法类型 / 未知别名 / 纯数字字符串 / 越界只让该格 tile_out_of_range 兜底不中断整图（按 PRD 9.4 固定口径）；自动图块按目标类型第一条规则替换 raw 并计入 summary.auto_tiled_items",
+      "绘制描述 SceneDrawItem：固定输出顺序 background（声明序，子项按 seq）→ floor（ty/tx 升序）→ floor_decor（sort_order / 声明序）→ obstacle（ty/tx 升序）→ overlay（sort_order / 声明序，装饰 overlay 与纯色 overlay 合并排序）→ lighting（sort_order / 声明序）；每项含 id、channel、asset_id、source_rect、dest_rect、clip_rect、opacity、tint、flip_x、flip_y、tile{tx,ty,index,animation_id?,animation_frame?}|null、fallback、fallback_reason、always_visible、sort_order；光照项另带 mask{kind,blend}",
+      "视口过滤与 P1 options：options.visible_rect 提供时仅保留 dest_rect 与 visible_rect 闭区间相交（容差 1e-9）的项；always_visible=true 始终保留；summary.culled_items 统计被裁项数；不传时输出全场景 visible_rect=null；view 带 time / parallax_offset，summary 带 lighting_items / auto_tiled_items / animated_items / time",
+      "P1 动画时间 tick(dt)：dt 有限数 ≥0（否则 invalid_dt）；dt>0 时 animation_time=round6(animation_time+dt) 且 revision+1；dt=0 不变；返回 {ok:true, animation_time, revision}；reset_runtime 归零 animation_time；get_summary 带 animation_time / theme_set_count",
+      "P1 预加载 preload_plan(pack_id?)：返回 {schema:gameplug.scene_art_preload/1.0, pack_id, asset_count, assets:[{asset_id, src, width, height, tags}]}，按 asset_id 去重；不传 pack_id 输出全部已登记素材；未知包 unknown_pack；只给清单不加载 / 不缓存位图",
+      "缺素材兜底：未绑定 → placeholder_binding（背景 1 + 每格地板棋盘格 + 每阻挡格障碍，全部 fallback.type=rect）；缺失包 / 主题走整图兜底；缺失图块集 / 图块集素材走逐格兜底；装饰 / 光照缺失仅该项兜底；单格越界仅该格兜底；视图 fallback_reason 按优先级 placeholder_binding > missing_pack > missing_theme > missing_tileset > missing_asset > tile_out_of_range；兜底不抛未捕获异常",
+      "只读视图与诊断：build_draw_list 返回 SceneArtView（schema=gameplug.scene_art_view/1.0、version 0.2.0、revision、scene_id、pack_id、theme_id、tile_size、width_px、height_px、time、parallax_offset、fallback_reason、items[]、summary{total_items,background_items,floor_items,floor_decor_items,obstacle_items,overlay_items,lighting_items,auto_tiled_items,animated_items,time,fallback_items,culled_items,visible_rect}）；get_summary 含注册数（含 theme_set_count）、animation_time、绑定数、事件计数、last_build；全部输出深拷贝",
+      "事件与重置：5 类事件 {type,revision,payload} 按发生顺序，max_events 满丢最旧并 dropped_events+1；fallback_used 每次构建最多 1 条；drain_events 清空并返回；reset_runtime 清绑定 / 事件 / last_build / revision / animation_time 保留注册表（含主题组）；reset 全清；失败零副作用",
+      "失败码 28 个：P0 23 个 + P1 新增 invalid_dt / invalid_theme_set / duplicate_theme_set / unknown_theme_set / unknown_theme_key；运行期失败统一 {ok:false,error,field?,message?} 且不改注册表 / 绑定 / revision / 事件 / animation_time",
+      "双核与演示：Python 纯标准库 + JS UMD（window.GM019 / module.exports，snake_case + camelCase 双入口），demo_pack / demo_scene / demo_run / demo_p1_pack / demo_p1_scene / demo_p1_run 双核一致；Canvas 演示页加载真实 CC0 素材展示 P0 3 主场景 + 未绑定 + 故障演练 + fit + visible_rect + 筛选 / 点击 / 详情 / 事件 / 摘要 + P1 动态房昼夜 / 动画 / 视差 / 自动图块 / 九宫格 / 重复带 / 光照遮罩 / 预加载卡片"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "config": {
+        "schema": "gameplug.scene_art_config/1.0",
+        "max_packs": 32,
+        "max_assets": 1024,
+        "max_tilesets": 256,
+        "max_themes": 256,
+        "max_events": 256,
+        "strict_unknown_fields": true,
+        "default_fallback": null
+      },
+      "fallback": {
+        "background_fill": "#0a1222",
+        "floor_even": "#101b2f",
+        "floor_odd": "#0e182a",
+        "grid_line": null,
+        "wall_fill": "#1b2942",
+        "wall_stroke": "#3e577b",
+        "stroke_width": 1
+      },
+      "coordinates": "世界坐标 x 右 y 下；width_px = width * tile_size、height_px = height * tile_size；浮点输出统一保留 6 位小数；EPS=1e-9",
+      "draw_order": [
+        "background",
+        "floor",
+        "floor_decor",
+        "obstacle",
+        "overlay",
+        "lighting"
+      ],
+      "fit_modes": [
+        "stretch",
+        "cover",
+        "contain",
+        "center",
+        "repeat",
+        "repeat_x",
+        "repeat_y",
+        "nine_slice"
+      ],
+      "fallback_reason_order": [
+        "placeholder_binding",
+        "missing_pack",
+        "missing_theme",
+        "missing_tileset",
+        "missing_asset",
+        "tile_out_of_range"
+      ],
+      "event_types": [
+        "pack_registered",
+        "pack_unregistered",
+        "scene_bound",
+        "scene_unbound",
+        "fallback_used"
+      ],
+      "fail_reasons": [
+        "invalid_config",
+        "invalid_pack",
+        "duplicate_pack",
+        "unknown_pack",
+        "pack_in_use",
+        "invalid_asset",
+        "duplicate_asset",
+        "unknown_asset",
+        "invalid_tileset",
+        "duplicate_tileset",
+        "unknown_tileset",
+        "frame_out_of_bounds",
+        "invalid_theme",
+        "duplicate_theme",
+        "unknown_theme",
+        "theme_not_in_pack",
+        "invalid_scene_binding",
+        "scene_already_bound",
+        "unknown_scene_binding",
+        "invalid_scene",
+        "invalid_option",
+        "tile_out_of_range",
+        "registry_limit_reached",
+        "invalid_dt",
+        "invalid_theme_set",
+        "duplicate_theme_set",
+        "unknown_theme_set",
+        "unknown_theme_key"
+      ],
+      "blend_modes": [
+        "normal",
+        "multiply",
+        "screen",
+        "add",
+        "overlay"
+      ],
+      "light_kinds": [
+        "light",
+        "fog",
+        "darkness"
+      ],
+      "auto_tile_kinds": [
+        "wang16",
+        "wall_corner"
+      ],
+      "preload_schema": "gameplug.scene_art_preload/1.0"
+    },
+    "units": "像素 / 世界单位；float 输出 6 位小数；EPS=1e-9",
+    "dependency": "requires=[]（核心不依赖 GM001–GM022）；GM008 提供场景几何，GM017 提供 visible_rect 与可选 parallax_offset，宿主每帧 tick(dt) 驱动动画时间，宿主 / GM009 按 items 顺序绘制（含 lighting），GM018 动态实体叠在场景之上；GM019 不加载图片、不绘制、不做碰撞与寻路、不做相机、不做像素级光照混合"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM019/standard/python/main.py",
+      "exports": [
+        "SceneArtSystem",
+        "SceneArtError",
+        "create_scene_art",
+        "demo_pack",
+        "demo_scene",
+        "demo_run",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "PACK_SCHEMA",
+        "VIEW_SCHEMA",
+        "EPS",
+        "FIT_MODES",
+        "FALLBACK_REASON_ORDER",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_FALLBACK",
+        "DEFAULT_CONFIG",
+        "PRELOAD_SCHEMA",
+        "BLEND_MODES",
+        "LIGHT_KINDS",
+        "demo_p1_pack",
+        "demo_p1_scene",
+        "demo_p1_run"
+      ],
+      "from_modules": [
+        "M110"
+      ],
+      "storage": "内存对象；不落盘",
+      "tested": "2026-12-20 Python unittest 59/59 通过（P0 47 项 + P1 12 项：动画 / tick / 自动图块 / 场景级覆盖 / 8 种 fit / 视差 / 九宫格 / 光照 / 主题组 / preload / demo_p1_run）；CLI --demo 与 --demo-p1 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM019/standard/web/gm019_scene_art_core.js",
+      "exports": [
+        "SceneArtError",
+        "SceneArtSystem",
+        "create_scene_art",
+        "createSceneArt",
+        "demo_pack",
+        "demoPack",
+        "demo_scene",
+        "demoScene",
+        "demo_run",
+        "demoRun",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "PACK_SCHEMA",
+        "VIEW_SCHEMA",
+        "EPS",
+        "FIT_MODES",
+        "FALLBACK_REASON_ORDER",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_FALLBACK",
+        "DEFAULT_CONFIG",
+        "PRELOAD_SCHEMA",
+        "BLEND_MODES",
+        "LIGHT_KINDS",
+        "demo_p1_pack",
+        "demoP1Pack",
+        "demo_p1_scene",
+        "demoP1Scene",
+        "demo_p1_run",
+        "demoP1Run"
+      ],
+      "from_modules": [
+        "M110"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 方法别名；不依赖 DOM，仅浏览器挂载 window.GM019",
+      "tested": "2026-12-20 Node 自测 63/63 通过（P0 50 项 + P1 13 项，含 camelCase 双入口、动画 / tick / 自动图块 / 场景级覆盖 / 8 种 fit / 视差 / 九宫格 / 光照 / 主题组 / preload / 失败矩阵）；--parity 与 Python demo_run 逐键一致（P0），--demo-p1 与 Python demo_p1_run 逐键一致（P1，容差 1e-9，0 diff）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM019/standard/web/index.html",
+      "exports": [
+        "__GM019_DEMO__"
+      ],
+      "from_modules": [
+        "M110"
+      ],
+      "storage": "演示宿主内存状态（自己的 SceneArtSystem 实例 + 预设场景 / 主题 / 3 组 fit 重绑 + P1 动态房昼夜主题组 / rAF 动画时间 / 视差偏移 / 光照遮罩 / 预加载清单 / 事件日志）；无 localStorage / 网络请求 / 外部 CDN；真实图片按相对路径引用 K 盘 CC0 素材，不复制进标准包",
+      "tested": "2026-12-20 真实 Edge CDP 原路径 file:/ 验收：P1 41/41 通过、0 控制台报错、0 异常、0 error 日志，9 张全流程截图逐张目检（P0 入口 / 精英房 / 储藏室 / 未绑定 / 故障演练回归 + P1 白天 / 动画运行 / 视差 / 夜晚 / 光照详情 mask / visible_rect / 重置）；P0 历史验收 45/45、17 张截图保留在 GM019验收截图 并已目检"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "ksanadock/microverse/M110",
+      "code": "M110",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "scene/prefab",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/scene/prefab（Chair.tscn / BackChair.tscn / FrontChair.tscn / Desk.tscn，Sprite2D + 32×32 CollisionShape2D）",
+      "fit": "reference",
+      "implemented": [
+        "只读借鉴「场景里的静态道具以可复用预制件描述（素材 + 位置 + 尺寸）」的概念，抽象为 SceneThemeDef.decorations（asset_id 或 tileset_id+tile_index、x/y、width/height、anchor、channel、sort_order）",
+        "不吸收 Godot 场景树 / tscn / GDScript / 家具碰撞体；图块集切图、主题绑定、逐格布局、背景 8 种 fit / 视差 / 九宫格、自动图块、动画图块、主题组、光照遮罩、preload_plan、visible_rect、兜底、事件、28 失败码、双核与 Canvas 演示页均为本包自研"
+      ],
+      "took": "概念级参考（MIT License，Copyright (c) 2025 KsanaDock，已保留许可与版权声明）；未复制任何源码、类名或数据结构；原游戏源码不改。演示页素材来自 superpowers-asset-packs（CC0 1.0，Sparklin Labs / Pixel-boy），只通过相对路径引用不复制进标准包。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不加载 / 解码图片，不实现图集打包器与位图缓存，不创建 Canvas / DOM，不绘制，不做 8 层排序：归宿主 / GM009；GM019 只输出 SceneArtView、SceneDrawItem 与 preload_plan 资源清单",
+    "不执行像素级光照 / 混合 / 后处理 / 天气：归宿主渲染层；lighting_masks 只输出贴图项与 mask{kind,blend}",
+    "不做场景运行时 / 碰撞 / 寻路 / 区域类型 / 动态实体：归 GM008 / GM011 / GM020；GM019 只读场景几何与静态装饰",
+    "不做相机 / 缩放 / 跟随 / 裁剪算法：归 GM017；GM019 只消费传入的 visible_rect 与 parallax_offset",
+    "不做角色 / 怪物帧动画与素材绑定：归 GM018；场景 decorations 是静态道具，动画图块只服务场景地板 / 墙体",
+    "当前不做更复杂的 47 邻域自动图块、逐帧光照动画、图集打包器、位图缓存实现（P2 再议）",
+    "不做 3D / 着色器 / 天气 / 高度层 / 皮肤包写文件：不在本包范围",
+    "不做持久化 / 存档 / 联机 / 编辑器 UI：归宿主 / GM001 / 工具侧；无 localStorage / 网络 / 真实时钟 / 随机数（animation_time 由 tick / options.time 驱动）",
+    "PRD 8.3 与 9.4 关于 tiles 非法值的冲突按 9.4 固定口径冻结：单格非法只做该格 tile_out_of_range 兜底不报 invalid_scene；原 PRD 拟 IF-059/060 已被 GM021 占用，本包实际落 IF-065/066",
+    "原游戏源码、PRD、GM001–GM022 既有标准包保持只读不改；M110 只作概念参考"
+  ],
+  "created_at": 1797772006261,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM019",
+    "manifest": "GM019/module.json",
+    "module_id": "generic:scene-art",
+    "schema": "gameplug.module/2.0",
+    "version": "0.2.0",
+    "entry": {
+      "logic": "GM019/standard/python/main.py",
+      "ui": "GM019/standard/web/index.html"
+    },
+    "tests": [
+      "GM019/tests/test_scene_art_core.py",
+      "GM019/tests/test_scene_art_core.js"
+    ],
+    "tested": {
+      "python_unittest": "59/59（P0 47 + P1 12）；CLI --demo 与 --demo-p1 可用",
+      "js_core": "Node 63/63（P0 50 + P1 13）+ --parity 与 Python demo_run 逐键一致（P0）+ --demo-p1 与 Python demo_p1_run 逐键一致（P1，容差 1e-9，0 diff）",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest 返回 errors=[]，manifest_id=generic:scene-art，version=0.2.0，files=7",
+      "web": "2026-12-20 真实 Edge CDP 原路径 file:/ 验收 P1 41/41、0 控制台报错、0 异常、0 error 日志，9 张 P1 全流程截图逐张目检；P0 历史 45/45、17 张截图回归保留",
+      "generic_validator": "通过：validate_generic_modules.py 通用模块 22 个、回挂 52 条、0 问题",
+      "modules_validator": "通过：validate_modules.py 7 项目 303 模块、字段 / 编号 / 角色 / 标签 / 路径全部正常"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules 找到 generic:GM019，version=0.2.0、pluggable=true、readonly=true、tags=[渲染表现,场景关卡]、provides=[scene.art,scene.art.view]、requires=[]、package_errors=[]、package_ui_path=游戏登记汇总/模块包/通用模块/GM019/standard/web/index.html；graph_plan 与 beginner plan 均 valid=true、errors=0、warnings=0、nodes=1、graph_plan params=3",
+    "recipe": "game-registry/assembly-recipes/gm019-scene-art.json（fit_modes_count=8）"
+  }
+}

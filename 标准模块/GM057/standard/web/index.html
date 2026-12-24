@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM057 通用设置面板 · 标准包演示</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--ok:#3fb950;--accent:#e2b25c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,#2a1c38 0,#0b0812 55%);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.stage{max-width:920px;margin:0 auto;padding:30px 20px 40px}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;background:#9a6a26;color:#fff6dc;font-weight:700;font-size:12px;letter-spacing:.5px}
+h1{font-size:24px;margin:10px 0 6px}sub{display:block;color:var(--muted);font-size:13px}
+.hint{background:rgba(22,27,34,.85);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 13px;margin:14px 0;color:#c9d1d9;font-size:13px}
+.mock{background:rgba(16,12,24,.8);border:1px solid #34303f;border-radius:14px;padding:22px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.mock h2{font-size:26px;letter-spacing:6px;margin:8px 0 4px;color:#f0d9a0}
+.mock p{color:var(--muted);margin:0 0 16px;font-size:13px}
+.btn{display:inline-block;padding:11px 26px;border-radius:8px;border:1px solid rgba(255,224,160,.55);background:linear-gradient(180deg,#e2b25c,#9a6a26);color:#1a1208;font-weight:700;font-size:15px;letter-spacing:2px;cursor:pointer}
+.btn:active{transform:translateY(1px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:rgba(22,27,34,.88);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card h3{font-size:12px;color:var(--muted);font-weight:600;margin:0 0 8px;letter-spacing:.5px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;background:#0b0f14;border:1px solid #21262d;border-radius:8px;padding:9px;min-height:112px;max-height:230px;overflow:auto;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d2e3ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;color:#c9d1d9;background:#0b0f14}
+.chip b{color:#fff}.chip.on{border-color:#e2b25c88;color:#f8d477}
+</style>
+</head>
+<body>
+<div class="stage">
+  <span class="badge">GM057 · v1.0.0</span>
+  <h1>通用设置面板（暗潮地牢同款）</h1>
+  <sub>接口 <code>settings.panel</code> · 四项开关与暗潮地牢逐项一致 · localStorage 状态保存</sub>
+
+  <div class="hint">首屏自动打开设置面板。点击每一行切换开关，点「返回」或按 Esc 关闭；刷新页面后开关状态保持。宿主可以只传自己支持的项（例如仅 <code>sound</code>），见下方「当前快照」。</div>
+
+  <div class="mock">
+    <h2>暗潮 · 设置面板演示</h2>
+    <p>模拟游戏标题页：打开设置面板，切换后立即生效并持久化。</p>
+    <button type="button" class="btn" id="openSettings">打开设置</button>
+  </div>
+
+  <div class="chips">
+    <span class="chip" id="chipSound">音效 <b>—</b></span>
+    <span class="chip" id="chipNumbers">伤害数字 <b>—</b></span>
+    <span class="chip" id="chipFx">华丽特效 <b>—</b></span>
+    <span class="chip" id="chipAuto">自动释放主动道具 <b>—</b></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>当前快照（store.snapshot）</h3>
+      <pre id="snapshotOut"></pre>
+    </div>
+    <div class="card">
+      <h3>应用记录（onApply / onEvent）</h3>
+      <pre id="eventOut"></pre>
+    </div>
+  </div>
+</div>
+
+<script src="gm057_settings_panel_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var G = window.GM057Settings;
+  var memoryLog = [];
+  var chipEls = {
+    sound: document.getElementById("chipSound"),
+    numbers: document.getElementById("chipNumbers"),
+    fx: document.getElementById("chipFx"),
+    autoCast: document.getElementById("chipAuto")
+  };
+  var snapshotOut = document.getElementById("snapshotOut");
+  var eventOut = document.getElementById("eventOut");
+  var panel = null;
+  var lastReason = "mount";
+
+  function labelOn(key, on) {
+    if (key === "fx") return on ? "开（high）" : "关（low）";
+    return on ? "开" : "关";
+  }
+  function paint(settings, reason) {
+    if (reason) lastReason = reason;
+    var vm = G.buildViewModel(settings);
+    vm.items.forEach(function (row) {
+      var el = chipEls[row.key];
+      if (!el) return;
+      el.className = "chip" + (row.on ? " on" : "");
+      el.innerHTML = row.label + " <b>" + labelOn(row.key, row.on) + "</b>";
+    });
+    snapshotOut.textContent = JSON.stringify({
+      schema: G.SCHEMA,
+      module: G.MODULE_CODE,
+      storageKey: panel ? panel.store.storageKey() : G.STORAGE_KEY,
+      settings: settings
+    }, null, 2);
+  }
+  function log(line) {
+    memoryLog.push(line);
+    if (memoryLog.length > 40) memoryLog.shift();
+    eventOut.textContent = memoryLog.join("\n");
+  }
+
+  // 模拟宿主：只消费音效/伤害数字/特效/自动道具四项
+  panel = G.mount({
+    doc: document,
+    storage: window.localStorage,
+    storageKey: "gm057_demo_settings_v1",
+    items: G.defaultItems(),
+    credit: G.DEFAULT_CREDIT,
+    startOpen: true,
+    applyOnMount: true,
+    onApply: function (settings, reason) {
+      paint(settings, reason && reason.source);
+      if (reason) log("apply ← " + (reason.source || "?") + (reason.key ? " · " + reason.key + "=" + reason.value : ""));
+      // 宿主应用示例：音效关闭即静音（本页无音频，仅演示同步点）
+      document.body.setAttribute("data-sound", G.isOn(settings, "sound") ? "on" : "off");
+    },
+    onEvent: function (evt) {
+      if (!evt) return;
+      if (evt.type === "panel_opened") log("event · panel_opened");
+      else if (evt.type === "panel_closed") log("event · panel_closed (" + evt.reason + ")");
+      else if (evt.type === "setting_changed") log("event · " + evt.key + " → " + evt.value + " (" + (evt.on ? "开" : "关") + ")");
+    },
+    onBack: function (settings, info) {
+      log("back → 面板关闭（" + (info && info.reason || "back") + "），标题页可见");
+    }
+  });
+
+  document.getElementById("openSettings").addEventListener("click", function () {
+    panel.open();
+  });
+
+  // 验收探针接口
+  window.__gm057Demo = {
+    panel: panel,
+    store: panel.store,
+    core: G,
+    getSnapshot: function () { return panel.store.snapshot(); },
+    getSettings: function () { return panel.getSettings(); },
+    getLog: function () { return memoryLog.slice(); },
+    getChipText: function (key) { return chipEls[key] ? chipEls[key].textContent : ""; }
+  };
+})();
+</script>
+</body>
+</html>

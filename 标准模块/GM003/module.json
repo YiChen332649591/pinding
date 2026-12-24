@@ -1,0 +1,54 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:unit-stats",
+  "name": "GM003 角色属性",
+  "version": "1.0.0",
+  "description": "GM003 角色属性 v2.0 标准包：提供 unit.stats 接口（base / bonus / final 三段与万分比整数口径），覆盖生命、魔法、攻击、防御、暴击率、暴击伤害、韧性、闪避 8 项属性，提供 get / setBase / setBonus / addBonus / getPanelModel / formatBasisPoints / formatMultiplier；碰撞体/胶囊体/受击盒不在本模块。含纯 Python 无界面逻辑入口、单元测试、HTML 演示界面与浏览器/Node 通用经典 JS 核心。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM003",
+    "module_code": "GM003",
+    "rel": "通用模块/GM003",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "unit.stats"
+    ],
+    "requires": []
+  },
+  "params": {
+    "attack": 0,
+    "defense": 0,
+    "max_health": 0,
+    "max_mana": 0,
+    "crit_rate": 0,
+    "crit_damage": 15000,
+    "tenacity": 0,
+    "dodge": 0
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm003_stats_core.js",
+    "tests/test_unit_stats.py",
+    "tests/test_stats_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

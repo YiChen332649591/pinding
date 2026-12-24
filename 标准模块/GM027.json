@@ -1,0 +1,201 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:audio-synth",
+  "code": "GM027",
+  "name": "GM027 音效合成与播放",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "音频反馈",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "audio.synth"
+  ],
+  "requires": [],
+  "summary": "统一管理游戏音效：支持使用 Web Audio 合成短音效（出牌、受击、火焰、旋转、通电、过关等）以及加载播放环境音/物种叫声等音频素材；提供音效键注册、播放、停止、音量与静音控制。",
+  "when_to_use": [
+    "需要跨项目复用一套音效键注册与播放接口时",
+    "项目没有独立音频文件、主要用 Web Audio 合成短音效，或音效与环境音混合播放时"
+  ],
+  "when_not_to_use": [
+    "不做音频剪辑、混音台、音轨编排或大型音频引擎",
+    "不做版权素材下载与分发"
+  ],
+  "contract": {
+    "interface": "audio.synth",
+    "interface_fields_ref": [
+      "IF-071"
+    ],
+    "core_capabilities": [
+      "registerSound / playSound / stopSound / setVolume / setMuted",
+      "合成音效与文件音频统一播放入口",
+      "音效缺失/音频上下文未解锁时静默降级"
+    ],
+    "states": [],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "list_sounds"
+      },
+      {
+        "name": "play_sound"
+      },
+      {
+        "name": "register_sound"
+      },
+      {
+        "name": "set_muted"
+      },
+      {
+        "name": "set_volume"
+      },
+      {
+        "name": "stop_sound"
+      }
+    ],
+    "events": [],
+    "data_model": {
+      "state": "内存状态对象；JSON 可序列化，不依赖 DOM 与外部存储"
+    }
+  },
+  "config": {
+    "defaults": {},
+    "units": {},
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM027/standard/web/gm027_audio_synth_core.js",
+      "exports": [
+        "SoundSystem"
+      ],
+      "from_modules": [
+        "local:ember-route/M1425",
+        "local:wetland-birdwatching/M1445",
+        "local:tidal-workshop/M1472",
+        "local:circuit-craftsman/M1493"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Node v22 单测 8/8 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM027/standard/python/main.py",
+      "exports": [
+        "SoundSystem"
+      ],
+      "from_modules": [
+        "local:ember-route/M1425",
+        "local:wetland-birdwatching/M1445",
+        "local:tidal-workshop/M1472",
+        "local:circuit-craftsman/M1493"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Python 3.13 unittest 8/8 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM027/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "local:ember-route/M1425",
+        "local:wetland-birdwatching/M1445",
+        "local:tidal-workshop/M1472",
+        "local:circuit-craftsman/M1493"
+      ],
+      "storage": "无（纯演示页，内存状态）",
+      "tested": "2026-12-23 静态页面与核心脚本加载检查通过"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:ember-route/M1425",
+      "code": "M1425",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/audio.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/audio.ts",
+      "fit": "core",
+      "implemented": [
+        "使用 Web Audio 合成并播放出牌、受击、火焰等音效。"
+      ],
+      "took": "从 G061 拆出「音效合成与播放」，本轮作为 GM027 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:wetland-birdwatching/M1445",
+      "code": "M1445",
+      "game_code": "G062",
+      "game": "wetland-birdwatching",
+      "rel": "src/gameplay/audio",
+      "language": "TypeScript / JavaScript / HTML / CSS",
+      "storage": "game-library/wetland-birdwatching/src/gameplay/audio",
+      "fit": "reference",
+      "implemented": [
+        "加载并播放黑鸟/灰喜鹊叫声、脚步与水面环境音。"
+      ],
+      "took": "从 G062 拆出「鸟类与环境音频」，本轮作为 GM027 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1472",
+      "code": "M1472",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/audio.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/audio.ts",
+      "fit": "reference",
+      "implemented": [
+        "使用 Web Audio 合成引擎、拖绳、碰撞、浪花等音效。"
+      ],
+      "took": "从 G063 拆出「音效合成与播放」，本轮作为 GM027 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:circuit-craftsman/M1493",
+      "code": "M1493",
+      "game_code": "G064",
+      "game": "circuit-craftsman",
+      "rel": "src/audio.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/circuit-craftsman/src/audio.ts",
+      "fit": "reference",
+      "implemented": [
+        "使用 Web Audio 合成旋转、通电、过关等音效。"
+      ],
+      "took": "从 G064 拆出「音效合成与播放」，本轮作为 GM027 的 pilot 来源归并。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "纯逻辑音效登记与播放状态，不生成真实音频波形；浏览器端合成与 Web Audio 解锁需由宿主页面接入。"
+  ],
+  "created_at": 1797980006149,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM027",
+    "manifest": "GM027/module.json",
+    "module_id": "generic:audio-synth",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM027/standard/python/main.py",
+      "ui": "GM027/standard/web/index.html"
+    },
+    "tests": "GM027/tests/test_audio_synth.py",
+    "tested": {
+      "python_unittest": "8/8",
+      "node_js_core": "8/8",
+      "manifest_gate": "ModulePackageManager.validate_manifest(GM027) errors=[]"
+    },
+    "status": "verified"
+  }
+}

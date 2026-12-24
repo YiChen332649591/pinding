@@ -1,0 +1,422 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:attack-hit",
+  "code": "GM022",
+  "name": "GM022 攻击判定",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "战斗射击",
+    "武器弹道",
+    "核心底座"
+  ],
+  "version": "0.2.0",
+  "status": "verified",
+  "provides": [
+    "combat.hit",
+    "combat.hit.view"
+  ],
+  "requires": [],
+  "summary": "GM022 攻击判定 v0.2.0 标准包（P0+P1）：提供 combat.hit / combat.hit.view 接口（IF-061 / IF-062），纯数据 2D/3D 命中判定内核。P0：AttackDef 登记（4 种 2D 攻击形状 circle/rect/sector/capsule × 2 种受击盒 circle/rect，8 类几何相交；attached/static/linear/host_driven；阵营、单段去重、多段 rehit_interval、max_targets、stop_on_first_hit）、确定性 HitResult、只读视图 / 摘要 / 4 类事件、7 默认模板、双核同口径与 Canvas 演示页。P1 新增：① 3D 球形 sphere 与 3D 胶囊 capsule3d 攻击形状、3D 受击盒 sphere/capsule3d，elevation_deg 俯仰、3D 命中点 hit_point 带 z；② 子母弹分裂 split（on_hit/on_stop/on_end × attack/hit_point，children≤8，inherit_payload，attack_split 事件，max_split_depth=2）；③ 场景阻挡 blockers[]（rect/circle/segment 与弹道 XY 扫掠求交，被挡截停并带 blocker_id/reason=blocked，最多 40 次二分）；④ 服务端预测补偿（export_snapshot/import_snapshot，schema=gameplug.attack_hit_snapshot/1.0；reconcile_prediction 回滚到权威快照并重放待定帧，返回重放命中/事件/新 revision）。16 个失败码零副作用；Python 64/64、Node 58 passed / 0 failed（含 P0+P1 demo_run 双核对拍）；演示页 P1 实验室 5 个真实交互演示 + P0 回归；requires=[]。不计算伤害 / 不控制角色 / 不做技能冷却 / 不做地图寻路 / 不做表现 / 不持久化 / 不传输网络 / 不做真实物理与追踪抛物线反弹。",
+  "when_to_use": [
+    "2D / 2.5D ARPG、射击、动作、塔防或地牢游戏需要统一近战扇形 / 突刺胶囊 / 圆形或矩形 AOE / 直线弹道 / 穿透弹 / 持续多段旋风斩的命中判定，而不是各游戏手写几何相交",
+    "需要把「谁打谁」写成可登记 AttackDef：4 种形状（circle / rect / sector / capsule）× 2 种受击盒（circle / rect），支持范围、朝向扇区、胶囊与矩形边界",
+    "需要独立攻击实例：每次挥砍 / 每颗子弹 / 每片地火 / 每条持续 AOE 有唯一 attack_id，可多实例并存、指定合法 attack_id 或自动 atk_1…",
+    "需要运动模式语义清晰：attached 由宿主 set_attack_position 同步、static 固定地火、linear 匀速直线弹道（speed / max_distance / lifetime）、host_driven 由宿主或物理层驱动轨迹",
+    "需要单段去重与多段间隔：每目标最多 max_hits_per_target、再次命中需 elapsed 差 >= rehit_interval、hit_table 记录 count / last_elapsed、repeat 标记重复命中",
+    "需要阵营过滤与停止规则：opponents / allies / all、exclude_source、alive=false 跳过；max_targets 限制不同目标数；stop_on_first_hit 首次命中即停（优先于 max_targets）",
+    "需要只读视图与事件给表现 / 调试 / 宿主：get_attack_view / list_attacks / get_view / get_summary、query_hits 纯查询、4 类事件队列与失败零副作用",
+    "需要 A 携带 B 武器打 C 的解耦：武器不是独立角色，只提供 AttackDef；source 是 A（可带 weapon_id 到 payload）；飞行剑气 / 炮台等持续攻击体才用独立 attack_id；GM022 只输出 payload.damage_pool 给 GM007，前端按结果播放受击",
+    "需要 Python 后端与 JS 前端同口径：同一攻击定义、初始化、目标快照与 dt 序列得到一致命中顺序 / 事件 / 摘要（容差 1e-9），并能 file:/ 打开 Canvas 演示页真实操作验收",
+    "P1：需要 3D 球形 / 胶囊命中（sphere / capsule3d 攻击形状 + 3D 受击盒 + elevation_deg 俯仰 + hit_point.z），适配斜视角 / 2.5D / 3D 弹道判定",
+    "P1：需要子母弹分裂（父攻击命中 / 停止 / 结束时在攻击位置或命中点生成 ≤8 枚子攻击，可继承 payload，限制分裂深度 2，发 attack_split 事件）",
+    "P1：需要场景墙体 / 柱子 / 线段阻挡弹道（host 在 tick 传 blockers[]，与线性弹道做 XY 扫掠求交，命中障碍后截停并带 blocker_id / reason=blocked）",
+    "P1：需要服务端预测补偿（export_snapshot / import_snapshot 纯数据快照，reconcile_prediction 用权威快照回滚本地预测并重放待定帧，输出重放命中 / 事件 / 新 revision）"
+  ],
+  "when_not_to_use": [
+    "伤害结算 / HP / 暴击闪避护盾 / 击退数值：归 GM007 / GM004 / GM005；GM022 只在 HitResult.payload 透传 damage_pool 等负载，不扣血、不调用 GM007",
+    "角色动作状态机 / 帧窗口 / 输入缓冲 / 无敌霸体：归 GM021；GM021 的动作帧窗口（hitbox / active）与 frame_event 驱动 GM022 start_attack / set_attack_active / end_attack，GM022 不控制角色",
+    "技能冷却 / 资源消耗 / 施法阶段 / 技能目录：归 GM006 / GM013；GM006 仅带 payload.skill_id 调 start_attack，冷却由技能系统负责",
+    "地图寻路 / 地形遮挡 / 视线 / 墙体几何数据源：归 GM008 / 物理层；GM022 v0.2.0 支持宿主传入 blockers[] 做弹道阻挡扫掠，但不维护地图、不做射线视线或导航网格",
+    "角色 / 武器 / 怪物美术素材、动画帧、受击闪白、飘字、音效、镜头：归 GM018 / 宿主表现层；GM022 只输出视图 / HitResult / 事件",
+    "巡逻警戒 / 主动怪被动怪 / 追击脱战 / 选目标：归 GM005 / GM020；GM022 只做几何命中",
+    "真实物理引擎 / 追踪弹 / 抛物线 / 反弹 / 持续伤害光环周期（除 rehit_interval 外）/ 网络传输与延迟模拟 / 3D 刚体碰撞：当前未提供或归其他模块",
+    "持久化 / 联机传输 / 网络同步 / UI 面板 / 输入监听：归宿主或对应模块；export_snapshot / import_snapshot 只做内存纯数据往返，无 localStorage / 网络 / 真实时钟 / 随机数"
+  ],
+  "contract": {
+    "interface": "combat.hit / combat.hit.view 由 GM022 提供，requires=[]；核心不依赖 GM001–GM021；宿主 / 服务端登记 AttackDef 并创建攻击实例，每帧喂入 dt、目标受击盒快照与 blockers[]，拿到 HitResult[] 后交给 GM007 结算，再把结果同步给 GM021 / GM018 播放受击 / 倒地 / 死亡；GM021 动作帧窗口或 GM006 技能释放作为创建攻击的触发方；服务端可通过 export_snapshot / import_snapshot / reconcile_prediction 做预测补偿",
+    "interface_fields_ref": "game-registry/interfaces.json IF-061、IF-062",
+    "core_capabilities": [
+      "构造与配置：create_attack_hit_system(config?) 严格校验 6 个顶层字段（schema=gameplug.attack_hit_config/1.0 / max_attack_defs=128 / max_attacks=256 / max_events=1024 / default_hurtbox_radius=14.0 / strict_unknown_fields=true）；非法配置抛 AttackHitError(code=invalid_config, field)；运行期失败返回 {ok:false, error, ...} 且零副作用",
+      "AttackDef 登记：register_attack_def 校验 16 个字段（id / name / shape / offset / motion / lifetime_seconds / max_distance / faction / exclude_source / max_hits_per_target / rehit_interval / max_targets / stop_on_first_hit / payload / tags / meta）；重复 duplicate_attack_def、上限 attack_def_limit_reached、使用中移除 attack_def_in_use；get/list/has/remove 均深拷贝隔离",
+      "攻击形状（v0.2.0）：2D 4 种 circle{radius>0} / rect{width>0,height>0} / sector{radius>0,angle_deg in (0,360]}（顶点为形状中心，顺时针从 direction_deg 展开）/ capsule{length>0,radius>0}（总长 length 含两端，轴长 length-2*radius 不强制非负）；3D 2 种 sphere{radius>0} / capsule3d{length>0,radius>0}（中轴 = center ± length/2·dir3D，dir3D=(cos e·cos y, cos e·sin y, sin e)，由 direction_deg + elevation_deg 决定）；offset{x,y} 随 direction_deg 旋转后加到实例 position",
+      "受击盒与相交（v0.2.0）：2D circle/rect 与 3D sphere{offset_x,offset_y,offset_z,radius} / capsule3d{offset_x,offset_y,offset_z,length,radius}（竖直沿 Z）；2D 与 3D 受击盒维度隔离；每个受击盒有 offset_x/offset_y(/offset_z)；目标 hurtboxes 省略或空数组自动补 1 个 id='default' 的圆（半径 default_hurtbox_radius；3D 为同半径默认球）",
+      "4 种运动模式：attached（初始 position=source 坐标或 init.position；宿主 set_attack_position 同步）/ static（固定在地火出生点）/ linear{speed>0}（每 tick 沿 direction_deg 位移 speed*dt，active=false 仍移动；max_distance 仅 linear 可设）/ host_driven（不自动移动，宿主 set_attack_position 驱动轨迹）",
+      "目标快照与过滤：{id,team?,x,y,alive?=true,hurtboxes[],meta?}；目标 ID 重复 / 非法快照 invalid_target；alive=false 跳过；opponents 仅不同阵营（缺 team 视为不同）、allies 仅同阵营、all 不过滤；exclude_source=true 且 target.id==source.id 先排除",
+      "8 类几何相交与命中顺序：EPS=1e-9，相切 / 边界重叠算命中；每个目标取数组顺序首个相交受击盒；hit_point 统一取受击盒世界中心；distance 为形状中心（sector 为顶点）到受击盒中心欧氏距离；候选按 (distance, target_id, hurtbox_index) 升序",
+      "单段 / 多段 / 停止：max_hits_per_target>=1 整数；>1 时 rehit_interval 必填且 >0（单段不得提供），再次命中需 elapsed-last_elapsed >= rehit_interval-EPS；target_hit_count 累计、repeat=target_hit_count>1、hit_order 本次累计命中序号；hit_table[target_id]={count,last_elapsed}；stop_on_first_hit=true 优先于 max_targets 且与多段互斥；max_targets 按不同目标数限制",
+      "控制：set_attack_active(id, active) 同值幂等、不重置 elapsed/hit_table/position、不产生位移/事件、仅变化时 revision+1；set_attack_position(id, {x,y,direction_deg?}) 同值幂等、不自动同步 source；end_attack(id, reason) / end_attacks_by_source(source_id, reason) 发 attack_ended；reset_runtime 清实例/事件/计数/revision 保留定义；reset 全清",
+      "双核与失败码（v0.2.0）：Python 标准库与 JS UMD 同口径，几何判相切 / 边界重叠算命中（EPS=1e-9）；事件信封 {seq,type,revision,attack_id,payload}，seq 从 1 单调递增；16 个失败码 invalid_config / invalid_attack_def / duplicate_attack_def / unknown_attack_def / attack_def_in_use / attack_def_limit_reached / invalid_attack / attack_exists / unknown_attack / attack_limit_reached / invalid_position / invalid_argument / invalid_dt / invalid_target / invalid_blocker / invalid_snapshot",
+      "P1 3D 命中（v0.2.0）：新增 sphere / capsule3d 攻击形状与 sphere / capsule3d 受击盒，支持 elevation_deg（-90..90）俯仰；hit_point 返回 x/y/z，事件与 HitResult 带 dimension='3d' 与 hit_point.z；3D 攻击只判 3D 受击盒，2D 攻击只判 2D 受击盒，维度隔离",
+      "P1 子母弹分裂 split（v0.2.0）：AttackDef 可带 split{trigger:on_hit|on_stop|on_end, spawn_at:attack|hit_point, inherit_payload, children:[{def_id, angle_deg, offset_x?, offset_y?}]}，children 1..8；子 def 在 start_attack 时校验；on_hit 在父命中后、父 stopped/ended 前触发，on_stop 在父 ended 后触发，on_end 仅自然 lifetime/max_distance 结束触发；分裂深度受 max_split_depth=2 限制；发 attack_split{parent_attack_id, trigger, child_attack_ids, child_def_ids, position, direction_deg, split_depth} 事件",
+      "P1 场景阻挡 blockers（v0.2.0）：tick(dt, targets, blockers) / query_hits 新接收 blockers[]（rect{id,x,y,width,height} / circle{id,x,y,radius} / segment{id,x1,y1,x2,y2}），仅对 linear 弹道做 XY 扫掠求交，pad 取形状 radius（circle/sphere/capsule/capsule3d）其余 0，最多 40 次二分求首次接触时间；被挡后仍判本 tick 命中，随后发 attack_stopped(reason=blocked) / attack_ended(reason=blocked, blocker_id)，统计 blocked_stops；非法 blockers 返回 invalid_blocker 零副作用",
+      "P1 快照与预测补偿（v0.2.0）：export_snapshot() 返回 {schema:'gameplug.attack_hit_snapshot/1.0', version, revision, attack_defs[], attacks[], counters{}, next_attack_seq, next_event_seq?} 纯数据；import_snapshot(snapshot) 严格校验顶层键 / schema / version 字符串 / 配置 / 定义 / 实例 / 计数，失败 invalid_snapshot + field 零副作用，成功清空事件队列并重置 event_seq；reconcile_prediction(server_snapshot, frames, options) 先预校验全部 frames 再原子应用：导入权威快照 → 依次 tick(dt, targets, blockers) 重放 → 返回 {ok, server_revision, frames_replayed, revision, hits, replay_events, attacks}；options.collect_events 时附带重放事件"
+    ],
+    "states": [
+      {
+        "name": "active=true",
+        "note": "tick 时参与命中判定；多段攻击未达上限时按 rehit_interval 重复命中同一目标"
+      },
+      {
+        "name": "active=false",
+        "note": "不参与判定，但 elapsed 仍推进、linear 仍位移；可随时 set_attack_active(true) 恢复，不重置 hit_table / position"
+      },
+      {
+        "name": "单段去重",
+        "note": "每个目标默认 max_hits_per_target=1，命中后 hit_table 记住，不重复命中"
+      },
+      {
+        "name": "多段重复命中",
+        "note": "max_hits_per_target>1 且 rehit_interval>0；每次达到间隔再次命中同一目标，repeat=true，hit_order 递增，hit_table count 累加"
+      },
+      {
+        "name": "首次命中停止",
+        "note": "stop_on_first_hit=true 时首次命中立即发 attack_stopped(reason=first_hit) → attack_ended(stopped=true) 并移除，优先于 max_targets"
+      },
+      {
+        "name": "最大目标数停止",
+        "note": "max_targets 对 hit_targets（不同目标数）计数，达限发 attack_stopped(reason=max_targets) → attack_ended(stopped=true)"
+      },
+      {
+        "name": "寿命 / 距离结束",
+        "note": "tick 中先 elapsed+=dt 与 linear 位移，再检查 lifetime_seconds 或 max_distance 到期：先发 attack_ended(stopped=false) 并移除，本 tick 不判定；end_attack / end_attacks_by_source 也发 attack_ended(stopped=false)"
+      },
+      {
+        "name": "blocked（障碍截停）",
+        "note": "v0.2.0：linear 弹道与 blockers[] 首次相交后截停，发 attack_stopped(reason=blocked) → attack_ended(reason=blocked, stopped=true, blocker_id)，统计 blocked_stops；同 tick 命中仍生效"
+      },
+      {
+        "name": "split（子母弹）",
+        "note": "v0.2.0：父攻击按 trigger（on_hit / on_stop / on_end）与 spawn_at（attack / hit_point）生成 ≤8 枚子攻击，继承 payload 可选，分裂深度 ≤ max_split_depth(2)，发 attack_split"
+      },
+      {
+        "name": "reconcile（预测补偿）",
+        "note": "v0.2.0：import 权威快照后按 frames 顺序 tick 重放本地待定输入；失败原子回滚不破坏现有状态；统计 reconciles_total / replay_frames_total"
+      }
+    ],
+    "slots": [
+      {
+        "name": "combat.hit",
+        "note": "AttackDef 登记 / 攻击实例创建与控制 / 2D+3D tick 判定 / 目标过滤 / 子母弹分裂 / 场景阻挡 blockers 扫掠 / tick 命中结果输出 / 快照导出导入与预测补偿"
+      },
+      {
+        "name": "combat.hit.view",
+        "note": "HitResult / AttackView / 汇总 / 5 类事件队列 / query_hits 纯查询 / get_summary（含 split_children_spawned / blocked_stops / reconciles_total / replay_frames_total）"
+      }
+    ],
+    "operations": [
+      "create_attack_hit_system(config?) / create_default_attack_defs(options?) / reset() / reset_runtime()",
+      "register_attack_def / get_attack_def / list_attack_defs / has_attack_def / remove_attack_def",
+      "start_attack / has_attack / list_attacks / get_attack_view",
+      "set_attack_active / set_attack_position / end_attack / end_attacks_by_source",
+      "tick(dt, targets?, blockers?) / query_hits(attack_id, targets?)",
+      "export_snapshot() / import_snapshot(snapshot) / reconcile_prediction(server_snapshot, frames, options?)",
+      "get_view / get_summary / drain_events"
+    ],
+    "events": [
+      "attack_started",
+      "attack_hit",
+      "attack_stopped",
+      "attack_ended",
+      "attack_split"
+    ],
+    "event_envelope": "事件信封 {seq,type,revision,attack_id,payload}；seq 从 1 单调递增；payload 深拷贝；失败无事件；drain_events 清空队列；max_events 溢出丢最旧并计 dropped_events；v0.2.0 新增 attack_split{parent_attack_id,trigger,child_attack_ids,child_def_ids,position,direction_deg,split_depth}，attack_stopped / attack_ended 新增 reason=blocked + blocker_id，3D 命中 hit_point 带 z、事件带 dimension='3d'",
+    "data_model": {
+      "config_schema": "gameplug.attack_hit_config/1.0",
+      "attack_hit_view_schema": "gameplug.attack_hit_view/1.0",
+      "shape_types": [
+        "circle",
+        "rect",
+        "sector",
+        "capsule",
+        "sphere",
+        "capsule3d"
+      ],
+      "hurtbox_types": [
+        "circle",
+        "rect",
+        "sphere",
+        "capsule3d"
+      ],
+      "motion_modes": [
+        "attached",
+        "static",
+        "linear",
+        "host_driven"
+      ],
+      "factions": [
+        "opponents",
+        "allies",
+        "all"
+      ],
+      "event_types": [
+        "attack_started",
+        "attack_hit",
+        "attack_stopped",
+        "attack_ended",
+        "attack_split"
+      ],
+      "fail_reasons": [
+        "invalid_config",
+        "invalid_attack_def",
+        "duplicate_attack_def",
+        "unknown_attack_def",
+        "attack_def_in_use",
+        "attack_def_limit_reached",
+        "invalid_attack",
+        "attack_exists",
+        "unknown_attack",
+        "attack_limit_reached",
+        "invalid_position",
+        "invalid_argument",
+        "invalid_dt",
+        "invalid_target",
+        "invalid_blocker",
+        "invalid_snapshot"
+      ],
+      "default_templates": [
+        "melee_slash_sector",
+        "melee_thrust_capsule",
+        "aoe_circle",
+        "aoe_rect",
+        "arrow_linear",
+        "piercing_bolt",
+        "whirlwind_multi"
+      ],
+      "template_count": 7,
+      "default_config": {
+        "schema": "gameplug.attack_hit_config/1.0",
+        "max_attack_defs": 128,
+        "max_attacks": 256,
+        "max_events": 1024,
+        "default_hurtbox_radius": 14.0,
+        "strict_unknown_fields": true,
+        "max_split_depth": 2
+      },
+      "defaults_units": "dt / lifetime_seconds / rehit_interval 秒；speed 世界单位/秒；radius / width / height / length / max_distance 世界单位；direction_deg / elevation_deg 度（direction 0°=+x 顺时针，elevation 俯仰 -90..90）；EPS=1e-9",
+      "geometry_formula": "2D 坐标 x 右 y 下；shape 中心 = position + rotate(offset, direction_deg)；sector 顶点为形状中心；hit_point = 受击盒世界中心；3D 追加 z 轴，dir3D=(cos e·cos y, cos e·sin y, sin e)，capsule3d 中轴 = center ± length/2·dir3D，3D 受击盒 sphere/capsule3d 竖直沿 Z 取中心与表面收束点；2D/3D 受击盒维度隔离",
+      "sort_key": "distance, target_id, hurtbox_index",
+      "stop_rule": "stop_on_first_hit 优先于 max_targets；max_targets 按不同目标数；多段不与 stop_on_first_hit 同用",
+      "blocker_types": [
+        "rect",
+        "circle",
+        "segment"
+      ],
+      "split_triggers": [
+        "on_hit",
+        "on_stop",
+        "on_end"
+      ],
+      "split_spawn_at": [
+        "attack",
+        "hit_point"
+      ],
+      "snapshot_schema": "gameplug.attack_hit_snapshot/1.0",
+      "p1_split_rule": "children 1..8；trigger on_hit（父命中后、父 stopped/ended 前）/ on_stop（父 ended 后）/ on_end（仅自然 lifetime/max_distance 结束）；spawn_at attack（父当前位置）/ hit_point；分裂深度 ≤ max_split_depth=2；子 def 在 start_attack 校验",
+      "p1_blocker_rule": "blockers[] rect / circle / segment；仅 linear 做 XY 扫掠求交；pad circle/sphere/capsule/capsule3d 取 radius 其余 0；最多 40 次二分；被挡后仍判命中，attack_stopped/attack_ended reason=blocked + blocker_id；active=false 的 linear 仍可被阻挡终止",
+      "p1_snapshot_rule": "export_snapshot 顶层 schema/version/revision/attack_defs/attacks/counters 固定；import 先整体校验后原子应用，清空事件队列并 event_seq=0；reconcile 先预校验 frames（仅允许 dt/targets/blockers），每帧 tick 推进；返回 {ok,server_revision,frames_replayed,revision,hits,replay_events,attacks}；统计 reconciles_total / replay_frames_total"
+    },
+    "storage_targets": [
+      "内存（attack_defs / attacks / events / next_seq / revision / tick_calls / failed_ticks / dropped_events / 统计计数）；export_snapshot 只返回纯数据对象，import_snapshot / reconcile_prediction 失败零副作用；不持久化，不写 localStorage / 存档 / 网络",
+      "入参在登记 / 创建攻击 / tick 后深拷贝隔离；所有 get_* / list_* / drain_events / get_view / get_attack_view 返回深拷贝"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "config": {
+        "schema": "gameplug.attack_hit_config/1.0",
+        "max_attack_defs": 128,
+        "max_attacks": 256,
+        "max_events": 1024,
+        "default_hurtbox_radius": 14.0,
+        "strict_unknown_fields": true,
+        "max_split_depth": 2
+      },
+      "geometry": "2D 坐标 x 右 y 下；shape 中心 = position + rotate(offset, direction_deg)；sector 顶点为形状中心；hit_point = 受击盒世界中心；3D 追加 z 轴，dir3D=(cos e·cos y, cos e·sin y, sin e)，capsule3d 中轴 = center ± length/2·dir3D，3D 受击盒 sphere/capsule3d 竖直沿 Z 取中心与表面收束点；2D/3D 受击盒维度隔离",
+      "hit_point": "2D 受击盒世界中心；3D 命中点带 z（球/胶囊表面收束）",
+      "sort_key": "distance, target_id, hurtbox_index",
+      "snapshot_schema": "gameplug.attack_hit_snapshot/1.0",
+      "max_split_depth": 2,
+      "blocker_types": [
+        "rect",
+        "circle",
+        "segment"
+      ],
+      "split_triggers": [
+        "on_hit",
+        "on_stop",
+        "on_end"
+      ],
+      "split_spawn_at": [
+        "attack",
+        "hit_point"
+      ]
+    },
+    "units": "dt / lifetime_seconds / rehit_interval 秒；speed 世界单位/秒；radius / width / height / length / max_distance 世界单位；direction_deg / elevation_deg 度（direction 0°=+x 顺时针，elevation 俯仰 -90..90）；EPS=1e-9",
+    "dependency": "requires=[]（核心不依赖 GM001–GM021）；GM021 动作帧窗口 hitbox / active 或 GM006 释放技能负责触发 start_attack；宿主每帧喂目标受击盒快照（与可选 blockers[]）并调用 tick；HitResult[] 交给 GM007 apply_damage，受击 / 倒地 / 死亡表现交给 GM021 / GM018；地图 / 地形仍归 GM008，GM022 只对宿主传入的 blockers[] 做弹道扫掠"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM022/standard/python/main.py",
+      "exports": [
+        "AttackHitSystem",
+        "AttackHitError",
+        "create_attack_hit_system",
+        "create_default_attack_defs",
+        "demo_run",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "SHAPE_TYPES",
+        "HURTBOX_TYPES",
+        "MOTION_MODES",
+        "FACTIONS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "SNAPSHOT_SCHEMA",
+        "BLOCKER_TYPES",
+        "SPLIT_TRIGGERS",
+        "SPLIT_SPAWN_AT"
+      ],
+      "from_modules": [
+        "M164"
+      ],
+      "storage": "内存对象；export_snapshot 返回纯数据对象，import_snapshot 替换内存状态，不落盘",
+      "tested": "2026-12-21 v0.2.0 Python unittest 64/64 通过（P0 39 + P1 25：3D 球形/胶囊与 3D 受击盒、子母弹 on_hit/on_stop/on_end、场景 blockers rect/circle/segment、快照 export/import 严格校验、reconcile 回滚重放与失败原子性）；CLI --demo 可用（demo_run 含 P0 7 场景 + p1_scenarios 五场景 3d_sphere/3d_capsule/split/blocked/reconcile 与 summary）"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM022/standard/web/gm022_attack_hit_core.js",
+      "exports": [
+        "AttackHitError",
+        "AttackHitSystem",
+        "create_attack_hit_system",
+        "createAttackHitSystem",
+        "create_default_attack_defs",
+        "createDefaultAttackDefs",
+        "demo_run",
+        "demoRun",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "SHAPE_TYPES",
+        "HURTBOX_TYPES",
+        "MOTION_MODES",
+        "FACTIONS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "SNAPSHOT_SCHEMA",
+        "BLOCKER_TYPES",
+        "SPLIT_TRIGGERS",
+        "SPLIT_SPAWN_AT"
+      ],
+      "from_modules": [
+        "M164"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 双入口；export_snapshot / import_snapshot / reconcile_prediction 纯数据；不依赖 DOM，仅在浏览器挂载 window.GM022",
+      "tested": "2026-12-21 v0.2.0 Node 自测 58 passed / 0 failed（P0 32 + P1 26）；node tests/test_attack_hit_core.js 内置 --parity 与 Python demo_run 的 P0+P1 p1_scenarios 对拍一致（容差 1e-9）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM022/standard/web/index.html",
+      "exports": [
+        "__gm022Demo",
+        "SNAPSHOT_SCHEMA",
+        "BLOCKER_TYPES",
+        "SPLIT_TRIGGERS",
+        "SPLIT_SPAWN_AT",
+        "__gm022P1Demo"
+      ],
+      "from_modules": [
+        "M164"
+      ],
+      "storage": "演示宿主内存状态（自己的 AttackHitSystem 实例 + 独立 P1 核心实例 p1Sys + hero / 目标 HP 模拟 + P1 场景 markers / toast / 日志）；无 localStorage / 网络请求 / 外部 CDN / 外部图片",
+      "tested": "2026-12-21 v0.2.0 真实 Edge CDP 双脚本：P1 验收 19/19 通过 + 20 张 P1 全流程截图目检（3D 球形 / 3D 胶囊俯仰 / 子母弹分裂 / 场景阻挡 / 预测补偿 / 重置 / 390×844 移动端 + P0 圆 AOE 回归），P0 全量回归 42/42 通过 + 33 张截图（真实键盘 / 鼠标点击 / 拖拽 / 实时 rAF），全程 0 JS 异常 / 0 控制台 error"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "olistic/warriorjs/M164",
+      "code": "M164",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "libs/abilities/src/Shoot.ts",
+      "language": "TypeScript",
+      "storage": "game-library/warriorjs/libs/abilities/src/Shoot.ts（Shoot 能力：直线射箭 / 弹道，可被前方单位阻挡）",
+      "fit": "reference",
+      "implemented": [
+        "参考其把直线射箭作为独立弹道能力、命中前方首个目标即停止的语义，抽象为 AttackDef（linear 运动 + max_distance + stop_on_first_hit）与 arrow_linear / piercing_bolt 模板",
+        "参考其射击能力与角色 / 武器解耦的组织方式（能力只描述弹道几何与命中，实际伤害由战斗系统处理），抽象为 AttackDef 可复用、AttackInit.source 记录出手者、HitResult.payload 透传 damage_pool 给 GM007"
+      ],
+      "took": "只读借鉴其直线弹道能力与首目标命中的概念，不复制 TypeScript 源码或 WarriorJS 回合 / 单位模型；场景墙体阻挡未吸收（归 GM008 / 物理层）；4 种攻击形状、2 种受击盒、8 类几何相交、4 种运动、阵营过滤、多段间隔、7 模板、4 类事件、只读视图、14 失败码、双核与 Canvas 演示页均为本包自研。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不计算伤害 / 暴击 / 闪避 / 护盾 / 击退：归 GM007 / GM004 / GM005；GM022 只透传 payload.damage_pool",
+    "不控制角色动作 / 移动 / 朝向 / 输入 / 动作帧窗口：归 GM021 / 宿主；attached 不自动跟随，宿主用 set_attack_position 同步",
+    "不做技能冷却 / 资源 / 施法阶段 / 技能效果：归 GM006 / GM013；payload.skill_id 仅透传",
+    "不维护地图 / 地形 / 寻路 / 视线遮挡：归 GM008 / 物理层；v0.2.0 仅对宿主传入 blockers[] 做弹道阻挡扫掠",
+    "不做动画帧 / 受击表现 / 飘字 / 音效 / 镜头：归 GM018 / 宿主表现层",
+    "不做巡逻警戒 / 追击脱战 / 选目标：归 GM005 / GM020；GM022 只接收目标快照",
+    "不做持久化 / 联机传输 / 网络延迟抖动模拟 / 3D 刚体物理 / 骨骼；export_snapshot / import_snapshot / reconcile_prediction 仅内存纯数据；不写 localStorage，不依赖真实时钟 / 随机数",
+    "v0.2.0 已实现 P1 四项：3D 球形与胶囊、子母弹分裂、场景阻挡联调、服务端预测补偿；未做扩展：追踪弹 / 抛物线 / 反弹 / 持续伤害光环周期（除 rehit_interval）/ 大规模地图阻挡空间索引 / 网络层实际协议；原游戏源码与原模块不改；GM001–GM021 与未登记模块保持只读不改；M164 只作直线射击概念参考"
+  ],
+  "created_at": 1797767604752,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM022",
+    "manifest": "GM022/module.json",
+    "module_id": "generic:attack-hit",
+    "schema": "gameplug.module/2.0",
+    "version": "0.2.0",
+    "entry": {
+      "logic": "GM022/standard/python/main.py",
+      "ui": "GM022/standard/web/index.html"
+    },
+    "tests": [
+      "GM022/tests/test_attack_hit_core.py",
+      "GM022/tests/test_attack_hit_core.js"
+    ],
+    "tested": {
+      "python_unittest": "64/64",
+      "js_core": "Node 58 passed / 0 failed + --parity 1/1（P0+P1 demo_run 容差 1e-9）",
+      "manifest_gate": "通过（ModulePackageManager.validate_manifest）",
+      "web": "真实 Edge CDP：P1 19/19（20 图目检，0 JS 异常 / 0 console error）+ P0 全量回归 42/42（33 图，0 异常 / 0 error）",
+      "generic_validator": "通过（validate_generic_modules.py）",
+      "modules_validator": "通过（validate_modules.py）"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules 找到 generic:GM022，pluggable=true、readonly=true、tags=[战斗射击,武器弹道,核心底座]、provides=[combat.hit,combat.hit.view]、requires=[]、package_errors=[]、package_ui_exists=true；graph_plan 与 beginner plan 均 valid=true、errors=0、warnings=0、nodes=1、params=3",
+    "recipe": "game-registry/assembly-recipes/gm022-attack-hit.json"
+  }
+}

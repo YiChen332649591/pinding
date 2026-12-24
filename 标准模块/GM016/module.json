@@ -1,0 +1,90 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:panel-host",
+  "name": "GM016 通用面板",
+  "version": "0.1.0",
+  "description": "GM016 通用面板 v0.1.0 标准包：提供 panel.host / panel.stack / panel.view 接口（IF-051～IF-053），统一管理 PanelDef 注册、打开 / 关闭 / 聚焦 / toggle、单栈与模态阻断、modal / drawer / floating 三种形态、标题栏 / 内容插槽 / 动作栏、closable / backdrop_close / escape_close 关闭策略、动作意图事件、只读 PanelViewState、事件队列，以及 Python/JS 双核、最小 DOM 绑定层和可选 GM015 form 适配器。只做面板壳与页面栈，不保存设置值、不做表单校验、不碰存档、不执行业务、不做主题 / HUD / 路由 / 具体业务面板。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "presentation",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM016",
+    "module_code": "GM016",
+    "rel": "通用模块/GM016",
+    "sha256": ""
+  },
+  "language": {
+    "source": "GDScript / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "panel.host",
+      "panel.stack",
+      "panel.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "panel_def_schema": "gameplug.panel_def/1.0",
+    "panel_view_schema": "gameplug.panel_view/1.0",
+    "panel_kinds": [
+      "modal",
+      "drawer",
+      "floating"
+    ],
+    "content_types": [
+      "empty",
+      "form",
+      "custom"
+    ],
+    "action_kinds": [
+      "primary",
+      "secondary",
+      "danger",
+      "ghost"
+    ],
+    "ui_close_reasons": [
+      "close_button",
+      "backdrop",
+      "escape"
+    ],
+    "program_close_reasons": [
+      "program",
+      "action"
+    ],
+    "default_layout": {
+      "modal": {
+        "width": "480px",
+        "height": "auto"
+      },
+      "drawer": {
+        "width": "420px",
+        "height": "100vh"
+      },
+      "floating": {
+        "width": "320px",
+        "height": "auto"
+      }
+    }
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm016_panel_host.js",
+    "standard/web/gm016_form_adapter.js",
+    "tests/test_panel_host.py",
+    "tests/test_panel_host_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

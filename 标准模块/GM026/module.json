@@ -1,0 +1,49 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:asset-registry",
+  "name": "GM026 美术资源登记与加载",
+  "version": "1.0.0",
+  "description": "GM026 美术资源登记与加载 v2.0 标准包：提供 asset.registry 接口（registerAsset / getAsset / listAssets / hasAsset / loadManifest、资源键 → 路径/元数据登记、按），含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "渲染表现",
+    "数据配置"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM026",
+    "module_code": "GM026",
+    "rel": "通用模块/GM026",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "asset.registry"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm026_asset_registry_core.js",
+    "standard/web/index.html",
+    "tests/test_asset_registry.py",
+    "tests/test_asset_registry_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

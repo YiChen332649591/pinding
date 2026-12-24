@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="icon" href="data:,">
+<title data-i18n="doc.title">三间地牢 ARPG · 四英雄讨伐魔龙</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(13, 20, 36, 0.86);
+    --panel-2: rgba(9, 15, 28, 0.9);
+    --border: #1e293b;
+    --border-soft: rgba(148, 163, 184, 0.14);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --blue: #60a5fa;
+    --cyan: #67e8f9;
+    --gold: #fbbf24;
+    --red: #fb7185;
+    --green: #4ade80;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body.menu-open { overflow: hidden; }
+  body {
+    min-height: 100vh;
+    color: var(--text);
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 16% -8%, rgba(56, 189, 248, 0.16), transparent 36%),
+      radial-gradient(circle at 90% 0%, rgba(244, 63, 94, 0.13), transparent 34%),
+      radial-gradient(circle at 50% 110%, rgba(251, 191, 36, 0.06), transparent 42%),
+      var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font-family: inherit; }
+  .hidden { display: none !important; }
+  .asset-preload { position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+  .app { max-width: 1400px; margin: 0 auto; padding: 16px 24px 22px; }
+  .top-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 10px; }
+  .eyebrow { font-size: 11px; letter-spacing: 0.16em; color: var(--gold); font-weight: 700; margin-bottom: 4px; }
+  h1 { margin: 0; font-size: 25px; line-height: 1.2; letter-spacing: 0.01em; color: #f8fafc; }
+  .head-sub { margin: 5px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .btn {
+    border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px;
+    background: #0f172a; color: var(--text); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: background .15s, border-color .15s, transform .08s;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #3b4c68; background: #142036; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: #3b82f6; color: #fff; }
+  .btn.primary:hover { background: linear-gradient(180deg, #3b82f6, #2563eb); }
+  .btn.ghost { background: rgba(15, 23, 42, 0.72); }
+  .btn.gold { border-color: rgba(251, 191, 36, 0.55); color: #fde68a; background: rgba(120, 53, 15, 0.32); }
+  .btn.gold:hover { background: rgba(146, 64, 14, 0.46); }
+  .btn.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .lang-btn {
+    display: inline-flex; align-items: center; gap: 3px;
+    border: 1px solid #334766; border-radius: 999px; padding: 6px 10px;
+    background: #0f172a; color: var(--text); font-size: 12px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s;
+  }
+  .lang-btn:hover { border-color: #3b4c68; background: #142036; }
+  .lang-btn .lb-zh, .lang-btn .lb-en { opacity: .45; }
+  .lang-btn .lb-sep { opacity: .3; }
+  .lang-btn[data-lang="zh-CN"] .lb-zh, .lang-btn[data-lang="en"] .lb-en { opacity: 1; color: #fde68a; }
+  #btnLangTitle { position: fixed; right: 14px; top: 12px; z-index: 60; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+
+  /* 主舞台 */
+  .stage-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+    padding: 12px; box-shadow: 0 22px 60px rgba(0, 0, 0, 0.36);
+  }
+  .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .hero-hud { display: flex; align-items: center; gap: 10px; min-width: 260px; flex: 1; }
+  .hero-hud-name { font-size: 13px; font-weight: 700; min-width: 72px; color: #f8fafc; }
+  .hp-track { height: 9px; flex: 1; min-width: 120px; background: rgba(15, 23, 42, 0.95); border: 1px solid #26344c; border-radius: 999px; overflow: hidden; }
+  .hp-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #fb7185, #f43f5e); transition: width .12s linear, background .2s; }
+  .hp-text { font-size: 12px; color: #cbd5e1; font-variant-numeric: tabular-nums; min-width: 58px; text-align: right; }
+  .stage-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .chip {
+    font-size: 11px; color: #cbd5e1; background: rgba(15, 23, 42, 0.82);
+    border: 1px solid #24314a; padding: 4px 9px; border-radius: 999px; display: inline-flex;
+    align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .chip b { color: #f8fafc; font-weight: 700; }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, .7); }
+  .canvas-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 12px;
+    overflow: hidden; border: 1px solid #22304a; background: #060a12;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+  }
+  #game { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+  .boss-bar {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    width: min(64%, 430px); background: rgba(7, 11, 20, 0.86); border: 1px solid rgba(244, 63, 94, 0.42);
+    border-radius: 10px; padding: 6px 10px 7px; pointer-events: none; z-index: 4;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  }
+  .boss-bar.phase2 { border-color: rgba(251, 113, 133, 0.85); box-shadow: 0 0 22px rgba(244, 63, 94, 0.3); }
+  .boss-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .boss-name { font-size: 12px; font-weight: 700; color: #fecdd3; letter-spacing: 0.03em; }
+  .boss-phase { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(251, 113, 133, 0.16); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.35); }
+  .boss-bar.phase2 .boss-phase { background: rgba(244, 63, 94, 0.32); color: #fff1f2; animation: pulse 0.8s ease-in-out infinite; }
+  .boss-track { position: relative; height: 9px; background: #1b1018; border: 1px solid rgba(251, 113, 133, 0.3); border-radius: 999px; overflow: hidden; }
+  .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #fb7185, #e11d48); transition: width .12s linear; }
+  .boss-bar.phase2 .boss-fill { background: linear-gradient(90deg, #fda4af, #f43f5e, #f97316); }
+  .boss-marker { position: absolute; top: 0; bottom: 0; left: 55%; width: 1px; background: rgba(255, 241, 242, 0.75); }
+  .portal-banner {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(48, 32, 6, 0.88); border: 1px solid rgba(251, 191, 36, 0.62);
+    color: #fde68a; font-size: 12px; font-weight: 700; padding: 6px 13px; border-radius: 999px;
+    z-index: 4; pointer-events: none; box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
+  }
+  .overlay {
+    position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center;
+    background: rgba(4, 8, 16, 0.74); backdrop-filter: blur(3px); padding: 16px;
+  }
+  .result-card {
+    width: min(430px, 94%); background: rgba(10, 16, 30, 0.96); border: 1px solid #2a3b58;
+    border-radius: 16px; padding: 20px 20px 16px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  .result-card.win { border-color: rgba(251, 191, 36, 0.62); box-shadow: 0 24px 70px rgba(251, 191, 36, 0.14); }
+  .result-card.lose { border-color: rgba(251, 113, 133, 0.62); box-shadow: 0 24px 70px rgba(244, 63, 94, 0.16); }
+  .result-kicker { font-size: 10px; letter-spacing: 0.2em; font-weight: 700; margin-bottom: 5px; color: var(--muted); }
+  .result-card.win .result-kicker { color: var(--gold); }
+  .result-card.lose .result-kicker { color: var(--red); }
+  .result-card h2 { margin: 0 0 6px; font-size: 21px; color: #f8fafc; }
+  .result-card p { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+  .result-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 14px; }
+  .result-stat { background: rgba(15, 23, 42, 0.85); border: 1px solid #22304a; border-radius: 9px; padding: 6px 2px; }
+  .result-stat b { display: block; font-size: 14px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .result-stat span { display: block; font-size: 10px; color: var(--dim); margin-top: 2px; }
+  .result-actions { display: flex; gap: 8px; justify-content: center; }
+  .pause-card { background: rgba(10, 16, 30, 0.95); border: 1px solid #2a3b58; border-radius: 14px; padding: 16px 24px; text-align: center; }
+  .pause-card b { display: block; font-size: 16px; color: #f8fafc; margin-bottom: 4px; }
+  .pause-card span { font-size: 12px; color: var(--muted); }
+  .controls-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 11px; color: var(--muted); }
+  .legend .grp { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  kbd {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px;
+    color: #dbeafe; background: #162238; border: 1px solid #2b3c58; border-bottom-width: 2px;
+    border-radius: 5px; padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block;
+  }
+  .action-btns { display: flex; gap: 8px; }
+  .action-btns .btn { padding: 7px 13px; font-size: 12px; }
+  .touch-controls { display: none; }
+
+  /* 侧栏 */
+  .side-col { display: flex; flex-direction: column; gap: 10px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 11px 13px; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.22);
+  }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .panel-title { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #dbeafe; }
+  .panel-note { font-size: 10px; color: var(--dim); font-weight: 500; letter-spacing: 0.01em; }
+  .heroes-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .hero-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    background: #0b1220; border: 1px solid #22304a; border-radius: 11px; padding: 5px 2px 5px;
+    color: var(--text); cursor: pointer; transition: border-color .15s, background .15s, transform .1s;
+  }
+  .hero-btn:hover { border-color: #3b4d6b; background: #101a2e; }
+  .hero-btn:active { transform: translateY(1px); }
+  .hero-btn.active { border-color: var(--accent, #60a5fa); background: rgba(37, 99, 235, 0.13); box-shadow: 0 0 0 1px var(--accent, #60a5fa), 0 0 16px -6px var(--accent, #60a5fa); }
+  .hero-portrait { width: 38px; height: 38px; image-rendering: pixelated; display: block; }
+  .hero-btn-name { font-size: 11px; font-weight: 700; color: #f1f5f9; }
+  .hero-btn-tag { font-size: 9px; color: var(--dim); }
+  .hero-meta { margin: 6px 0 0; font-size: 10.5px; color: var(--muted); line-height: 1.55; display: flex; justify-content: space-between; gap: 8px; }
+  .hero-meta b { color: #cbd5e1; font-weight: 600; }
+  .state-now { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+  .state-badge {
+    font-size: 15px; font-weight: 800; padding: 5px 11px; border-radius: 9px;
+    background: linear-gradient(180deg, #2563eb, #1e40af); color: #fff; letter-spacing: 0.04em;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28); min-width: 60px; text-align: center;
+  }
+  .state-badge.hurt { background: linear-gradient(180deg, #e11d48, #9f1239); box-shadow: 0 4px 14px rgba(225, 29, 72, .25); }
+  .state-badge.dodge { background: linear-gradient(180deg, #0891b2, #155e75); }
+  .state-badge.down { background: linear-gradient(180deg, #b45309, #78350f); }
+  .state-badge.dead { background: linear-gradient(180deg, #475569, #1e293b); }
+  .state-info { font-size: 10.5px; color: var(--muted); line-height: 1.55; min-width: 0; }
+  .state-info b { color: #e2e8f0; font-weight: 600; }
+  .state-info .mono { font-family: ui-monospace, Consolas, monospace; color: #93c5fd; }
+  .state-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .st-chip {
+    font-size: 9.5px; text-align: center; padding: 4px 1px; border-radius: 6px;
+    background: #0a1220; border: 1px solid #1d2b42; color: #64748b; white-space: nowrap;
+  }
+  .st-chip.on { color: #fff; border-color: #60a5fa; background: rgba(37, 99, 235, 0.34); font-weight: 700; }
+  .st-chip.on.hurt { border-color: #fb7185; background: rgba(225, 29, 72, 0.34); }
+  .st-chip.on.dodge { border-color: #22d3ee; background: rgba(8, 145, 178, 0.34); }
+  .win-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; min-height: 18px; }
+  .win-chip { font-size: 9.5px; color: #93c5fd; background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 5px; padding: 2px 6px; }
+  .win-chip.invuln { color: #67e8f9; border-color: rgba(103, 232, 249, 0.4); background: rgba(8, 145, 178, 0.16); }
+
+  .enemy-list { display: flex; flex-direction: column; gap: 6px; max-height: 224px; overflow-y: auto; padding-right: 2px; }
+  .enemy-list::-webkit-scrollbar, .log-list::-webkit-scrollbar { width: 4px; }
+  .enemy-list::-webkit-scrollbar-thumb, .log-list::-webkit-scrollbar-thumb { background: #293854; border-radius: 4px; }
+  .enemy-row { background: rgba(8, 14, 26, 0.72); border: 1px solid #1b2940; border-radius: 9px; padding: 5px 8px 6px; }
+  .enemy-row.dead { opacity: 0.42; }
+  .enemy-row.boss { border-color: rgba(251, 113, 133, 0.38); background: rgba(50, 12, 22, 0.35); }
+  .enemy-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .enemy-name { font-size: 11.5px; font-weight: 700; color: #e2e8f0; }
+  .enemy-beh { font-size: 9.5px; padding: 2px 6px; border-radius: 999px; border: 1px solid #2b3c58; color: #94a3b8; background: #0d1728; white-space: nowrap; }
+  .enemy-beh.chase, .enemy-beh.attack { color: #fecaca; border-color: rgba(251, 113, 133, 0.5); background: rgba(136, 19, 55, 0.4); }
+  .enemy-beh.alert, .enemy-beh.investigate, .enemy-beh.search { color: #fde68a; border-color: rgba(251, 191, 36, 0.45); background: rgba(120, 53, 15, 0.35); }
+  .enemy-beh.patrol, .enemy-beh.return, .enemy-beh.idle { color: #a5f3fc; border-color: rgba(103, 232, 249, 0.25); background: rgba(8, 51, 68, 0.28); }
+  .enemy-sub { margin-top: 3px; font-size: 9.5px; color: var(--dim); line-height: 1.45; }
+  .mini-bar { margin-top: 5px; height: 4px; border-radius: 999px; background: #152034; overflow: hidden; }
+  .mini-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34d399, #10b981); }
+  .enemy-row.boss .mini-bar i { background: linear-gradient(90deg, #fb7185, #e11d48); }
+  .log-list { display: flex; flex-direction: column; gap: 4px; max-height: 118px; overflow-y: auto; padding-right: 2px; }
+  .log-row { display: grid; grid-template-columns: 34px 48px minmax(0, 1fr); gap: 5px; align-items: baseline; font-size: 10.5px; line-height: 1.45; color: #cbd5e1; }
+  .log-t { color: #52627a; font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; }
+  .log-tag { font-size: 9px; text-align: center; border-radius: 4px; padding: 1px 3px; border: 1px solid #2b3c58; color: #94a3b8; background: #0d1728; white-space: nowrap; }
+  .log-tag.kill { color: #fecdd3; border-color: rgba(251, 113, 133, .4); background: rgba(136, 19, 55, .36); }
+  .log-tag.clear { color: #fde68a; border-color: rgba(251, 191, 36, .4); background: rgba(120, 53, 15, .34); }
+  .log-tag.boss { color: #f0abfc; border-color: rgba(232, 121, 249, .4); background: rgba(88, 28, 135, .35); }
+  .log-tag.gm020 { color: #fdba74; border-color: rgba(251, 146, 60, .36); background: rgba(124, 45, 18, .32); }
+  .log-tag.portal, .log-tag.save { color: #a5f3fc; border-color: rgba(103, 232, 249, .3); background: rgba(8, 51, 68, .3); }
+  .log-tag.lose { color: #fecaca; border-color: rgba(248, 113, 113, .45); background: rgba(127, 29, 29, .4); }
+  .foot { margin-top: 14px; font-size: 10.5px; color: #5e6d84; line-height: 1.65; }
+  .foot b { color: #7f90a8; font-weight: 600; }
+
+  /* 开始界面（v1.1） */
+  .start-overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 24px; overflow-y: auto;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(37, 99, 235, 0.34), transparent 46%),
+      radial-gradient(circle at 84% 86%, rgba(225, 29, 72, 0.20), transparent 44%),
+      linear-gradient(180deg, #050912 0%, #0a1324 55%, #060b15 100%);
+  }
+  .start-shell { width: min(940px, 100%); text-align: center; margin: auto; padding: 10px 0; }
+  .start-kicker { font-size: 11px; letter-spacing: 0.2em; color: var(--gold); font-weight: 700; margin-bottom: 10px; }
+  .start-title {
+    margin: 0; font-size: clamp(36px, 6.2vw, 62px); line-height: 1.05; letter-spacing: 0.08em;
+    color: #f8fafc; text-shadow: 0 6px 30px rgba(59, 130, 246, 0.38);
+  }
+  .start-title span { color: #93c5fd; }
+  .start-sub { margin: 12px 0 0; font-size: 14px; color: #a8b8cf; letter-spacing: 0.04em; }
+  .start-heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 24px 0 18px; }
+  .start-hero {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: rgba(9, 15, 28, 0.86); border: 1px solid #22304a; border-radius: 14px;
+    padding: 13px 8px 11px; color: var(--text); cursor: pointer; text-align: center;
+    transition: border-color .15s, background .15s, transform .1s, box-shadow .15s;
+  }
+  .start-hero:hover { border-color: #3b4d6b; background: rgba(16, 26, 46, 0.95); transform: translateY(-1px); }
+  .start-hero.active {
+    border-color: var(--accent, #60a5fa); background: rgba(37, 99, 235, 0.16);
+    box-shadow: 0 0 0 1px var(--accent, #60a5fa), 0 12px 34px -14px var(--accent, #60a5fa);
+  }
+  .start-hero-portrait { width: 58px; height: 58px; image-rendering: pixelated; display: block; margin-bottom: 2px; }
+  .start-hero-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
+  .start-hero-tag { font-size: 10px; color: #93c5fd; font-weight: 600; }
+  .start-hero-desc { font-size: 10px; color: #8494ab; line-height: 1.45; }
+  .start-hero-weapon { font-size: 9.5px; color: #cbd5e1; background: rgba(15, 23, 42, 0.85); border: 1px solid #263650; border-radius: 999px; padding: 2px 8px; margin-top: 3px; }
+  .start-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn.big { padding: 13px 34px; font-size: 16px; border-radius: 12px; letter-spacing: 0.04em; }
+  .start-feats { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .start-feats span { font-size: 10.5px; color: #b6c4d8; background: rgba(15, 23, 42, 0.72); border: 1px solid #22304a; border-radius: 999px; padding: 4px 10px; }
+  .start-hint { margin-top: 16px; font-size: 11.5px; color: #7d8ea6; line-height: 1.85; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; }
+    .side-col { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+    .log-panel { grid-column: 1 / -1; }
+  }
+  @media (max-width: 980px) {
+    .app { padding: 12px 12px 20px; }
+    .top-head { flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 10px; }
+    h1 { font-size: 21px; }
+    .head-sub { font-size: 11px; }
+    .head-actions { justify-content: flex-start; }
+    .stage-card { padding: 10px; border-radius: 14px; }
+    .stage-top { gap: 6px; margin-bottom: 8px; }
+    .hero-hud { min-width: 0; flex: 1 1 100%; }
+    .hero-hud-name { font-size: 12px; min-width: 62px; }
+    .stage-chips { width: 100%; }
+    .controls-row .legend, .controls-row .action-btns { display: none; }
+    .controls-row { margin-top: 8px; }
+    .touch-controls {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-top: 10px; user-select: none; -webkit-user-select: none; touch-action: none;
+    }
+    .dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+    .dpad button {
+      border: 1px solid #2b3c58; background: #111c30; color: #dbeafe; border-radius: 10px;
+      font-size: 15px; font-weight: 700; touch-action: none; cursor: pointer;
+    }
+    .dpad button.up { grid-column: 2; grid-row: 1; }
+    .dpad button.left { grid-column: 1; grid-row: 2; }
+    .dpad button.down { grid-column: 2; grid-row: 3; }
+    .dpad button.right { grid-column: 3; grid-row: 2; }
+    .touch-actions { display: grid; grid-template-columns: repeat(2, minmax(72px, 1fr)); gap: 6px; }
+    .touch-actions button {
+      border: 1px solid #2b3c58; background: #111c30; color: #dbeafe; border-radius: 11px;
+      padding: 10px 8px; font-size: 12px; font-weight: 700; touch-action: none; cursor: pointer;
+    }
+    .touch-actions button[data-vkey="attack"] { grid-column: 1 / -1; background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: #3b82f6; color: #fff; }
+    .touch-actions button.pressed, .dpad button.pressed { filter: brightness(1.35); transform: translateY(1px); }
+    .side-col { grid-template-columns: 1fr; }
+    .log-panel { grid-column: auto; }
+    .heroes-grid { grid-template-columns: repeat(4, 1fr); }
+    .boss-bar { top: 6px; width: 74%; padding: 4px 7px 5px; }
+    .boss-name { font-size: 10.5px; }
+    .boss-phase { font-size: 9px; padding: 1px 5px; }
+    .portal-banner { top: 6px; font-size: 10.5px; padding: 4px 9px; white-space: nowrap; }
+    .overlay { padding: 8px; }
+    .result-card { padding: 13px 12px 11px; border-radius: 12px; }
+    .result-card h2 { font-size: 17px; }
+    .result-card p { font-size: 11px; margin-bottom: 8px; }
+    .result-stats { gap: 4px; margin-bottom: 9px; }
+    .result-stat { padding: 4px 1px; border-radius: 7px; }
+    .result-stat b { font-size: 12px; }
+    .result-stat span { font-size: 9px; }
+    .result-actions .btn { padding: 7px 10px; font-size: 12px; }
+  }
+  @media (max-width: 640px) {
+    .start-overlay { align-items: flex-start; padding: 56px 14px 20px; }
+    .start-kicker { font-size: 10px; letter-spacing: 0.1em; line-height: 1.7; }
+    .start-heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px 0 14px; }
+    .start-hero { padding: 10px 6px 9px; }
+    .start-hero-portrait { width: 48px; height: 48px; }
+    .start-sub { font-size: 12px; }
+    .btn.big { padding: 12px 26px; font-size: 15px; width: 100%; }
+    .start-actions { flex-direction: column; align-items: stretch; }
+  }
+  @media (max-width: 420px) {
+    .top-head .head-sub { display: none; }
+    .hero-btn-name { font-size: 10px; }
+    .hero-btn-tag { font-size: 8.5px; }
+    .hero-portrait { width: 36px; height: 36px; }
+  }
+</style>
+</head>
+<body>
+<div class="asset-preload" aria-hidden="true">
+  <img id="img-tileset" src="assets/tileset.png" alt="">
+  <img id="img-hero_knight" src="assets/hero_knight.png" alt="">
+  <img id="img-hero_berserker" src="assets/hero_berserker.png" alt="">
+  <img id="img-hero_ranger" src="assets/hero_ranger.png" alt="">
+  <img id="img-hero_guardian" src="assets/hero_guardian.png" alt="">
+  <img id="img-slime" src="assets/slime.png" alt="">
+  <img id="img-imp" src="assets/imp.png" alt="">
+  <img id="img-ghost" src="assets/ghost.png" alt="">
+  <img id="img-spider" src="assets/spider.png" alt="">
+  <img id="img-ogre" src="assets/ogre.png" alt="">
+  <img id="img-boss_demon" src="assets/boss_demon.png" alt="">
+  <img id="img-weapon_sword" src="assets/weapon_sword.png" alt="">
+  <img id="img-weapon_axe" src="assets/weapon_axe.png" alt="">
+  <img id="img-weapon_hammer" src="assets/weapon_hammer.png" alt="">
+</div>
+
+<div class="app">
+  <header class="top-head">
+    <div>
+      <div class="eyebrow" data-i18n="head.eyebrow">GM001–GM022 标准核实接 · 俯视角 2D ARPG 小样 v1.2.0</div>
+      <h1 data-i18n="head.title">三间地牢 · 四英雄讨伐魔龙</h1>
+      <p class="head-sub" data-i18n="head.sub">4 名英雄（近战持武器）× 5 种怪物 × 1 个四向多帧 BOSS｜24×15 大场景三间房：入口厅 → 怪物巢穴 → 龙巢</p>
+    </div>
+    <div class="head-actions">
+      <button id="btn-continue" class="btn gold small hidden" type="button" data-i18n="btn.continue">继续存档</button>
+      <button id="btn-settings-hud" class="btn ghost small" type="button" data-i18n="btn.settings">设置</button>
+      <button id="btn-pause" class="btn ghost small" type="button" data-i18n="btn.pause">暂停 P</button>
+      <button id="btn-restart" class="btn primary small" type="button" data-i18n="btn.restart">重开 R</button>
+      <button id="btnLangHud" class="lang-btn" type="button"><span class="lb-zh">中</span><span class="lb-sep">/</span><span class="lb-en">EN</span></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="stage-card">
+        <div class="stage-top">
+          <div class="hero-hud">
+            <span id="hero-hud-name" class="hero-hud-name" data-i18n="hero.defaultName">银甲剑士</span>
+            <div class="hp-track"><div id="hero-hp-fill" class="hp-fill"></div></div>
+            <span id="hero-hp-text" class="hp-text">120 / 120</span>
+          </div>
+          <div class="stage-chips">
+            <span class="chip"><span class="dot"></span><b id="chip-room" data-i18n="hud.roomInit">第 1/3 间 · 入口厅</b></span>
+            <span id="chip-alive" class="chip" data-i18n="hud.aliveInit">存活 4/4</span>
+            <span id="chip-state" class="chip" data-i18n="hud.stateInit">状态 站立</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game" width="1024" height="640"></canvas>
+          <div id="boss-bar" class="boss-bar hidden">
+            <div class="boss-head"><span id="boss-name" class="boss-name" data-i18n="boss.defaultName">深渊魔龙</span><span id="boss-phase" class="boss-phase" data-i18n="boss.phase1">一阶段</span></div>
+            <div class="boss-track"><div id="boss-fill" class="boss-fill"></div><span class="boss-marker" data-i18n-title="boss.markerTitle" title="55% 进入二阶段"></span></div>
+          </div>
+          <div id="portal-banner" class="portal-banner hidden" data-i18n="portal.banner">清场！传送门已开启 · 走向顶部金色光圈 ↑</div>
+          <div id="pause-overlay" class="overlay hidden">
+            <div class="pause-card"><b data-i18n="pause.title">已暂停</b><span data-i18n="pause.sub">按 P 或点击右上角「继续 P」恢复战斗</span></div>
+          </div>
+          <div id="result-overlay" class="overlay hidden"></div>
+        </div>
+
+        <div class="controls-row">
+          <div class="legend">
+            <span class="grp"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>/ <span data-i18n="legend.arrows">方向键 移动</span></span>
+            <span class="grp"><kbd>Shift</kbd> <span data-i18n="legend.run">跑步</span></span>
+            <span class="grp"><kbd>J</kbd>/ <span data-i18n="legend.mouseAttack">鼠标左键 攻击</span></span>
+            <span class="grp"><kbd>K</kbd> <span data-i18n="legend.dodge">闪避</span></span>
+            <span class="grp"><kbd>Space</kbd> <span data-i18n="legend.jump">跳跃</span></span>
+            <span class="grp"><kbd>1</kbd>–<kbd>4</kbd> <span data-i18n="legend.hero">换英雄</span></span>
+            <span class="grp"><kbd>R</kbd> <span data-i18n="legend.restart">重开</span></span>
+          </div>
+          <div class="action-btns">
+            <button class="btn" type="button" data-vkey="attack" data-i18n="action.attackKey">攻击 J</button>
+            <button class="btn" type="button" data-vkey="dodge" data-i18n="action.dodgeKey">闪避 K</button>
+            <button class="btn" type="button" data-vkey="jump" data-i18n="action.jumpKey">跳跃 Space</button>
+          </div>
+        </div>
+
+        <div class="touch-controls" aria-label="触屏操作" data-i18n-aria-label="touch.controls">
+          <div class="dpad">
+            <button type="button" class="up" data-vkey="up" aria-label="上" data-i18n-aria-label="dir.up">▲</button>
+            <button type="button" class="left" data-vkey="left" aria-label="左" data-i18n-aria-label="dir.left">◀</button>
+            <button type="button" class="down" data-vkey="down" aria-label="下" data-i18n-aria-label="dir.down">▼</button>
+            <button type="button" class="right" data-vkey="right" aria-label="右" data-i18n-aria-label="dir.right">▶</button>
+          </div>
+          <div class="touch-actions">
+            <button type="button" data-vkey="attack" data-i18n="action.attack">攻击</button>
+            <button type="button" data-vkey="dodge" data-i18n="action.dodge">闪避</button>
+            <button type="button" data-vkey="jump" data-i18n="action.jump">跳跃</button>
+            <button type="button" data-vkey="run" id="btn-touch-run" data-i18n="action.run">跑步</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <section class="panel heroes-panel">
+        <div class="panel-head"><span class="panel-title" data-i18n="panel.heroes">出战人物</span><span class="panel-note" data-i18n="panel.heroesNote">一套 4 人 · 1–4 切换（重新开局）</span></div>
+        <div id="heroes-grid" class="heroes-grid"></div>
+        <div id="hero-meta" class="hero-meta"></div>
+      </section>
+
+      <section class="panel state-panel">
+        <div class="panel-head"><span class="panel-title" data-i18n="panel.state">英雄状态机 · GM021</span><span class="panel-note" id="state-set-note" data-i18n="state.setNote">10 态动作集</span></div>
+        <div class="state-now">
+          <span id="state-badge" class="state-badge" data-i18n="state.defaultBadge">站立</span>
+          <div class="state-info">
+            <div id="state-line1">动作 <b>idle</b> · 帧 <b class="mono">1/4</b></div>
+            <div id="state-line2">窗口 <b>—</b></div>
+          </div>
+        </div>
+        <div id="state-chips" class="state-chips"></div>
+        <div id="win-row" class="win-row"></div>
+      </section>
+
+      <section class="panel ai-panel">
+        <div class="panel-head">
+          <span class="panel-title" data-i18n="panel.ai">怪物 AI · GM020</span>
+          <button id="btn-ai" class="btn small" type="button" data-i18n="ai.rangeOff">AI 范围：关</button>
+        </div>
+        <div id="ai-summary" class="panel-note" style="margin: -4px 0 8px;" data-i18n="ai.summaryDefault">主动怪 / 被动怪 / 听觉 / 群体呼叫 / BOSS 双阶段</div>
+        <div id="enemy-list" class="enemy-list"></div>
+      </section>
+
+      <section class="panel log-panel">
+        <div class="panel-head"><span class="panel-title" data-i18n="panel.log">战斗日志</span><span class="panel-note" data-i18n="panel.logNote">最近 6 条</span></div>
+        <div id="log-list" class="log-list"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <b data-i18n="footer.modulesLabel">标准模块实接：</b><span data-i18n="footer.modules">GM001 存档 / GM007 战斗结算 / GM018 角色美术 / GM019 场景美术 / GM020 怪物感知行为 / GM021 动作状态机 / GM022 攻击命中与阻挡。</span>
+    <b data-i18n="footer.assetsLabel">素材：</b><span data-i18n="footer.assets">Superpowers Asset Packs（CC0 1.0，Pixel-boy / Sparklin Labs）· 4 英雄 + 5 怪 + 四向多帧魔龙 BOSS + 近战武器小图（长剑 / 战斧 / 战锤）+ 地牢块。</span>
+  </footer>
+</div>
+
+<div id="start-overlay" class="start-overlay" role="dialog" aria-label="开始界面" data-i18n-aria-label="start.aria">
+  <button id="btnLangTitle" class="lang-btn" type="button"><span class="lb-zh">中</span><span class="lb-sep">/</span><span class="lb-en">EN</span></button>
+  <div class="start-shell">
+    <div class="start-kicker" data-i18n="start.kicker">GM001–GM022 标准核实接 · 俯视角 2D ARPG 小样 v1.2.0</div>
+    <h1 class="start-title" id="start-title">三间<span>地牢</span></h1>
+    <p class="start-sub" data-i18n="start.sub">四英雄讨伐深渊魔龙 · 三间房连续推进：入口厅 → 怪物巢穴 → 龙巢</p>
+    <div id="start-heroes" class="start-heroes"></div>
+    <div class="start-actions">
+      <button id="btn-start" class="btn primary big" type="button" data-i18n="start.begin">开始游戏</button>
+      <button id="btn-start-continue" class="btn gold big hidden" type="button" data-i18n="btn.continue">继续存档</button>
+      <button id="btn-settings-title" class="btn ghost big" type="button" data-i18n="btn.settings">设置</button>
+    </div>
+    <div class="start-feats">
+      <span data-i18n="start.feat1">24×15 大场景 · 相机跟随</span><span data-i18n="start.feat2">近战英雄持武器挥砍</span><span data-i18n="start.feat3">BOSS 待机 + 八向位移多帧</span><span data-i18n="start.feat4">GM020 主动 / 被动 · 群体呼叫 · 双阶段</span>
+    </div>
+    <div class="start-hint"><span data-i18n="start.hint1">WASD / 方向键 移动 · J / 鼠标左键 攻击 · K 闪避 · Space 跳跃 · Shift 跑步 · 1–4 选英雄 · P 暂停</span><br><span data-i18n="start.hint2">手机端：使用下方方向键与攻击 / 闪避 / 跳跃按钮</span></div>
+  </div>
+</div>
+
+<script src="vendor/gm001_save_core.js"></script>
+<script src="vendor/gm003_stats_core.js"></script>
+<script src="vendor/gm004_player_core.js"></script>
+<script src="vendor/gm005_enemy_core.js"></script>
+<script src="vendor/gm007_combat_core.js"></script>
+<script src="vendor/gm008_scene_core.js"></script>
+<script src="vendor/gm009_scene_render_core.js"></script>
+<script src="vendor/gm017_camera_core.js"></script>
+<script src="vendor/gm018_actor_art_core.js"></script>
+<script src="vendor/gm019_scene_art_core.js"></script>
+<script src="vendor/gm020_enemy_behavior_core.js"></script>
+<script src="vendor/gm021_actor_action_core.js"></script>
+<script src="vendor/gm022_attack_hit_core.js"></script>
+<script src="vendor/gm025_run_flow_core.js"></script>
+<script src="vendor/gm026_asset_registry_core.js"></script>
+<script src="vendor/gm027_audio_synth_core.js"></script>
+<script src="vendor/gm016_panel_host.js"></script>
+<script src="vendor/gm016_panel_capability.js"></script>
+<script src="vendor/gm057_settings_panel_core.js"></script>
+<script src="dungeon_core.js"></script>
+<script src="vendor/gm028_i18n_text_core.js"></script>
+<script src="audio.js"></script>
+<script src="i18n.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.DUNGEON_ARPG_CORE;
+  if (!C) { document.body.innerHTML = '<p style="padding:24px;color:#fecaca;">' + (window.ARPGI18N ? window.ARPGI18N.t('error.coreMissing') : '核心脚本 dungeon_core.js 加载失败') + '</p>'; return; }
+  var I18N = window.ARPGI18N || null;
+  function t(key, vars) { return I18N ? I18N.t(key, vars) : key; }
+  function tr(text) { return I18N ? I18N.tr(text) : (text == null ? '' : String(text)); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var canvas = $('game');
+  var ctx = canvas.getContext('2d');
+  var W = C.WORLD_W, H = C.WORLD_H; // 768 x 480（v1.1 场景 ×1.5），内部画布 1024 x 640 = 2× 可视窗口
+  var VIEW_W = C.VIEW_W || 512, VIEW_H = C.VIEW_H || 320; // 相机可视窗口（世界坐标）
+  // GM017 摄像机：跟随主角并夹在地图边界内（等价旧 camFor 的 clamp）
+  var gm017Camera = (window.GM017Core && window.GM017Core.createCamera) ? window.GM017Core.createCamera({
+    viewport: { width: VIEW_W, height: VIEW_H }, mode: 'follow',
+    follow: { smoothing: 0, deadzone: { width: 0, height: 0 }, offset: { x: 0, y: 0 }, teleport_distance: 0 },
+    bounds: { x: 0, y: 0, width: W, height: H }, bounds_behavior: 'clamp', cull_margin: 16
+  }) : null;
+  ctx.imageSmoothingEnabled = false;
+
+  // ---------- 素材（路径都写在 HTML 的 img src，便于统一预加载） ----------
+  var IMG_IDS = {
+    tileset: 'img-tileset', hero_knight: 'img-hero_knight', hero_berserker: 'img-hero_berserker',
+    hero_ranger: 'img-hero_ranger', hero_guardian: 'img-hero_guardian',
+    slime: 'img-slime', imp: 'img-imp', ghost: 'img-ghost', spider: 'img-spider', ogre: 'img-ogre',
+    boss_demon: 'img-boss_demon',
+    weapon_sword: 'img-weapon_sword', weapon_axe: 'img-weapon_axe', weapon_hammer: 'img-weapon_hammer'
+  };
+  var images = {};
+  // GM026 美术资源登记：图片 DOM 与资源键统一登记，加载判定走 resolve
+  var assetRegistry = (window.GM026 && window.GM026.AssetRegistry) ? new window.GM026.AssetRegistry() : null;
+  Object.keys(IMG_IDS).forEach(function (k) {
+    var img = $(IMG_IDS[k]);
+    images[k] = img;
+    if (assetRegistry && img) {
+      assetRegistry.registerAsset(k, {
+        path: img.getAttribute('src') || ('assets/' + k + '.png'),
+        kind: 'image',
+        meta: { domId: IMG_IDS[k] }
+      });
+    }
+  });
+  var assetsReady = false;
+  var assetsPending = Object.keys(IMG_IDS).length;
+  function assetLoaded() {
+    assetsPending -= 1;
+    if (assetsPending <= 0) { assetsReady = true; drawPortraits(); }
+  }
+  Object.keys(IMG_IDS).forEach(function (k) {
+    var img = images[k];
+    if (!img) { assetsPending -= 1; return; }
+    if (img.complete && img.naturalWidth > 0) { assetLoaded(); }
+    else {
+      img.addEventListener('load', assetLoaded);
+      img.addEventListener('error', function () { assetsPending -= 1; });
+    }
+  });
+  function imgReady(key) {
+    if (assetRegistry) {
+      var asset = assetRegistry.resolve(key);
+      if (!asset || asset.source !== 'asset') return false;
+    }
+    var img = images[key];
+    return !!(img && img.complete && img.naturalWidth > 0);
+  }
+
+  // ---------- 游戏实例 ----------
+  // 音效：真实 WebAudio 播放继续由 audio.js 负责；GM027 管音效登记表、静音与音量状态
+  var sfx = window.Sfx ? new window.Sfx() : null;
+  var gm027Sound = (window.GM027 && window.GM027.SoundSystem) ? new window.GM027.SoundSystem() : null;
+  if (gm027Sound && window.Sfx) {
+    Object.keys(window.Sfx.DEFS || {}).forEach(function (k) {
+      var d = window.Sfx.DEFS[k];
+      gm027Sound.registerSound(k, { kind: 'synth', wave: d.type, freq: d.f, duration: d.d, volume: d.v });
+    });
+    Object.keys(window.Sfx.ARPS || {}).forEach(function (k) {
+      var notes = window.Sfx.ARPS[k] || [];
+      gm027Sound.registerSound(k, { kind: 'synth', wave: 'triangle', freq: notes[0] || 440, duration: 0.25, volume: 0.07 });
+    });
+  }
+  function playSfx(name) {
+    if (gm027Sound) {
+      var r = gm027Sound.playSound(name);
+      if (!r || !r.ok || r.silent) return;
+      gm027Sound.stopSound(name);
+    }
+    if (sfx) sfx.play(name);
+  }
+  // GM057 通用设置面板：本游戏目前只支持音效一项，仅传 sound，不出现假开关
+  var SETTINGS_ITEMS = [{ key: 'sound', label: '音效', desc: '', kind: 'bool', 'default': true }];
+  var settingsPanel = null;
+  // 作用｜挂载 GM057 设置面板（storageKey=arpg_settings_v1），把音效开关同步到 sfx.on ｜ 输入｜无 ｜ 输出｜settingsPanel 或 null
+  function initSettingsPanel() {
+    if (!window.GM057Settings) return null;
+    var storage = null; try { storage = window.localStorage; } catch (e) { storage = null; }
+    settingsPanel = window.GM057Settings.mount({
+      doc: document,
+      storage: storage || undefined,
+      storageKey: 'arpg_settings_v1',
+      items: SETTINGS_ITEMS,
+      credit: window.GM057Settings.DEFAULT_CREDIT,
+      title: '设置',
+      backLabel: '返回',
+      onApply: function (settings) {
+        var on = window.GM057Settings.isOn(settings, 'sound', SETTINGS_ITEMS);
+        if (sfx) sfx.on = on;
+        if (gm027Sound) gm027Sound.setMuted(!on);
+      }
+    });
+    return settingsPanel;
+  }
+  var game;
+  try { game = C.createGame({ storage: window.localStorage, sound: playSfx }); }
+  catch (e) { game = C.createGame({ sound: playSfx }); }
+  function unlockSfx() { if (sfx) sfx.unlock(); }
+  window.addEventListener('pointerdown', unlockSfx, { passive: true });
+  window.addEventListener('keydown', unlockSfx);
+  document.addEventListener('click', function (e) {
+    if (!sfx) return;
+    sfx.unlock();
+    var el = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (el) sfx.play('click');
+  }, true);
+  document.addEventListener('visibilitychange', function () {
+    if (!sfx) return;
+    if (document.hidden) sfx.suspend(); else sfx.resume();
+  });
+
+  var HERO_IDS = C.HERO_DEFS.map(function (h) { return h.id; });
+  var HERO_BY_ID = {};
+  C.HERO_DEFS.forEach(function (h) { HERO_BY_ID[h.id] = h; });
+  var PROFILE_LABELS = {
+    slime_passive: '史莱姆 · 被动怪（挨打才追）',
+    imp_active: '火魔 · 主动怪（视锥 + 警戒）',
+    ghost_active: '幽灵 · 主动怪',
+    spider_active: '毒蛛 · 主动 + 听觉',
+    ogre_active: '食人魔 · 主动 + 群体呼叫',
+    boss_phase1: '深渊魔龙 · 一阶段',
+    boss_phase2: '深渊魔龙 · 二阶段狂暴'
+  };
+  var REASON_LABELS = {
+    alerted: '视锥发现', in_attack_range: '进入攻击距离', called_for_help: '同伴呼叫',
+    investigate_noise: '听到噪音', search_timeout: '搜索结束', patrol: '巡逻',
+    lost_target: '丢失目标', damaged: '受击挑衅', phase_switch: '阶段切换'
+  };
+  var STATE_CHIP_ORDER = ['idle', 'walk', 'run', 'jump', 'attack', 'hit', 'knockdown', 'dead', 'dodge', 'getup'];
+  var RESULT_OVERLAY_SIG = null;
+  var PANELS = null;
+  var aiRangeOn = false;
+  var menuOpen = true; // v1.1：载入先停在开始界面，点击「开始游戏」才推进战斗
+
+  // ---------- 输入 ----------
+  var keys = {};
+  var virtual = { up: false, down: false, left: false, right: false, attack: false, run: false };
+  var pulses = { dodge: false, jump: false };
+  var vPulses = { dodge: false, jump: false };
+  var mouseAttack = false;
+
+  function buildInput() {
+    var k = keys;
+    return {
+      up: !!k['KeyW'] || !!k['ArrowUp'] || virtual.up,
+      down: !!k['KeyS'] || !!k['ArrowDown'] || virtual.down,
+      left: !!k['KeyA'] || !!k['ArrowLeft'] || virtual.left,
+      right: !!k['KeyD'] || !!k['ArrowRight'] || virtual.right,
+      run: !!k['ShiftLeft'] || !!k['ShiftRight'] || virtual.run,
+      attack: !!k['KeyJ'] || virtual.attack || mouseAttack,
+      dodge: pulses.dodge || vPulses.dodge,
+      jump: pulses.jump || vPulses.jump
+    };
+  }
+  function clearInputEdges() {
+    pulses.dodge = false; pulses.jump = false;
+    vPulses.dodge = false; vPulses.jump = false;
+  }
+  function clearAllInput() {
+    keys = {};
+    virtual = { up: false, down: false, left: false, right: false, attack: false, run: false };
+    mouseAttack = false;
+    clearInputEdges();
+  }
+
+  var BLOCK_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1 };
+  window.addEventListener('keydown', function (e) {
+    if (BLOCK_KEYS[e.code]) e.preventDefault();
+    if (settingsPanel && settingsPanel.isOpen()) return;
+    if (e.repeat) return;
+    if (menuOpen) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); startGameFromMenu(); return; }
+      if (e.code === 'Digit1') { selectMenuHero('knight'); return; }
+      if (e.code === 'Digit2') { selectMenuHero('berserker'); return; }
+      if (e.code === 'Digit3') { selectMenuHero('ranger'); return; }
+      if (e.code === 'Digit4') { selectMenuHero('guardian'); return; }
+      return;
+    }
+    keys[e.code] = true;
+    if (e.code === 'KeyK') pulses.dodge = true;
+    else if (e.code === 'Space') pulses.jump = true;
+    else if (e.code === 'KeyR') restartRun();
+    else if (e.code === 'KeyP') togglePause();
+    else if (e.code === 'Digit1') switchHero('knight');
+    else if (e.code === 'Digit2') switchHero('berserker');
+    else if (e.code === 'Digit3') switchHero('ranger');
+    else if (e.code === 'Digit4') switchHero('guardian');
+  });
+  window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+  window.addEventListener('blur', function () { clearAllInput(); });
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (menuOpen) return;
+    if (e.pointerType === 'mouse' && e.button === 0) { e.preventDefault(); mouseAttack = true; }
+  });
+  window.addEventListener('pointerup', function () { mouseAttack = false; });
+  window.addEventListener('pointercancel', function () { mouseAttack = false; });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // 桌面按钮 + 触屏按钮统一按住/脉冲
+  document.querySelectorAll('[data-vkey]').forEach(function (btn) {
+    var key = btn.getAttribute('data-vkey');
+    var isPulse = (key === 'dodge' || key === 'jump');
+    var isToggle = (key === 'run' && btn.id === 'btn-touch-run');
+    function press(e) {
+      e.preventDefault();
+      if (menuOpen) return;
+      if (isToggle) {
+        virtual.run = !virtual.run;
+        btn.classList.toggle('pressed', virtual.run);
+        return;
+      }
+      if (isPulse) { vPulses[key] = true; }
+      else { virtual[key] = true; }
+      btn.classList.add('pressed');
+    }
+    function release() {
+      if (isToggle) return;
+      if (!isPulse) virtual[key] = false;
+      btn.classList.remove('pressed');
+    }
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('lostpointercapture', release);
+  });
+
+  // ---------- 顶部 / 侧栏交互 ----------
+  function toast(msg) {
+    var t = $('portal-banner');
+    if (!t) return;
+    // 轻提示复用独立元素
+    var el = $('toast-tip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast-tip';
+      el.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:99;background:rgba(10,16,30,.96);border:1px solid #334766;color:#e2e8f0;padding:8px 16px;border-radius:999px;font-size:12px;box-shadow:0 12px 30px rgba(0,0,0,.45);transition:opacity .2s;pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { el.style.opacity = '0'; }, 1400);
+  }
+
+  function syncHeroCards() {
+    document.querySelectorAll('.hero-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-hero') === game.heroId);
+    });
+    updateHeroMeta();
+  }
+  function updateHeroMeta() {
+    var def = HERO_BY_ID[game.heroId] || C.HERO_DEFS[0];
+    var meta = $('hero-meta');
+    if (meta) {
+      var weaponName = def.weapon ? tr(def.weapon.name) : tr('长弓');
+      meta.innerHTML = '<span><b>' + t('hero.attack') + '</b> ' + def.damage + ' · <b>' + t('hero.defense') + '</b> ' + def.defense + ' · <b>' + t('hero.weapon') + '</b> ' + weaponName + '</span><span>' + escapeHtml(tr(def.desc)) + '</span>';
+    }
+  }
+  function drawPortraits() {
+    C.HERO_DEFS.forEach(function (def) {
+      document.querySelectorAll('canvas[data-portrait="' + def.id + '"]').forEach(function (cv) {
+        var c2 = cv.getContext('2d');
+        c2.imageSmoothingEnabled = false;
+        c2.clearRect(0, 0, cv.width, cv.height);
+        if (imgReady(def.sheet)) {
+          c2.drawImage(images[def.sheet], 0, 0, 16, 16, 0, 0, cv.width, cv.height);
+        } else {
+          c2.fillStyle = def.style;
+          c2.beginPath(); c2.arc(cv.width / 2, cv.height / 2, cv.width * 0.34, 0, Math.PI * 2); c2.fill();
+        }
+      });
+    });
+  }
+  function buildHeroCards() {
+    var grid = $('heroes-grid');
+    grid.innerHTML = '';
+    C.HERO_DEFS.forEach(function (def, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hero-btn';
+      btn.setAttribute('data-hero', def.id);
+      btn.style.setProperty('--accent', def.style);
+      btn.title = t('hero.btnTitle', { name: tr(def.name), tag: tr(def.tag) });
+      btn.innerHTML = '<canvas class="hero-portrait" width="44" height="44" data-portrait="' + def.id + '"></canvas>' +
+        '<span class="hero-btn-name">' + escapeHtml(tr(def.short)) + '</span><span class="hero-btn-tag">' + escapeHtml(tr(def.tag)) + '</span>';
+      btn.addEventListener('click', function () { switchHero(def.id); });
+      grid.appendChild(btn);
+    });
+    drawPortraits();
+    syncHeroCards();
+  }
+  function buildStartHeroCards() {
+    var wrap = $('start-heroes');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    C.HERO_DEFS.forEach(function (def) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'start-hero';
+      btn.setAttribute('data-start-hero', def.id);
+      btn.style.setProperty('--accent', def.style);
+      btn.innerHTML = '<canvas class="start-hero-portrait" width="64" height="64" data-portrait="' + def.id + '"></canvas>' +
+        '<span class="start-hero-name">' + escapeHtml(tr(def.name)) + '</span>' +
+        '<span class="start-hero-tag">' + escapeHtml(t('startHero.stats', { hp: def.maxHp, atk: def.damage, def: def.defense })) + '</span>' +
+        '<span class="start-hero-desc">' + escapeHtml(tr(def.desc)) + '</span>' +
+        '<span class="start-hero-weapon">' + escapeHtml(def.weapon ? t('startHero.weapon', { weapon: tr(def.weapon.name) }) : t('startHero.ranged')) + '</span>';
+      btn.addEventListener('click', function () { selectMenuHero(def.id); });
+      wrap.appendChild(btn);
+    });
+    drawPortraits();
+    syncStartHeroCards();
+  }
+  function syncStartHeroCards() {
+    document.querySelectorAll('.start-hero').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-start-hero') === game.heroId);
+    });
+  }
+  function buildStateChips() {
+    var wrap = $('state-chips');
+    wrap.innerHTML = '';
+    STATE_CHIP_ORDER.forEach(function (id) {
+      var span = document.createElement('span');
+      span.className = 'st-chip';
+      span.setAttribute('data-state', id);
+      span.textContent = tr(C.ACTION_LABELS[id] || id);
+      wrap.appendChild(span);
+    });
+  }
+
+  function switchHero(id) {
+    if (HERO_IDS.indexOf(id) < 0) return;
+    playSfx('click');
+    game.setHero(id);
+    clearAllInput();
+    syncHeroCards();
+    toast(t('toast.heroSwitch', { name: tr(HERO_BY_ID[id].name) }));
+    refreshContinueButton(true);
+  }
+  function selectMenuHero(id) {
+    if (HERO_IDS.indexOf(id) < 0) return;
+    playSfx('click');
+    game.setHero(id);
+    clearAllInput();
+    syncHeroCards();
+    syncStartHeroCards();
+    refreshContinueButton(true);
+  }
+  function initPanelCapability() {
+    if (PANELS) return PANELS;
+    if (!window.GM016PanelCapability) throw new Error('缺少 GM016 面板能力脚本');
+    PANELS = window.GM016PanelCapability.create({ core: window.GM016Core, doc: document });
+    PANELS.register({
+      id: 'start', kind: 'modal', modal: true, closable: false, backdrop_close: false, escape_close: false,
+      target: function () { return $('start-overlay'); },
+      onShow: function () { document.body.classList.add('menu-open'); },
+      onHide: function () { document.body.classList.remove('menu-open'); }
+    });
+    PANELS.register({
+      id: 'pause', kind: 'modal', modal: true, closable: false, backdrop_close: false, escape_close: false,
+      target: function () { return $('pause-overlay'); }
+    });
+    PANELS.register({
+      id: 'result', kind: 'modal', modal: true, closable: false, backdrop_close: false, escape_close: false,
+      target: function () { return $('result-overlay'); },
+      render: renderResultPanel,
+      onHide: function (el) { el.innerHTML = ''; }
+    });
+    return PANELS;
+  }
+  function hidePauseAndResult() {
+    RESULT_OVERLAY_SIG = null;
+    if (PANELS) { PANELS.close('result'); PANELS.close('pause'); }
+    $('btn-pause').textContent = t('btn.pause');
+  }
+  function enterGameFromMenu() {
+    menuOpen = false;
+    if (PANELS) PANELS.close('start');
+    clearAllInput();
+    syncHeroCards();
+    refreshContinueButton(true);
+  }
+  function startGameFromMenu() {
+    playSfx('click');
+    game.setHero(game.heroId);
+    hidePauseAndResult();
+    enterGameFromMenu();
+    toast(t('toast.huntStart', { name: tr(HERO_BY_ID[game.heroId].name) }));
+  }
+  function openStartMenu() {
+    playSfx('click');
+    menuOpen = true;
+    game.setHero(game.heroId);
+    clearAllInput();
+    hidePauseAndResult();
+    syncHeroCards();
+    syncStartHeroCards();
+    refreshContinueButton(true);
+    if (PANELS) PANELS.open('start', null, { replace: true, force: true });
+  }
+  function handleContinue() {
+    playSfx('click');
+    if (game.continueGame()) {
+      hidePauseAndResult();
+      if (menuOpen) enterGameFromMenu(); else clearAllInput();
+      syncHeroCards();
+      syncStartHeroCards();
+      toast(t('toast.continue', { room: game.snapshot().roomIndex + 1, roomName: tr(game.snapshot().roomName) }));
+      refreshContinueButton(true);
+    }
+  }
+  function restartRun() {
+    if (menuOpen) return;
+    playSfx('click');
+    game.setHero(game.heroId);
+    clearAllInput();
+    syncHeroCards();
+    toast(t('toast.restart', { name: tr(HERO_BY_ID[game.heroId].name) }));
+    refreshContinueButton(true);
+  }
+  function togglePause() {
+    if (menuOpen || game.result !== 'running') return;
+    playSfx('click');
+    game.paused = !game.paused;
+    clearInputEdges();
+    syncPauseUi(game.snapshot());
+  }
+  function syncPauseUi(s) {
+    var paused = !!s.paused && s.result === 'running' && !menuOpen;
+    if (PANELS) PANELS.sync('pause', paused, null, { replace: true });
+    $('btn-pause').textContent = paused ? t('btn.resume') : t('btn.pause');
+  }
+  function refreshContinueButton(force) {
+    var btn = $('btn-continue');
+    var sbtn = $('btn-start-continue');
+    var info = game.getSaveInfo();
+    var can = game.hasContinue();
+    btn.classList.toggle('hidden', !can);
+    if (can && info) {
+      var hero = HERO_BY_ID[info.heroId];
+      btn.textContent = t('btn.continueRoom', { room: info.nextRoom + 1, hero: hero ? ' · ' + tr(hero.short) : '' });
+      btn.title = t('btn.continueTitle');
+    }
+    if (sbtn) {
+      sbtn.classList.toggle('hidden', !can);
+      if (can && info) {
+        var hero2 = HERO_BY_ID[info.heroId];
+        sbtn.textContent = t('btn.continueRoom', { room: info.nextRoom + 1, hero: hero2 ? ' · ' + tr(hero2.short) : '' });
+      }
+    }
+  }
+  $('btn-restart').addEventListener('click', restartRun);
+  $('btn-pause').addEventListener('click', togglePause);
+  $('btn-continue').addEventListener('click', handleContinue);
+  $('btn-start').addEventListener('click', startGameFromMenu);
+  $('btn-start-continue').addEventListener('click', handleContinue);
+  $('btn-ai').addEventListener('click', function () {
+    aiRangeOn = !aiRangeOn;
+    $('btn-ai').textContent = t(aiRangeOn ? 'ai.rangeOn' : 'ai.rangeOff');
+    $('btn-ai').classList.toggle('active', aiRangeOn);
+    $('btn-ai').classList.toggle('primary', aiRangeOn);
+  });
+
+  // ---------- 画布绘制 ----------
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function clamp(n, a, b) { return n < a ? a : (n > b ? b : n); }
+
+  function drawScene(rd, s) {
+    ctx.fillStyle = '#070b12';
+    ctx.fillRect(0, 0, W, H);
+    var items = rd.sceneItems || [];
+    var floors = [], obstacles = [], decors = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.channel === 'floor') floors.push(it);
+      else if (it.channel === 'floor_decor') decors.push(it);
+      else obstacles.push(it);
+    }
+    // 地面
+    for (var f = 0; f < floors.length; f++) {
+      var fi = floors[f], d = fi.dest_rect, sr = fi.source_rect;
+      if (imgReady(fi.asset_id)) ctx.drawImage(images[fi.asset_id], sr.x, sr.y, sr.width, sr.height, d.x, d.y, d.width, d.height);
+      else { ctx.fillStyle = (fi.tile && fi.tile.tx % 2 === 0) ? '#162033' : '#111a2b'; ctx.fillRect(d.x, d.y, d.width, d.height); }
+    }
+    // 墙体与石柱
+    for (var o = 0; o < obstacles.length; o++) {
+      var oi = obstacles[o], od = oi.dest_rect, osr = oi.source_rect;
+      if (imgReady(oi.asset_id)) ctx.drawImage(images[oi.asset_id], osr.x, osr.y, osr.width, osr.height, od.x, od.y, od.width, od.height);
+      else { ctx.fillStyle = '#0b1220'; ctx.fillRect(od.x, od.y, od.width, od.height); }
+    }
+    // 统一地牢压暗
+    ctx.fillStyle = 'rgba(5, 9, 20, 0.58)';
+    ctx.fillRect(0, 0, W, H);
+    // 石柱顶面压暗
+    (rd.blockers || []).forEach(function (b) {
+      if (b.id && b.id.indexOf('pillar_') === 0) {
+        ctx.fillStyle = 'rgba(6, 10, 18, 0.28)';
+        ctx.fillRect(b.x - b.width / 2 + 2, b.y - b.height / 2 + 2, b.width - 4, b.height - 4);
+      }
+    });
+    // 火把 + 暖光
+    var torches = (rd.torches || []).slice();
+    if (!torches.length && decors.length) {
+      decors.forEach(function (de) {
+        var d0 = de.dest_rect;
+        torches.push([Math.floor(d0.x / C.TILE), Math.floor(d0.y / C.TILE)]);
+      });
+    }
+    torches.forEach(function (p) {
+      var cx = p[0] * C.TILE + 16, cy = p[1] * C.TILE + 18;
+      var deco = decors.find(function (x) { return Math.floor(x.dest_rect.x / C.TILE) === p[0] && Math.floor(x.dest_rect.y / C.TILE) === p[1]; });
+      if (deco && imgReady(deco.asset_id)) {
+        var dr = deco.dest_rect, ds = deco.source_rect;
+        ctx.drawImage(images[deco.asset_id], ds.x, ds.y, ds.width, ds.height, dr.x, dr.y, dr.width, dr.height);
+      } else if (imgReady('tileset')) {
+        ctx.drawImage(images.tileset, (176 % 20) * 16, Math.floor(176 / 20) * 16, 16, 16, p[0] * C.TILE, p[1] * C.TILE, C.TILE, C.TILE);
+      }
+      var g = ctx.createRadialGradient(cx, cy, 1.5, cx, cy, 78);
+      g.addColorStop(0, 'rgba(255, 196, 104, 0.34)');
+      g.addColorStop(0.42, 'rgba(255, 152, 62, 0.11)');
+      g.addColorStop(1, 'rgba(255, 120, 40, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - 78, cy - 78, 156, 156);
+    });
+    // 四周暗角改在屏幕空间绘制（drawVignette），随相机移动保持画面四角压暗
+  }
+
+  function drawVignette() {
+    var vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 80, VIEW_W / 2, VIEW_H / 2, 330);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.72, 'rgba(0,0,0,0.16)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.56)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  function camFor(s) {
+    if (gm017Camera) {
+      gm017Camera.setTarget({ target_id: 'hero', x: s.hero.x, y: s.hero.y });
+      gm017Camera.tick(1 / 60);
+      gm017Camera.drainEvents();
+      var vr = gm017Camera.getView().visible_rect;
+      return { x: Math.round(vr.x), y: Math.round(vr.y) };
+    }
+    var cx = clamp(s.hero.x - VIEW_W / 2, 0, Math.max(0, W - VIEW_W));
+    var cy = clamp(s.hero.y - VIEW_H / 2, 0, Math.max(0, H - VIEW_H));
+    return { x: Math.round(cx), y: Math.round(cy) };
+  }
+
+  // GM009 场景表现：只读消费 GM008 getViewState()/事件，产出场景图层与提示 cue
+  var sceneRenderer = null;
+  var sceneRenderState = null;
+  function syncSceneRender() {
+    if (!window.GM009Core || !game.gm008) return null;
+    if (!sceneRenderer) sceneRenderer = window.GM009Core.createSceneRenderer(game.gm008.getViewState());
+    sceneRenderer.setViewState(game.gm008.getViewState());
+    var evs = game.gm008.drainEvents ? game.gm008.drainEvents() : [];
+    for (var i = 0; i < evs.length; i++) sceneRenderer.handleEvent(evs[i]);
+    sceneRenderer.tick(1 / 60);
+    sceneRenderState = sceneRenderer.getRenderState();
+    return sceneRenderState;
+  }
+  function drawSceneCues() {
+    if (!sceneRenderState || !sceneRenderState.cues || !sceneRenderState.cues.length) return;
+    var palette = { danger: '244,63,94', accent: '96,165,250', gold: '251,191,36', violet: '167,139,250' };
+    ctx.save();
+    sceneRenderState.cues.forEach(function (cue) {
+      var rgb = palette[cue.color_key] || palette.accent;
+      var dur = Math.max(0.001, cue.duration || 0.6);
+      var alpha = clamp((cue.remaining || 0) / dur, 0, 1);
+      ctx.strokeStyle = 'rgba(' + rgb + ',' + (alpha * 0.85).toFixed(3) + ')';
+      ctx.lineWidth = 1.2;
+      if (cue.shape === 'rect' && cue.rect) {
+        ctx.strokeRect(cue.rect.x, cue.rect.y, cue.rect.width, cue.rect.height);
+      } else if (cue.x != null && cue.y != null) {
+        var rr = Math.max(4, (cue.radius || 24) * (0.65 + 0.35 * (1 - alpha)));
+        ctx.beginPath(); ctx.arc(cue.x, cue.y, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawPortal(s) {
+    if (!s.portalActive || !s.portal) return;
+    var marker = (sceneRenderState && sceneRenderState.portals && sceneRenderState.portals[0]) || null;
+    var x = marker ? marker.x : s.portal.x, y = marker ? marker.y : s.portal.y;
+    var t = s.time;
+    var pulse = 1 + 0.1 * Math.sin(t * 5);
+    ctx.save();
+    var g = ctx.createRadialGradient(x, y, 1, x, y, 30 * pulse);
+    g.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+    g.addColorStop(0.38, 'rgba(251, 191, 36, 0.32)');
+    g.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, 30 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x, y, 14 + 2 * Math.sin(t * 4), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([5, 4]);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 1.4);
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]);
+    // 指向传送门的箭头
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 27 - Math.sin(t * 4) * 2);
+    ctx.lineTo(x - 4.5, y - 20);
+    ctx.lineTo(x + 4.5, y - 20);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function dirVec(facing) { return C.DIR_VEC[facing] || [0, 1]; }
+
+  function drawAIOverlay(rd, s) {
+    if (!aiRangeOn) return;
+    ctx.save();
+    s.enemies.forEach(function (e) {
+      if (!e.alive) return;
+      var isBoss = !!e.isBoss;
+      var style = e.behaviorProfile === 'slime_passive' ? '148,163,184' : (isBoss ? '244,63,94' : '250,204,21');
+      var hot = (e.behaviorMode === 'chase' || e.behaviorMode === 'alert' || e.behaviorMode === 'investigate' || e.behaviorMode === 'search');
+      // 警戒圈（虚线）
+      if (e.alertRadius) {
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = 'rgba(' + style + ',' + (hot ? 0.46 : 0.26) + ')';
+        ctx.arc(e.x, e.y, e.alertRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        // 视锥
+        var v = dirVec(e.facing);
+        var base = Math.atan2(v[1], v[0]);
+        var half = 32 * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.arc(e.x, e.y, e.alertRadius, base - half, base + half);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(' + style + ',' + (hot ? 0.10 : 0.055) + ')';
+        ctx.fill();
+      }
+      // 追击圈（更疏虚线）
+      if (e.chaseRadius) {
+        ctx.beginPath();
+        ctx.setLineDash([2, 6]);
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = 'rgba(248,113,113,' + (hot ? 0.34 : 0.16) + ')';
+        ctx.arc(e.x, e.y, e.chaseRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    });
+    ctx.restore();
+  }
+
+  function drawAttacks(rd) {
+    var list = rd.attacks || [];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      var shape = v.shape || {};
+      var life = Math.max(0.001, v.lifetime_seconds || 0.4);
+      var prog = clamp((v.elapsed || 0) / life, 0, 1);
+      var alpha = Math.max(0, 1 - prog);
+      var pos = v.position || v.source || { x: 0, y: 0 };
+      var src = v.source || pos;
+      var rad = (v.direction_deg || 0) * Math.PI / 180;
+      if (shape.type === 'sector') {
+        var R = shape.radius || 40;
+        var half = (shape.angle_deg || 100) / 2 * Math.PI / 180;
+        var isHero = v.def_id === 'hero_slash';
+        var isBossAtk = v.def_id === 'boss_melee';
+        var isOgre = v.def_id === 'ogre_slam';
+        // v1.1：攻击范围提示弱化 + 残留缩短。判定仍走 GM022 完整生命周期，
+        // 表现层只在前 0.14–0.20s 画一段淡淡的月牙拖尾，不再铺整块高亮扇形。
+        var visLife = isHero ? 0.16 : (isBossAtk ? 0.20 : (isOgre ? 0.18 : 0.15));
+        if ((v.elapsed || 0) >= visLife) continue;
+        var vp = clamp((v.elapsed || 0) / visLife, 0, 1);
+        var fade = Math.pow(1 - vp, 1.5);
+        var col = isHero ? '125,211,252' : (isBossAtk ? '244,63,94' : (isOgre ? '251,146,60' : '248,113,113'));
+        var strong = isHero ? '224,242,254' : (isBossAtk ? '254,205,211' : '254,215,170');
+        ctx.save();
+        ctx.translate(src.x, src.y);
+        ctx.rotate(rad);
+        // 极淡的底光，仅交代挥砍朝向，不勾整块扇形硬边
+        var grad = ctx.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
+        grad.addColorStop(0, 'rgba(' + col + ',0)');
+        grad.addColorStop(0.75, 'rgba(' + col + ',' + (0.035 * fade) + ')');
+        grad.addColorStop(1, 'rgba(' + col + ',0)');
+        ctx.beginPath();
+        ctx.moveTo(R * 0.3, 0);
+        ctx.arc(0, 0, R, -half, half);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        // 快速扫过的月牙拖尾
+        var sweep = -half + (half * 2) * Math.min(1, vp * 1.65);
+        var trail = isHero ? 0.5 : 0.38;
+        var a0 = Math.max(-half, sweep - trail);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, R - 1.5, a0, sweep);
+        ctx.strokeStyle = 'rgba(' + col + ',' + (0.30 * fade) + ')';
+        ctx.lineWidth = isBossAtk ? 3.0 : (isOgre ? 2.6 : 2.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, R - 3.5, Math.max(-half, sweep - trail * 0.55), sweep);
+        ctx.strokeStyle = 'rgba(' + strong + ',' + (0.42 * fade) + ')';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+        ctx.restore();
+      } else if (shape.type === 'capsule') {
+        // 箭矢
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(rad);
+        ctx.strokeStyle = 'rgba(125, 211, 252, ' + (0.35 + 0.4 * alpha) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(5, 0); ctx.stroke();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(4, -2.2); ctx.lineTo(4, 2.2); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else if (shape.type === 'circle') {
+        if (v.def_id === 'boss_nova') continue; // 红圈震地由 drawGroundTelegraphs 单独画在地面层
+        var r = shape.radius || 6;
+        var isBossBall = v.def_id === 'boss_fireball';
+        var core = isBossBall ? '253,164,175' : '253,186,116';
+        var halo = isBossBall ? '244,63,94' : '249,115,22';
+        ctx.save();
+        var g2 = ctx.createRadialGradient(pos.x, pos.y, 0.5, pos.x, pos.y, r * 2.6);
+        g2.addColorStop(0, 'rgba(255,255,255,0.95)');
+        g2.addColorStop(0.28, 'rgba(' + core + ',0.92)');
+        g2.addColorStop(0.6, 'rgba(' + halo + ',0.42)');
+        g2.addColorStop(1, 'rgba(' + halo + ',0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(' + core + ',0.98)';
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawGroundTelegraphs(rd) {
+    var list = rd.attacks || [];
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      if (v.def_id !== 'boss_nova') continue;
+      var shape = v.shape || {};
+      var pos = v.position || v.source || { x: 0, y: 0 };
+      var r = shape.radius || 58;
+      var elapsed = v.elapsed || 0;
+      ctx.save();
+      if (!v.active) {
+        var p = clamp(elapsed / 0.72, 0, 1);
+        var g = ctx.createRadialGradient(pos.x, pos.y, r * 0.25, pos.x, pos.y, r);
+        g.addColorStop(0, 'rgba(239, 68, 68, ' + (0.04 + 0.10 * p) + ')');
+        g.addColorStop(0.78, 'rgba(239, 68, 68, ' + (0.10 + 0.20 * p) + ')');
+        g.addColorStop(1, 'rgba(248, 113, 113, ' + (0.25 + 0.29 * p) + ')');
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = g; ctx.fill();
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r * p, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(248, 113, 113, ' + (0.09 + 0.15 * p) + ')';
+        ctx.fill();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = 'rgba(248, 113, 113, ' + (0.62 + 0.34 * Math.abs(Math.sin(elapsed * 14))) + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(254, 202, 202, 0.88)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fee2e2';
+        ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(4,8,16,0.75)';
+        ctx.strokeText(t('canvas.aoeWarning'), pos.x, pos.y - r - 5);
+        ctx.fillText(t('canvas.aoeWarning'), pos.x, pos.y - r - 5);
+      } else {
+        var a2 = clamp(1 - (elapsed - 0.72) / 0.36, 0, 1);
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(254, 202, 202, ' + (0.30 * a2) + ')';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.85 * a2) + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.7 * a2) + ')';
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(pos.x, pos.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  var FALLBACK_COLORS = { hero_knight: '#60a5fa', hero_berserker: '#fb923c', hero_ranger: '#38bdf8', hero_guardian: '#facc15', slime: '#4ade80', imp: '#f87171', ghost: '#e2e8f0', spider: '#f59e0b', ogre: '#c084fc', boss_demon: '#c2410c' };
+  var BEH_COLORS = { idle: '#94a3b8', patrol: '#67e8f9', return: '#67e8f9', alert: '#fde047', investigate: '#fde047', search: '#93c5fd', chase: '#fca5a5', attack: '#fca5a5', dead: '#64748b' };
+  // v1.1：素材库 ninja-adventure 小武器（长剑 / 双刃战斧 / 战锤），握点与缩放
+  var WEAPON_DRAW = {
+    weapon_sword: { sx: 0.5, sy: 0.10, scale: 2.25 },
+    weapon_axe: { sx: 0.5, sy: 0.5, scale: 2.0 },
+    weapon_hammer: { sx: 0.5, sy: 0.10, scale: 2.15 }
+  };
+  function drawHeroWeapon(s, x, y) {
+    var hd = HERO_BY_ID[s.heroId];
+    if (!hd || !hd.weapon) return;
+    var assetId = hd.weapon.assetId;
+    if (!imgReady(assetId)) return;
+    var st = s.hero.actionState;
+    if (st === 'dead' || st === 'knockdown') return;
+    var facing = s.hero.facing; // 0 下 1 上 2 左 3 右
+    var handX = x + (facing === 2 ? -9 : 9);
+    var handY = y + (facing === 1 ? 0 : 2);
+    var base = [Math.PI / 2, -Math.PI / 2, Math.PI, 0][facing] || 0;
+    var idleOff = [-0.55, 0.55, 0.6, -0.6][facing] || 0;
+    var tip = base + idleOff;
+    if (st === 'attack') {
+      var dur = Math.max(0.2, s.hero.actionDuration || 0.44);
+      var p = clamp(((s.hero.actionElapsed || 0) - 0.03) / Math.min(0.28, dur * 0.65), 0, 1);
+      var eased = 1 - Math.pow(1 - p, 2.2);
+      tip = base + (-1.32 + 2.15 * eased); // 从后摆 -76° 扫到前压 +48°
+    } else if (st === 'hit') {
+      tip = base + (facing === 2 ? 0.9 : -0.9);
+    } else if (st === 'getup') {
+      tip = base + idleOff * 0.5 + 0.3;
+    }
+    var cfg = WEAPON_DRAW[assetId] || { sx: 0.5, sy: 0.1, scale: 2.1 };
+    var img = images[assetId];
+    var dw = img.naturalWidth * cfg.scale, dh = img.naturalHeight * cfg.scale;
+    ctx.save();
+    ctx.translate(handX, handY);
+    ctx.rotate(tip - Math.PI / 2); // 武器素材默认刃/头朝下，转到挥击方向
+    ctx.drawImage(img, -dw * cfg.sx, -dh * cfg.sy, dw, dh);
+    ctx.restore();
+  }
+
+  function drawActorLabel(s, e, x, y, isHero, isBoss) {
+    var label, textColor;
+    if (isHero) {
+      var action = C.ACTION_LABELS[s.hero.actionState] || s.hero.actionState;
+      label = tr(HERO_BY_ID[s.heroId].short) + ' · ' + tr(action);
+      textColor = '#bfdbfe';
+    } else {
+      var beh = C.BEHAVIOR_LABELS[e.behaviorMode] || e.behaviorMode;
+      label = isBoss ? (tr(e.name) + ' · ' + t(e.phase >= 2 ? 'canvas.bossPhase2' : 'canvas.bossPhase1')) : (tr(e.name) + ' · ' + tr(beh));
+      textColor = isBoss ? '#fecdd3' : (BEH_COLORS[e.behaviorMode] || '#e2e8f0');
+    }
+    ctx.font = 'bold ' + (isBoss ? 8.2 : 7.2) + 'px "Microsoft YaHei", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    var tw = ctx.measureText(label).width;
+    var bw = tw + 9, bh = 11.5;
+    var boxY = y - bh;
+    ctx.fillStyle = 'rgba(6, 10, 20, 0.82)';
+    roundRect(ctx, x - bw / 2, boxY, bw, bh, 2.8);
+    ctx.fill();
+    ctx.strokeStyle = isHero ? 'rgba(96,165,250,0.38)' : (isBoss ? 'rgba(251,113,133,0.45)' : 'rgba(148,163,184,0.22)');
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+    ctx.fillStyle = textColor;
+    ctx.fillText(label, x, boxY + 8.4);
+    // 血条
+    var barW = isBoss ? 54 : 28, barH = isBoss ? 3.2 : 2.4;
+    var hpRatio = clamp((isHero ? s.hero.hp : e.hp) / (isHero ? s.hero.maxHp : e.maxHp), 0, 1);
+    var barY = boxY - barH - 2;
+    ctx.fillStyle = 'rgba(6, 10, 20, 0.82)';
+    roundRect(ctx, x - barW / 2 - 0.7, barY - 0.7, barW + 1.4, barH + 1.4, 1.6);
+    ctx.fill();
+    ctx.fillStyle = isHero ? '#60a5fa' : (isBoss ? '#fb7185' : '#4ade80');
+    roundRect(ctx, x - barW / 2, barY, Math.max(0.5, barW * hpRatio), barH, 1.2);
+    ctx.fill();
+  }
+
+  function drawActors(rd, s) {
+    var actors = (rd.actors || []).slice().sort(function (a, b) { return (a.y || 0) - (b.y || 0); });
+    var enemyMap = {};
+    s.enemies.forEach(function (e) { enemyMap[e.id] = e; });
+    actors.forEach(function (a) {
+      if (a.visible === false || a.x == null) return;
+      var isHero = a.actor_id === 'hero';
+      var e = isHero ? null : enemyMap[a.actor_id];
+      var isBoss = !!(e && e.isBoss);
+      var alive = isHero ? s.hero.alive : (e ? e.alive : a.alive);
+      var x = a.x, y = a.y;
+      var ghostBob = (e && e.type === 'ghost' && alive) ? Math.sin((s.time + x * 0.05) * 5) * 1.6 : 0;
+      // 影子
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + (a.radius || 8) * 0.78, (a.radius || 8) * 1.15, (a.radius || 8) * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      var img = images[a.asset_id];
+      var dw = a.dest_size ? a.dest_size.width : 36;
+      var dh = a.dest_size ? a.dest_size.height : 36;
+      var ox = a.offset ? a.offset.x : -dw / 2;
+      var oy = a.offset ? a.offset.y : -dh / 2;
+      ctx.save();
+      if (a.flash && a.flash.active) ctx.filter = 'brightness(2.05) saturate(0.55)';
+      else if (!alive && e && e.corpseFlash) ctx.filter = 'brightness(2.15) saturate(0.45)'; // v1.2 尸体闪烁亮起帧
+      // v1.2 尸体处理：存活 1，怪物尸体 0.95（隐藏/消散帧已在 renderData 移出绘制列表），英雄死亡保持原 0.56
+      ctx.globalAlpha = (a.opacity == null ? 1 : a.opacity) * (alive ? 1 : (e ? 0.95 : 0.56));
+      if (a.flip_x) {
+        ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0);
+      }
+      if (imgReady(a.asset_id)) {
+        var sr = a.source_rect || { x: 0, y: 0, width: 16, height: 16 };
+        ctx.drawImage(img, sr.x, sr.y, sr.width, sr.height, x + ox, y + oy + ghostBob, dw, dh);
+      } else {
+        ctx.fillStyle = FALLBACK_COLORS[a.asset_id] || (isHero ? '#60a5fa' : '#f87171');
+        ctx.beginPath();
+        ctx.arc(x, y + ghostBob, (a.radius || 9) * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (alive && isHero) drawHeroWeapon(s, x, y + ghostBob);
+      ctx.restore();
+
+      if (alive && isHero && s.hero.invulnerable) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.8)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(x, y, (a.radius || 8) + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (alive && e) {
+        var labelTop = y - (isBoss ? 55 : (a.dest_size && a.dest_size.height > 40 ? 26 : 23));
+        drawActorLabel(s, e, x, labelTop, false, isBoss);
+      } else if (alive && isHero) {
+        drawActorLabel(s, null, x, y - 26, true, false);
+      }
+    });
+  }
+
+  function drawHitNumbers(s) {
+    var list = s.hitLog || [];
+    for (var i = 0; i < list.length; i++) {
+      var h = list[i];
+      var age = s.time - h.t;
+      if (age < 0 || age > 0.85) continue;
+      var p = age / 0.85;
+      var alpha = 1 - p * p;
+      // 命中数放在标签右侧浮出，避免盖住怪物名字
+      var offX = h.isHeroTarget ? 32 : (h.targetId === 'boss' ? 58 : 32);
+      var x = (h.x || 0) + offX + p * 6;
+      var y = (h.y || 0) + 2 - p * 8;
+      var text = h.dodged ? t('canvas.dodge') : ((h.crit ? t('canvas.crit') : '') + '-' + h.damage);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold ' + (h.isHeroTarget ? 7.6 : 7) + 'px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(4, 8, 16, 0.75)';
+      ctx.strokeText(text, x, y);
+      ctx.fillStyle = h.dodged ? '#67e8f9' : (h.isHeroTarget ? '#fda4af' : (h.crit ? '#fde047' : '#f8fafc'));
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+  }
+
+  function drawPortalPointer(s, cam) {
+    if (!s.portalActive || !s.portal || s.roomIndex >= s.roomTotal - 1) return;
+    var px = s.portal.x - cam.x, py = s.portal.y - cam.y;
+    if (px > 14 && px < VIEW_W - 14 && py > 36 && py < VIEW_H - 14) return; // 已在画面内就不指
+    var tx = clamp(px, 30, VIEW_W - 30);
+    var ty = clamp(py, 46, VIEW_H - 30);
+    var ang = Math.atan2(py - VIEW_H / 2, px - VIEW_W / 2);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(8.5, 0); ctx.lineTo(-4.5, -6); ctx.lineTo(-1.5, 0); ctx.lineTo(-4.5, 6); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+    var labelY = ty > 78 ? ty - 20 : ty + 20;
+    ctx.font = '600 9px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(15,23,42,0.82)';
+    roundRect(ctx, tx - 21, labelY - 7, 42, 14, 5); ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(t('canvas.portal'), tx, labelY + 0.5);
+  }
+
+  function draw() {
+    var rd = game.renderData();
+    var s = game.snapshot();
+    syncSceneRender();
+    var cam = camFor(s);
+    ctx.setTransform(2, 0, 0, 2, -cam.x * 2, -cam.y * 2); // 1024x640 → 512x320 相机窗口（世界坐标）
+    ctx.imageSmoothingEnabled = false;
+    drawScene(rd, s);
+    drawAIOverlay(rd, s);
+    drawPortal(s);
+    drawGroundTelegraphs(rd);
+    drawActors(rd, s);
+    drawAttacks(rd);
+    drawSceneCues();
+    drawHitNumbers(s);
+    // 屏幕空间暗角与传送门边缘指引（不随镜头位移）
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    drawVignette();
+    drawPortalPointer(s, cam);
+  }
+
+  // ---------- HUD / 侧栏更新 ----------
+  var hudFrame = 0;
+  function setText(id, txt) { var el = $(id); if (el && el.textContent !== txt) el.textContent = txt; }
+  function escapeHtml(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  // 结果面板内容适配器：由 GM016 PanelHost 在面板打开/内容变化时调用
+  function renderResultPanel(ov) {
+    var s = game.snapshot();
+    var win = s.result === 'win';
+    ov.innerHTML =
+      '<div class="result-card ' + (win ? 'win' : 'lose') + '">' +
+        '<div class="result-kicker">' + escapeHtml(t(win ? 'result.cleared' : 'result.defeatedKicker')) + '</div>' +
+        '<h2>' + escapeHtml(t(win ? 'result.winTitle' : 'result.loseTitle')) + '</h2>' +
+        '<p>' + escapeHtml(win
+          ? t('result.winSub', { hero: tr(s.hero.name) })
+          : t('result.loseSub', { room: tr(s.roomName) })) + '</p>' +
+        '<div class="result-stats">' +
+          '<div class="result-stat"><b>' + Number(s.time).toFixed(1) + 's</b><span>' + escapeHtml(t('result.time')) + '</span></div>' +
+          '<div class="result-stat"><b>' + s.stats.kills + '</b><span>' + escapeHtml(t('result.kills')) + '</span></div>' +
+          '<div class="result-stat"><b>' + s.stats.hits + '</b><span>' + escapeHtml(t('result.hits')) + '</span></div>' +
+          '<div class="result-stat"><b>' + s.stats.damageTaken + '</b><span>' + escapeHtml(t('result.damageTaken')) + '</span></div>' +
+          '<div class="result-stat"><b>' + s.stats.dodges + '</b><span>' + escapeHtml(t('result.dodges')) + '</span></div>' +
+        '</div>' +
+        '<div class="result-actions">' +
+          '<button type="button" class="btn primary" id="res-again">' + escapeHtml(t('result.again')) + '</button>' +
+          '<button type="button" class="btn ghost" id="res-switch">' + escapeHtml(t('result.switchHero')) + '</button>' +
+          '<button type="button" class="btn ghost" id="res-menu">' + escapeHtml(t('result.backTitle')) + '</button>' +
+        '</div>' +
+      '</div>';
+    $('res-again').addEventListener('click', restartRun);
+    $('res-switch').addEventListener('click', function () {
+      var idx = HERO_IDS.indexOf(game.heroId);
+      switchHero(HERO_IDS[(idx + 1) % HERO_IDS.length]);
+    });
+    $('res-menu').addEventListener('click', openStartMenu);
+  }
+
+  function updateHud(s) {
+    hudFrame += 1;
+    var heroDef = HERO_BY_ID[s.heroId] || C.HERO_DEFS[0];
+    // 顶部血条 / 房间 / 存活
+    $('hero-hud-name').textContent = tr(s.hero.name);
+    var ratio = clamp(s.hero.hp / s.hero.maxHp, 0, 1);
+    var fill = $('hero-hp-fill');
+    fill.style.width = (ratio * 100).toFixed(1) + '%';
+    fill.style.background = ratio > 0.5 ? 'linear-gradient(90deg,#4ade80,#22c55e)' : (ratio > 0.25 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#fb7185,#f43f5e)');
+    setText('hero-hp-text', s.hero.hp + ' / ' + s.hero.maxHp);
+    setText('chip-room', t('hud.room', { n: s.roomIndex + 1, total: s.roomTotal, room: tr(s.roomName) }));
+    setText('chip-alive', t('hud.alive', { alive: s.aliveCount, total: s.totalCount }));
+    setText('chip-state', t('hud.state', { state: tr(C.ACTION_LABELS[s.hero.actionState] || s.hero.actionState) }));
+
+    // 暂停 / 结果遮罩（统一走 GM016 PanelHost）
+    syncPauseUi(s);
+    if (s.result !== 'running') {
+      var sig = s.result + ':' + s.heroId + ':' + s.stats.kills + ':' + s.stats.hits + ':' + s.stats.damageTaken + ':' + s.stats.dodges;
+      var rdata = { sig: sig, lang: I18N ? I18N.lang() : 'zh-CN' };
+      if (RESULT_OVERLAY_SIG !== sig) {
+        RESULT_OVERLAY_SIG = sig;
+        if (PANELS) PANELS.sync('result', true, rdata, { replace: true, force: true });
+      } else if (PANELS) {
+        PANELS.sync('result', true, rdata, { replace: true });
+      }
+    } else if (RESULT_OVERLAY_SIG !== null) {
+      RESULT_OVERLAY_SIG = null;
+      if (PANELS) PANELS.close('result');
+    }
+
+    // BOSS 血条 / 传送门提示
+    var bossBar = $('boss-bar');
+    if (s.boss && s.boss.alive) {
+      bossBar.classList.remove('hidden');
+      bossBar.classList.toggle('phase2', s.boss.phase >= 2);
+      setText('boss-name', tr(s.boss.name) + '  ' + s.boss.hp + ' / ' + s.boss.maxHp);
+      setText('boss-phase', t(s.boss.phase >= 2 ? 'boss.phase2' : 'boss.phase1'));
+      $('boss-fill').style.width = clamp(s.boss.hp / s.boss.maxHp * 100, 0, 100).toFixed(1) + '%';
+    } else {
+      bossBar.classList.add('hidden');
+    }
+    $('portal-banner').classList.toggle('hidden', !(s.portalActive && s.roomIndex < s.roomTotal - 1));
+
+    // 英雄状态机面板（每帧更新，保证状态切换即时）
+    var st = s.hero.actionState;
+    var badge = $('state-badge');
+    badge.textContent = tr(C.ACTION_LABELS[st] || st);
+    badge.className = 'state-badge' + (['hit', 'knockdown'].indexOf(st) >= 0 ? ' hurt' : '') + (st === 'dodge' ? ' dodge' : '') + (['knockdown', 'getup'].indexOf(st) >= 0 ? ' down' : '') + (st === 'dead' ? ' dead' : '');
+    $('state-line1').innerHTML = t('state.line1Html', {
+      state: st,
+      frame: s.hero.frameIndex + 1,
+      total: Math.max(1, s.hero.frameCount),
+      dur: s.hero.actionDuration.toFixed(2)
+    });
+    $('state-line2').innerHTML = t('state.line2Html', {
+      windows: s.hero.activeWindows.length ? s.hero.activeWindows.join(' / ') : '—',
+      invuln: t(s.hero.invulnerable ? 'state.yes' : 'state.no')
+    });
+    document.querySelectorAll('.st-chip').forEach(function (el) {
+      var id = el.getAttribute('data-state');
+      var on = id === st;
+      el.classList.toggle('on', on);
+      el.classList.toggle('hurt', on && ['hit', 'knockdown'].indexOf(id) >= 0);
+      el.classList.toggle('dodge', on && id === 'dodge');
+    });
+    var winRow = $('win-row');
+    var wins = (s.hero.activeWindows || []).slice();
+    if (s.hero.invulnerable) wins.push('invulnerable');
+    var winHtml = wins.map(function (w) { return '<span class="win-chip ' + (w === 'invulnerable' ? 'invuln' : '') + '">' + w + '</span>'; }).join('');
+    if (winRow.getAttribute('data-sig') !== winHtml) {
+      winRow.setAttribute('data-sig', winHtml);
+      winRow.innerHTML = winHtml;
+    }
+
+    // 侧栏敌人列表 / 战报每 4 帧刷新一次，减少 DOM 抖动
+    if (hudFrame % 4 === 0) {
+      var rows = s.enemies.map(function (e) {
+        var beh = tr(C.BEHAVIOR_LABELS[e.behaviorMode] || e.behaviorMode);
+        var reason = e.behaviorReason ? tr(REASON_LABELS[e.behaviorReason] || e.behaviorReason) : '';
+        var sub = tr(PROFILE_LABELS[e.behaviorProfile] || e.behaviorProfile) +
+          t('enemy.metrics', { alert: e.alertRadius, chase: e.chaseRadius, attack: e.attackRange }) +
+          (reason && e.behaviorMode !== 'patrol' ? ' · ' + reason : '') +
+          (e.phase ? ' · P' + e.phase : '');
+        var hpP = clamp(e.hp / e.maxHp * 100, 0, 100).toFixed(0);
+        return '<div class="enemy-row ' + (e.alive ? '' : 'dead ') + (e.isBoss ? 'boss' : '') + '">' +
+          '<div class="enemy-head"><span class="enemy-name">' + (e.isBoss ? '★ ' : '') + escapeHtml(tr(e.name)) + (e.alive ? '' : escapeHtml(t('enemy.defeated'))) + '</span>' +
+          '<span class="enemy-beh ' + e.behaviorMode + '">' + escapeHtml(beh) + '</span></div>' +
+          '<div class="enemy-sub">' + escapeHtml(sub) + '</div>' +
+          '<div class="mini-bar"><i style="width:' + hpP + '%"></i></div>' +
+          '</div>';
+      }).join('');
+      var listEl = $('enemy-list');
+      if (listEl.getAttribute('data-sig') !== rows) {
+        listEl.setAttribute('data-sig', rows);
+        listEl.innerHTML = rows;
+      }
+      var logs = (s.logs || []).slice(-6).reverse();
+      var logHtml = logs.map(function (l) {
+        var cls = l.tag === '击杀' ? 'kill' : (l.tag === '清场' || l.tag === '胜利' ? 'clear' : (l.tag === 'BOSS' ? 'boss' : (l.tag === 'GM020' ? 'gm020' : (l.tag === '传送门' || l.tag === '存档' ? 'portal' : (l.tag === '失败' ? 'lose' : '')))));
+        return '<div class="log-row"><span class="log-t">' + Number(l.t).toFixed(1) + 's</span><span class="log-tag ' + cls + '">' + escapeHtml(tr(l.tag)) + '</span><span>' + escapeHtml(tr(l.text)) + '</span></div>';
+      }).join('');
+      var logEl = $('log-list');
+      if (logEl.getAttribute('data-sig') !== logHtml) {
+        logEl.setAttribute('data-sig', logHtml);
+        logEl.innerHTML = logHtml;
+      }
+      setText('ai-summary', t('ai.summaryAlive', { alive: s.aliveCount, total: s.totalCount }));
+      refreshContinueButton();
+    }
+  }
+
+  // ---------- 语言切换后的整屏刷新 ----------
+  function applyLanguage() {
+    if (!game) return;
+    document.documentElement.lang = I18N ? I18N.lang() : 'zh-CN';
+    buildHeroCards();
+    buildStartHeroCards();
+    buildStateChips();
+    updateHeroMeta();
+    refreshContinueButton(true);
+    var aiBtn = $('btn-ai');
+    if (aiBtn) aiBtn.textContent = t(aiRangeOn ? 'ai.rangeOn' : 'ai.rangeOff');
+    ['enemy-list', 'log-list', 'win-row'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.removeAttribute('data-sig');
+    });
+    RESULT_OVERLAY_SIG = null;
+    var snap = game.snapshot();
+    syncPauseUi(snap);
+    hudFrame = 3;
+    updateHud(snap);
+    draw();
+  }
+
+  // ---------- 启动 ----------
+  window.__arpgOnLangChange = applyLanguage;
+  initPanelCapability();
+  settingsPanel = initSettingsPanel();
+  ['btn-settings-title', 'btn-settings-hud'].forEach(function (id) {
+    var b = $(id);
+    if (b) b.addEventListener('click', function () { if (settingsPanel) settingsPanel.open(); });
+  });
+  buildHeroCards();
+  buildStartHeroCards();
+  buildStateChips();
+  syncHeroCards();
+  syncStartHeroCards();
+  hidePauseAndResult();
+  refreshContinueButton(true);
+  clearInputEdges();
+  PANELS.open('start', null, { replace: true, force: true });
+
+  var lastTs = performance.now();
+  var acc = 0;
+  var FIXED = 1 / 60;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    var dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (dt < 0 || dt > 0.1) dt = 0;
+    if (menuOpen) {
+      acc = 0;
+      clearAllInput();
+      draw();
+      updateHud(game.snapshot());
+      return;
+    }
+    acc += dt;
+    var guard = 0;
+    while (acc >= FIXED && guard < 4) {
+      acc -= FIXED;
+      guard += 1;
+      if (!game.paused) {
+        if (game.result === 'running') game.step(FIXED, buildInput());
+        else game.tickCorpseFx(FIXED); // 胜利/失败后仍让残留尸体闪完并消失（不推进战斗与计时）
+      }
+      clearInputEdges();
+    }
+    if (game.paused) clearInputEdges();
+    draw();
+    updateHud(game.snapshot());
+  }
+  requestAnimationFrame(frame);
+
+  // 验收调试句柄（只读查询 + 切换 AI 范围 / 标题界面 / 相机）
+  window.__ARPG__ = {
+    core: C,
+    get game() { return game; },
+    snapshot: function () { return game.snapshot(); },
+    renderData: function () { return game.renderData(); },
+    camera: function () { return camFor(game.snapshot()); },
+    sceneRenderState: function () { return sceneRenderState; },
+    assetRegistry: function () { return assetRegistry; },
+    soundSystem: function () { return gm027Sound; },
+    isMenuOpen: function () { return menuOpen; },
+    panelHost: function () { return PANELS ? PANELS.getHost() : null; },
+    panelView: function () { return PANELS ? PANELS.getView() : null; },
+    settingsPanel: function () { return settingsPanel; },
+    startGame: startGameFromMenu,
+    openMenu: openStartMenu,
+    toggleAI: function () { $('btn-ai').click(); },
+    setAI: function (on) { if (!!on !== aiRangeOn) $('btn-ai').click(); },
+    isAIOn: function () { return aiRangeOn; },
+    heroIds: HERO_IDS
+  };
+})();
+</script>
+</body>
+</html>

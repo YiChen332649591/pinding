@@ -1,0 +1,50 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:settings-panel",
+  "name": "GM057 通用设置面板",
+  "version": "1.0.0",
+  "description": "GM057 通用设置面板 v2.0 标准包：提供 settings.panel 接口（设置项定义/默认值/校验、Web Storage 持久化、只读视图、暗潮地牢同款金色标题+开关行+返回+底部说明的 DOM 挂载层），默认四项与暗潮地牢设置面板逐项一致，宿主可传 items 只保留自己支持的项。含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试。",
+  "origin": "generic",
+  "type": "ui",
+  "layer": "ui",
+  "headless": false,
+  "tags": [
+    "UI交互",
+    "存档进度",
+    "音频反馈"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM057",
+    "module_code": "GM057",
+    "rel": "通用模块/GM057",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "settings.panel"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm057_settings_panel_core.js",
+    "standard/web/index.html",
+    "tests/test_settings_panel.py",
+    "tests/test_settings_panel_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM027 音效合成与播放 · 标准包演示</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--ok:#3fb950;--accent:#58a6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#172133 0,#0d1117 42%);color:var(--txt);font:14px/1.55 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 40px}header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#1f6feb;color:#fff;font-weight:700;font-size:12px;letter-spacing:.5px}h1{font-size:24px;margin:8px 0 4px}.sub{margin:0;color:var(--muted)}.sub code{color:#79c0ff}
+.hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;color:#c9d1d9;margin:14px 0}
+.status{font-size:12px;color:var(--ok);border:1px solid #2ea04355;background:#2ea04315;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px 12px;cursor:pointer;font:inherit}button:hover{border-color:var(--accent);background:#1c2a3a}button:active{transform:translateY(1px)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}h2{font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:600;letter-spacing:.5px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;background:#0b0f14;border:1px solid #21262d;border-radius:8px;padding:10px;min-height:120px;max-height:460px;overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d2e3ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><span class="badge">GM027 · v1.0.0</span><h1>音效合成与播放</h1><p class="sub">接口 <code>audio.synth</code> · 标准包 v1.0.0 · 音效注册/合成播放/音量与静音</p></div>
+    <span class="status" id="status">就绪</span>
+  </header>
+  <div class="hint">注册合成音效与文件音效 → 播放/停止 → 调音量与静音；缺失音效静默降级。</div>
+  <div class="btns" id="btns"></div>
+  <div class="grid">
+    <section><h2>实时状态</h2><pre id="state"></pre></section>
+    <section><h2>操作结果</h2><pre id="out"></pre></section>
+  </div>
+</div>
+<script src="gm027_audio_synth_core.js"></script>
+<script>
+(function(){
+  "use strict";
+  const demo = (function(){
+    const ns = GM027;
+    const c = new GM027.SoundSystem();
+    c.registerSound("click", { kind: "synth", wave: "square", freq: 880, duration: 0.08, volume: 0.5 });
+    c.registerSound("bgm", { kind: "file", path: "audio/theme.ogg", volume: 0.4 });
+    const actions = {
+      "播放 click": () => c.playSound("click"),
+      "播放 bgm": () => c.playSound("bgm"),
+      "播放缺失音效": () => c.playSound("nope"),
+      "停止 click": () => c.stopSound("click"),
+      "音量 0.6": () => c.setVolume(0.6),
+      "静音": () => c.setMuted(true),
+      "取消静音": () => c.setMuted(false),
+      "查看状态": () => c.viewState(),
+    };
+    const state = () => c.viewState();
+    return {actions: actions, state: state};
+  })();
+  const stateEl = document.getElementById("state"), outEl = document.getElementById("out"), statusEl = document.getElementById("status"), btns = document.getElementById("btns");
+  function paint(){ stateEl.textContent = JSON.stringify(demo.state(), null, 2); }
+  function run(name){
+    try { const r = demo.actions[name](); outEl.textContent = JSON.stringify(r, null, 2); paint(); statusEl.textContent = "OK · " + name; }
+    catch(e){ outEl.textContent = String(e && e.stack || e); statusEl.textContent = "ERR · " + name; }
+  }
+  for (const name of Object.keys(demo.actions)){ const b = document.createElement("button"); b.type="button"; b.textContent=name; b.addEventListener("click", function(){ run(name); }); btns.appendChild(b); }
+  outEl.textContent = "点击上方按钮开始演示。"; paint();
+})();
+</script>
+</body>
+</html>

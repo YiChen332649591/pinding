@@ -1,0 +1,369 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:run-flow",
+  "code": "GM025",
+  "name": "GM025 对局流程与全局状态",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "核心底座",
+    "场景关卡",
+    "难度节奏"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "run.flow",
+    "turn.schedule"
+  ],
+  "requires": [],
+  "summary": "对局流程与全局状态的通用底座，打包两个接口：run.flow 用 RunState 管整局全局数据（深度/分支/种子/已生成层/计数器/标志/变量/规则/结算），用 FlowController 管 title→setup→playing↔interlude→result 的阶段迁移、开局/续局/层间/换层/胜负/锁定/事件/历史/快照；turn.schedule 用 TurnScheduler 管行动者的 time/priority/seq 时间线与稳定出队。纯逻辑、不绑表现层与引擎，Python 与 JS 同算法。",
+  "when_to_use": [
+    "游戏需要在标题、开局设置、对局、层间、结算之间切换，并希望流程与界面渲染分离时",
+    "Roguelike / 地牢 / 关卡制游戏需要统一维护 depth/branch/seed、已生成层、计数器、标志与规则时",
+    "需要保存整局流程与全局状态并在读档后从同一阶段无缝继续时",
+    "回合制或带行动速度的游戏需要按时间累计、优先级稳定决定下一个行动者时"
+  ],
+  "when_not_to_use": [
+    "纯实时逐帧状态机或需要每帧更新动画/物理的系统：应在游戏循环处理，本模块只在关卡/回合等离散节点调用",
+    "只需要保存几个字段的轻量场景：直接使用 GM001 save.state 即可，不必引入整套流程控制器",
+    "把 UI 场景栈、资源加载、转场动画当职责的场景管理：本模块只给阶段与事件，表现由宿主负责"
+  ],
+  "contract": {
+    "interface": "run.flow + turn.schedule",
+    "interface_fields_ref": [
+      "IF-019",
+      "IF-069"
+    ],
+    "operations": [
+      {
+        "name": "RunState.begin_run / finish / set_depth / mark_level_generated / set_counter / add_counter / set_flag / toggle_flag / set_var / delete_var / enable_rule / disable_rule / snapshot / from_snapshot",
+        "note": "全局对局状态读写、换层记录、JSON 深拷贝变量与快照；非法输入抛 RunFlowError"
+      },
+      {
+        "name": "FlowController.go / open_setup / cancel_setup / start_run / continue_run / enter_interlude / resume_playing / descend / ascend / enter_level / win / lose / abandon / return_title / can / next_phase",
+        "note": "按注册的迁移表切换阶段；start_run 先校验后生效，ascend 在 depth<=1 抛 min_depth；每次成功迁移记录历史与事件"
+      },
+      {
+        "name": "FlowController.register_state / register_transition / lock / unlock / is_locked / drain_events / history / snapshot / restore / from_snapshot",
+        "note": "扩展自定义阶段与迁移、冻结/解冻流程、取走事件队列、保存与恢复完整流程"
+      },
+      {
+        "name": "TurnScheduler.add / remove / has / get / spend / postpone / set_time / reset_time / peek / next / entries / clear / snapshot / restore / from_snapshot",
+        "note": "行动时间线登记、消耗与延迟、稳定排序查看与出队；next 不自动推进时间，仅把 now 设为出队者 time 并 turn_count+1"
+      }
+    ],
+    "events": [
+      {
+        "name": "flow_transition / run_started / run_continued / level_changed / run_finished",
+        "payload": {
+          "type": "string",
+          "action?": "string（flow_transition）",
+          "from?": "string",
+          "to?": "string",
+          "run_id?": "string",
+          "run_status?": "string",
+          "depth?": "int",
+          "branch?": "int",
+          "level_id?": "string",
+          "generated?": "bool（level_changed）",
+          "outcome?": "any（run_finished）"
+        },
+        "note": "FlowController 内部事件队列，由 drain_events() 一次取走并清空；不负责渲染"
+      },
+      {
+        "name": "TurnScheduler.next() 返回值",
+        "payload": {
+          "id": "string",
+          "time": "number",
+          "priority": "number",
+          "seq": "int",
+          "step": "int（累计出队次数）"
+        },
+        "note": "调用方拿到下一个行动者后自行执行行动，并按需 spend/postpone/remove"
+      }
+    ],
+    "data_model": {
+      "run_state": {
+        "run_id": "string",
+        "mode": "string（默认 normal）",
+        "seed": "number | string | null",
+        "version": "int>=1（默认 1）",
+        "status": "idle|running|won|lost|abandoned",
+        "depth": "int>=1",
+        "branch": "int>=0",
+        "level_id": "string | null",
+        "generated_levels": "string[] — level_key 去重列表",
+        "counters": "Record<string, finite number>",
+        "flags": "Record<string, boolean>",
+        "vars": "Record<string, JSON 值（深拷贝）>",
+        "rules": "string[] — 已启用规则",
+        "outcome": "任意 JSON 值，默认 null"
+      },
+      "flow_controller": {
+        "phase": "string — 默认 title/setup/playing/interlude/result",
+        "run": "RunState",
+        "locked": "boolean",
+        "lock_reason": "string",
+        "history": "FlowRecord[] — 每次成功迁移一条",
+        "events": "FlowEvent[] — 待 drain_events 取走",
+        "states_topology": "已注册阶段集合与迁移表"
+      },
+      "turn_scheduler": {
+        "now": "number（默认 0）",
+        "turn_count": "int（默认 0）",
+        "next_seq": "int（默认 1）",
+        "actors": "[{id,time,priority,seq}] — 排序键 (time asc, priority desc, seq asc)"
+      }
+    },
+    "storage_targets": [
+      "内存（运行时状态）",
+      "RunState.snapshot() / FlowController.snapshot() / TurnScheduler.snapshot() 输出纯 JSON，可与 GM001 save.state 组合写入存档"
+    ]
+  },
+  "config": [
+    {
+      "key": "default_states",
+      "type": "array",
+      "default": [
+        "title",
+        "setup",
+        "playing",
+        "interlude",
+        "result"
+      ],
+      "desc": "FlowController 默认阶段列表"
+    },
+    {
+      "key": "default_priority",
+      "type": "number",
+      "default": -100,
+      "desc": "TurnScheduler 行动者未指定 priority 时的默认值"
+    },
+    {
+      "key": "turn_tick",
+      "type": "number",
+      "default": 1,
+      "desc": "参考行动时间刻度（由调用方在 spend 时决定具体消耗）"
+    }
+  ],
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM025/standard/web/gm025_run_flow_core.js",
+      "exports": [
+        "RunState",
+        "FlowController",
+        "TurnScheduler",
+        "RunFlowError",
+        "VERSION",
+        "RUN_SNAPSHOT_SCHEMA",
+        "FLOW_SNAPSHOT_SCHEMA",
+        "TURN_SNAPSHOT_SCHEMA"
+      ],
+      "from_modules": [
+        "M427",
+        "M462",
+        "M475",
+        "M563",
+        "M574",
+        "M610"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-21 Node v22 单测 33/33 通过（含与 Python 共用固定向量）"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM025/standard/python/main.py",
+      "exports": [
+        "RunState",
+        "FlowController",
+        "TurnScheduler",
+        "RunFlowError",
+        "VERSION",
+        "RUN_SNAPSHOT_SCHEMA",
+        "FLOW_SNAPSHOT_SCHEMA",
+        "TURN_SNAPSHOT_SCHEMA",
+        "DEFAULT_STATES",
+        "DEFAULT_TRANSITIONS",
+        "DEFAULT_PRIORITY",
+        "demo",
+        "main"
+      ],
+      "from_modules": [
+        "M427",
+        "M462",
+        "M475",
+        "M563",
+        "M574",
+        "M610"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-21 Python 3.13 unittest 31/31 通过；--selftest 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM025/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M427",
+        "M462",
+        "M475",
+        "M563",
+        "M574",
+        "M610"
+      ],
+      "storage": "内存（页面内输入 / 快照文本框；无外部依赖）",
+      "tested": "2026-12-21 无头 Edge file:/ 三探针 24×3=72/72 通过、0 控制台报错（对局流程/全局状态/保存恢复；行动时间线）；564 CSS px 窄屏 24/24 通过"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "watabou/pixel-dungeon/M427",
+      "code": "M427",
+      "game_code": "G047",
+      "game": "pixel-dungeon",
+      "rel": "src/com/watabou/pixeldungeon/Dungeon.java",
+      "language": "Java",
+      "storage": "局内静态全局运行状态（内存）",
+      "fit": "core",
+      "implemented": [
+        "静态全局运行状态（英雄、怪物列表、当前关卡、深度等）对应 RunState 的全局字段与关卡键",
+        "init() 重置整局、newLevel / resetLevel / switchLevel 负责开局与换层",
+        "fail() / win() 写入结算信息并结束本局",
+        "按深度派生关卡类型（普通层/Boss 层/商店层）的上下文由 run.depth 与 rules/counters 供消费方组合"
+      ],
+      "took": "抽成不绑职业与地图的 RunState 状态容器，以及 FlowController 的开局、换层、层间、胜负结算与返回标题迁移；全局状态可单独快照存入存档"
+    },
+    {
+      "module_id": "watabou/pixel-dungeon/M462",
+      "code": "M462",
+      "game_code": "G047",
+      "game": "pixel-dungeon",
+      "rel": "src/com/watabou/pixeldungeon/scenes（Title/Start/Interlevel/Game 等）",
+      "language": "Java",
+      "storage": "场景实例与切换栈",
+      "fit": "core",
+      "implemented": [
+        "Title / Start / Interlevel / Game / Rankings 等场景推进关系",
+        "InterlevelScene 的 DESCEND / ASCEND / CONTINUE / RESET 模式与延迟切换",
+        "开局职业选择、返回标题与结算后重开路径"
+      ],
+      "took": "抽象为不依赖 UI 引擎的默认阶段表 title/setup/playing/interlude/result 与动作迁移表；descend/ascend/enter_level/resume_playing/return_title 只发事件，不负责绘制"
+    },
+    {
+      "module_id": "terrycavanagh/vvvvvv/M475",
+      "code": "M475",
+      "game_code": "G048",
+      "game": "VVVVVV",
+      "rel": "desktop_version/src/Game.cpp",
+      "language": "C++",
+      "storage": "Game 单例持有的状态机与元数据",
+      "fit": "core",
+      "implemented": [
+        "Game 类集中持有游戏状态机、房间/菜单/关卡/剧情状态与状态延迟计数",
+        "setstate / incstate / setstatedelay / lockstate / unlockstate / updatestate 的状态锁定与延迟语义",
+        "跨场景的全局标志与状态查询"
+      ],
+      "took": "把数字状态机抽象为具名阶段与可注册迁移；lock/unlock 对应锁定期间拒绝任何迁移，事件与历史替代状态延迟计数，供表现层与任务系统订阅"
+    },
+    {
+      "module_id": "00-evan/shattered-pixel-dungeon/M563",
+      "code": "M563",
+      "game_code": "G046",
+      "game": "shattered-pixel-dungeon",
+      "rel": "core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/Dungeon.java",
+      "language": "Java",
+      "storage": "局内静态全局状态（内存）",
+      "fit": "core",
+      "implemented": [
+        "depth / branch / seed / chapters 等整局状态与已生成层记录",
+        "init / newLevel / resetLevel / switchLevel 的开局、生成、重置与切层",
+        "fail / win 的结算与整局结束",
+        "日挑战/特殊模式等通过 run.mode 与 rules 传递"
+      ],
+      "took": "统一为 RunState（depth/branch/level_id/seed/generated_levels/counters/flags/vars/rules/outcome）与 FlowController 换层动作；并补齐快照保存与恢复后继续推进"
+    },
+    {
+      "module_id": "00-evan/shattered-pixel-dungeon/M574",
+      "code": "M574",
+      "game_code": "G046",
+      "game": "shattered-pixel-dungeon",
+      "rel": "core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/actors/Actor.java",
+      "language": "Java",
+      "storage": "全局行动者列表与当前时间",
+      "fit": "core",
+      "implemented": [
+        "Actor 的 time / priority / seq 与全局当前时间",
+        "spend / postpone / clearTime 的时间累计与延后语义",
+        "按时间与优先级决定行动顺序，TICK=1 的固定时间推进",
+        "VFX 100 > HERO 0 > BLOB -10 > MOB -20 > BUFF -30 > DEFAULT -100 的参考优先级"
+      ],
+      "took": "抽成纯逻辑 TurnScheduler：add/remove/spend/postpone/set_time/reset_time/peek/next/entries，以 (time 升序, priority 降序, seq 升序) 稳定排序，支持快照续算"
+    },
+    {
+      "module_id": "00-evan/shattered-pixel-dungeon/M610",
+      "code": "M610",
+      "game_code": "G046",
+      "game": "shattered-pixel-dungeon",
+      "rel": "core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/scenes",
+      "language": "Java",
+      "storage": "场景实例与切换状态",
+      "fit": "core",
+      "implemented": [
+        "标题、选职业、游戏主场景、层间、图鉴、结算等 17 个场景的切换关系",
+        "从标题/设置进入对局、由对局进入层间与结算、结算后返回标题或再来一局",
+        "场景切换前对整局状态的前置检查"
+      ],
+      "took": "归并为默认阶段机的 open_setup/cancel_setup/start_run/continue_run/enter_interlude/resume_playing/win/lose/abandon/return_title 动作；自定义场景可注册为新阶段或监听事件"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1465",
+      "code": "M1465",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/game/season.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/game/season.ts",
+      "fit": "reference",
+      "implemented": [
+        "管理六潮一季、每潮指标、渡轮出现节点与季节结算。"
+      ],
+      "took": "六潮一季、每潮指标、渡轮出现节点与季节结算的流程阶段/进度推进并入 GM025 run.flow 流程参考。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "只处理离散阶段与整局全局状态，不含逐帧游戏循环、实时物理或场景资源加载/转场动画",
+    "不负责地图生成算法、战斗结算、存档介质与跨进程同步；generated_levels 只标记某层是否生成过",
+    "FlowController 默认迁移面向常见标题-对局-结算链路，特殊玩法需通过 register_state / register_transition 自扩展，且须避免与默认动作冲突",
+    "TurnScheduler 为离散行动时间线，不内置持续伤害/状态衰减规则；状态模块在行动者出队后按需调用",
+    "事件队列与流程历史默认仅存内存并随快照序列化，未提供事件持久化或订阅分发器"
+  ],
+  "created_at": 1797832053109,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM025",
+    "manifest": "GM025/module.json",
+    "module_id": "generic:run-flow",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM025/standard/python/main.py",
+      "ui": "GM025/standard/web/index.html"
+    },
+    "tests": "GM025/tests/test_run_flow.py",
+    "tested": {
+      "python_unittest": "31/31",
+      "node_js_core": "33/33",
+      "parity": "Python/Node 固定向量对比 PARITY OK",
+      "web": "无头 Edge file:/ 三探针 72/72，0 控制台报错；564 CSS px 窄屏 24/24",
+      "manifest_gate": "ModulePackageManager.validate_manifest(GM025) errors=[]"
+    },
+    "status": "verified"
+  }
+}

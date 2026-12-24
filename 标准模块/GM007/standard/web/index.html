@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM007 标准包界面 · 战斗结算与受击</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121926; --panel-2: #172132; --line: #25324a;
+    --text: #e7edf7; --muted: #8da0bc; --accent: #62d6ff; --accent-2: #9d7bff;
+    --hp: #ff6b7a; --gold: #ffcc66; --green: #64e0a3; --warn: #ffb35c; --danger: #ff7a8a; --shield: #6db8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%);
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; padding: 24px;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  code { background: #0d1522; border: 1px solid #23314a; border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 11.5px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--accent); background: #101a2a; white-space: nowrap; }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr); gap: 14px; align-items: start; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+  .section-head h3 { margin: 0; font-size: 13px; }
+  .section-head span { font-size: 11px; color: var(--muted); }
+  .arena {
+    position: relative; border: 1px solid #213049; border-radius: 12px; padding: 16px;
+    background:
+      radial-gradient(420px 220px at 25% 50%, rgba(98,214,255,.09), transparent 70%),
+      radial-gradient(420px 240px at 78% 50%, rgba(255,107,122,.08), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 28px),
+      #0c1523;
+    display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); gap: 8px; align-items: center;
+  }
+  .enemy-col { display: flex; flex-direction: column; gap: 12px; }
+  .vs-mark { text-align: center; color: #42567a; font-weight: 800; font-size: 13px; letter-spacing: 1px; }
+  .unit-card {
+    position: relative; background: linear-gradient(180deg, #18243a, #111a2b); border: 1px solid #2a3e5d;
+    border-radius: 14px; padding: 12px; transition: border-color .15s, box-shadow .15s, opacity .15s, filter .15s;
+    cursor: default;
+  }
+  .unit-card[data-selectable="true"] { cursor: pointer; }
+  .unit-card:hover { border-color: #40608b; }
+  .unit-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(98,214,255,.16); }
+  .unit-card.flash { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(255,122,138,.28); }
+  .unit-card.invulnerable { border-color: #b8954e; box-shadow: 0 0 0 2px rgba(255,204,102,.16); }
+  .unit-card.dead { opacity: .52; filter: grayscale(.45); }
+  .unit-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .avatar { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; }
+  .avatar.player { background: linear-gradient(135deg, #2c4a7a, #315f78); color: #dff4ff; }
+  .avatar.enemy { background: linear-gradient(135deg, #522b39, #4a2f64); color: #ffe6eb; }
+  .unit-name { font-size: 14px; font-weight: 700; line-height: 1.25; }
+  .unit-id { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  .team-chip { margin-left: auto; font-size: 10px; border: 1px solid #2c405f; border-radius: 999px; padding: 1px 6px; color: var(--muted); white-space: nowrap; }
+  .team-chip.player { color: var(--accent); border-color: #2f6588; }
+  .team-chip.enemy { color: #ffb0ba; border-color: #6b2c35; }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 7px; min-height: 19px; }
+  .badge { font-size: 10px; padding: 0 5px; border-radius: 999px; border: 1px solid #2c405f; color: var(--muted); }
+  .badge.inv { color: var(--gold); border-color: #6b4b22; }
+  .badge.flash { color: var(--danger); border-color: #6b2c35; }
+  .badge.dead { color: var(--danger); border-color: #6b2c35; }
+  .badge.ok { color: var(--green); border-color: #2b6650; }
+  .bar-row { margin-bottom: 7px; }
+  .bar-row .meta { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; color: var(--muted); }
+  .bar-row .meta b { color: var(--text); font-weight: 600; }
+  .bar { height: 9px; border-radius: 999px; background: #0b1320; border: 1px solid #23314a; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: inherit; transition: width .15s linear; background: linear-gradient(90deg, #cc4d5c, var(--hp)); }
+  .bar.player > i { background: linear-gradient(90deg, #3f8dc7, var(--accent)); }
+  .shield-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; margin: 5px 0 2px; }
+  .shield-chip { color: var(--shield); border: 1px solid #2d5277; background: #0e1b2b; border-radius: 999px; padding: 1px 7px; font-size: 10.5px; }
+  .shield-chip.zero { color: #61738f; border-color: #263852; background: #0d1624; }
+  .unit-stats { font-size: 10.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .unit-card.player-card .unit-stats { white-space: normal; }
+  .float-layer { min-height: 23px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .float-chip { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 6px; border: 1px solid #2c405f; background: #0e1726; color: var(--text); font-variant-numeric: tabular-nums; }
+  .float-chip.crit { color: var(--gold); border-color: #6b4b22; }
+  .float-chip.kill { color: #fff; border-color: #a13e4c; background: #5d2230; }
+  .float-chip.damage { color: #ffb8c1; border-color: #6b2c35; }
+  .float-chip.dodge { color: var(--accent); border-color: #2f6588; }
+  .float-chip.block { color: var(--gold); border-color: #6b4b22; }
+  .float-chip.heal { color: var(--green); border-color: #2b6650; }
+  .float-chip.shield { color: var(--shield); border-color: #2d5277; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { background: #16243a; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.gold { border-color: #6c5624; color: var(--gold); }
+  button.green { border-color: #2b6650; color: var(--green); }
+  button.red { border-color: #6b2c35; color: var(--danger); }
+  button.ghost { border-color: #30425c; color: var(--muted); }
+  .toast { min-height: 20px; margin-top: 9px; color: var(--muted); font-size: 12px; }
+  .formula-strip { margin-top: 10px; padding: 9px 10px; border-radius: 9px; background: #0e1726; border: 1px dashed #2a3e5d; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+  .formula-strip b { color: var(--accent); font-weight: 600; }
+  .result-box { background: linear-gradient(180deg, #0f1c2d, #0c1523); border: 1px solid #29405f; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .result-head { display: flex; align-items: center; gap: 8px; }
+  .result-kind { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 11px; border: 1px solid #2c405f; color: var(--muted); background: #101a2a; }
+  .result-kind.crit { color: var(--gold); border-color: #6b4b22; }
+  .result-kind.hit { color: var(--accent); border-color: #2f6588; }
+  .result-kind.kill { color: #fff; border-color: #a13e4c; background: #5d2230; }
+  .result-kind.dodge { color: var(--accent); border-color: #2f6588; }
+  .result-kind.block { color: var(--gold); border-color: #6b4b22; }
+  .result-kind.heal { color: var(--green); border-color: #2b6650; }
+  .result-kind.shield { color: var(--shield); border-color: #2d5277; }
+  .result-target { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .result-amount { font-size: 30px; font-weight: 800; letter-spacing: .3px; margin: 6px 0 3px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .result-detail { color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 10px 0; }
+  .mini { background: #0f1724; border: 1px solid #213049; border-radius: 9px; padding: 7px 9px; }
+  .mini .k { color: var(--muted); font-size: 10.5px; }
+  .mini .v { font-size: 14px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1d2a40; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 10.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.good { color: var(--green); }
+  td.warn { color: var(--gold); }
+  td.bad { color: var(--danger); }
+  .formula-list { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.75; }
+  .formula-list b { color: var(--text); font-weight: 600; }
+  .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .log { display: flex; flex-direction: column; gap: 4px; max-height: 230px; overflow: auto; font-size: 11.5px; }
+  .log-line { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .log-line b { color: var(--accent); font-weight: 500; font-size: 11px; min-width: 148px; }
+  .log-line.hot b { color: var(--gold); }
+  .log-line.good b { color: var(--green); }
+  .log-line.bad b { color: var(--danger); }
+  .slots { display: flex; flex-direction: column; gap: 5px; }
+  .slot-row { display: flex; align-items: center; gap: 7px; background: #0f1724; border: 1px solid #213049; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; cursor: pointer; }
+  .slot-row.on { border-color: #2f6588; background: #101d2e; }
+  .slot-row input { accent-color: var(--accent); cursor: pointer; }
+  .slot-row > span { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
+  .slot-row .sname { font-weight: 600; min-width: 54px; }
+  .slot-row .iface { color: var(--accent); }
+  .slot-row .prov { color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .slot-row .state { color: var(--muted); white-space: nowrap; }
+  .slot-row.on .state { color: var(--green); }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 8px; line-height: 1.6; }
+  @media (max-width: 980px) {
+    body { padding: 14px; }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    .arena { grid-template-columns: 1fr; }
+    .vs-mark { display: none; }
+    .topbar { flex-direction: column; }
+    .pills { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>战斗结算台</h1>
+      <div class="sub">GM007 战斗结算（战斗与受击通用模板）· v2.0 标准包界面 · 伤害统一出口 <code>combat.damage</code>，运行时单位状态 <code>combat.unit</code>，只读视图 <code>combat.view</code> · 6 个可选插槽默认关闭（含预留 <code>combat.feel</code>）</div>
+    </div>
+    <div class="pills">
+      <span class="pill">物理 + 法术 + 真实</span>
+      <span class="pill">暴击 / 闪避 / 防御可配顺序</span>
+      <span class="pill">护盾 / 治疗 / 死亡事件</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>战斗对峙</h2>
+        <span id="target-hint">点击敌方单位卡片可切换攻击目标</span>
+      </div>
+      <div class="arena" id="arena">
+        <div class="unit-card player-card" id="unit-sword" data-unit-id="sword">
+          <div class="unit-head">
+            <div class="avatar player">剑</div>
+            <div><div class="unit-name">剑士</div><div class="unit-id">sword · player</div></div>
+            <span class="team-chip player">己方</span>
+          </div>
+          <div class="badges" id="badges-sword"></div>
+          <div class="bar-row">
+            <div class="meta"><span>生命</span><b class="hp-text">140 / 140</b></div>
+            <div class="bar player"><i class="hp-fill" style="width:100%"></i></div>
+          </div>
+          <div class="shield-line"><span class="muted">护盾</span><span class="shield-chip zero">无护盾</span></div>
+          <div class="unit-stats"></div>
+          <div class="float-layer"></div>
+        </div>
+        <div class="vs-mark">VS</div>
+        <div class="enemy-col">
+          <div class="unit-card selected" id="unit-guard" data-unit-id="guard" data-selectable="true">
+            <div class="unit-head">
+              <div class="avatar enemy">卫</div>
+              <div><div class="unit-name">地牢守卫</div><div class="unit-id">guard · enemy</div></div>
+              <span class="team-chip enemy">敌方</span>
+            </div>
+            <div class="badges" id="badges-guard"></div>
+            <div class="bar-row">
+              <div class="meta"><span>生命</span><b class="hp-text">180 / 180</b></div>
+              <div class="bar"><i class="hp-fill" style="width:100%"></i></div>
+            </div>
+            <div class="shield-line"><span class="muted">护盾</span><span class="shield-chip">护盾 30</span></div>
+            <div class="unit-stats"></div>
+            <div class="float-layer"></div>
+          </div>
+          <div class="unit-card" id="unit-skeleton" data-unit-id="skeleton" data-selectable="true">
+            <div class="unit-head">
+              <div class="avatar enemy">弓</div>
+              <div><div class="unit-name">骷髅弓手</div><div class="unit-id">skeleton · enemy</div></div>
+              <span class="team-chip enemy">敌方</span>
+            </div>
+            <div class="badges" id="badges-skeleton"></div>
+            <div class="bar-row">
+              <div class="meta"><span>生命</span><b class="hp-text">95 / 95</b></div>
+              <div class="bar"><i class="hp-fill" style="width:100%"></i></div>
+            </div>
+            <div class="shield-line"><span class="muted">护盾</span><span class="shield-chip zero">无护盾</span></div>
+            <div class="unit-stats"></div>
+            <div class="float-layer"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-attack">普通攻击</button>
+        <button id="btn-crit" class="gold">必定暴击</button>
+        <button id="btn-dodge">测试闪避</button>
+        <button id="btn-skill" class="green">技能伤害 45</button>
+        <button id="btn-counter" class="red">敌人反击 22</button>
+        <button id="btn-heal" class="green">治疗 35%</button>
+        <button id="btn-shield">加护盾 25</button>
+        <button id="btn-invuln" class="gold">无敌 2s</button>
+        <button id="btn-tick">推进 0.5s</button>
+        <button id="btn-reset" class="ghost">重置</button>
+      </div>
+      <div class="toast" id="toast">初始状态：剑士 140 HP；地牢守卫 180 HP + 30 护盾；骷髅弓手 95 HP。攻击目标：地牢守卫。</div>
+      <div class="formula-strip">
+        <b>暂定伤害流程</b>：伤害池 = 物理伤害 + 法术伤害 + 真实伤害（固定伤害，<code>base_damage</code> 作为物理兼容）→ 暂定顺序 暴击 → 闪避 → 减防御（仅物理+法术，最低 1）→ ×（10000 + 增伤 + 易伤）/ 10000 → 加回固定真实伤害 → 护盾吸收 → 扣血 → 死亡事件；顺序可用 <code>pipeline</code> 按游戏调整。
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="section-head">
+        <h2>结算明细</h2>
+        <span id="last-seq">seq —</span>
+      </div>
+      <div class="result-box" id="result-box">
+        <div class="result-head">
+          <span class="result-kind" id="last-result-kind">等待操作</span>
+          <span class="result-target" id="last-result-target">—</span>
+        </div>
+        <div class="result-amount" id="last-result-amount">—</div>
+        <div class="result-detail" id="last-result-detail">点击左侧攻击、技能、治疗、护盾或无敌按钮开始一次结算。</div>
+      </div>
+
+      <div class="mini-grid" id="totals-grid">
+        <div class="mini"><div class="k">累计伤害</div><div class="v" id="total-damage_dealt">0</div></div>
+        <div class="mini"><div class="k">护盾吸收</div><div class="v" id="total-shield_absorbed">0</div></div>
+        <div class="mini"><div class="k">累计治疗</div><div class="v" id="total-healed">0</div></div>
+        <div class="mini"><div class="k">击杀</div><div class="v" id="total-kills">0</div></div>
+        <div class="mini"><div class="k">闪避次数</div><div class="v" id="total-dodges">0</div></div>
+        <div class="mini"><div class="k">无敌格挡</div><div class="v" id="total-blocks">0</div></div>
+      </div>
+
+      <div class="section-head"><h3>单位状态（combat.unit）</h3><span>只读快照</span></div>
+      <table id="unit-table">
+        <thead><tr><th>单位</th><th class="num">HP</th><th class="num">护盾</th><th>状态</th></tr></thead>
+        <tbody id="unit-tbody"></tbody>
+      </table>
+
+      <div class="section-head" style="margin-top:12px"><h3>命中链公式</h3><span>暂定顺序 · 万分比整数</span></div>
+      <ol class="formula-list">
+        <li><b>暴击</b>（暂定第 1）：<code>crit_rate</code> 判定，物理+法术乘 <code>crit_damage</code>（默认 15000 = 1.5×）；真实伤害固定。</li>
+        <li><b>闪避</b>（暂定第 2）：<code>dodge</code> 万分比；<code>dodge_override</code> / <code>guaranteed_hit</code> / <code>crit_guarantees_hit</code> 可固定分支。</li>
+        <li><b>防御</b>：直接减目标 <code>defense</code>（只作用物理+法术，最低 1 点伤害）。</li>
+        <li><b>增伤 / 易伤</b>：<code>damage_bonus_bp + damage_taken_bp</code> 合并作用于物理+法术。</li>
+        <li><b>护盾</b>：先吸收等额伤害，剩余才扣 HP；HP 归零发 <code>unit_died</code>。顺序由 <code>pipeline</code> 按游戏改。</li>
+      </ol>
+    </aside>
+  </div>
+
+  <div class="bottom-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>事件流</h2>
+        <span id="event-count">0 条</span>
+      </div>
+      <div class="log" id="event-log"></div>
+    </section>
+    <section class="panel">
+      <div class="section-head">
+        <h2>可选插槽</h2>
+        <span id="slot-count">0/6 启用</span>
+      </div>
+      <div class="slots" id="slot-list"></div>
+      <div class="hint">6 个插槽默认关闭；勾选后绑定演示适配器并启用，再点一次关闭（保留绑定）。<code>feel / combat.feel</code> 仅预留打击感 6 层接口，不实现表现；核心不绑定任何插槽也能独立运行。</div>
+    </section>
+  </div>
+</div>
+
+<script src="gm007_combat_core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var core = window.GM007Core;
+  if (!core) { document.body.innerHTML = '<pre style="color:#ff7a8a;padding:24px">GM007Core 加载失败</pre>'; return; }
+
+  var system = new core.CombatSystem({ seed: 20261219, system_id: 'gm007-demo' });
+  var selectedTarget = 'guard';
+  var lastResult = null;
+  var lastKind = '';
+  var eventFeed = [];
+  var toastText = '';
+
+  var UNITS = [
+    ['sword', { name: '剑士', team: 'player', max_hp: 140, attack: 24, defense: 4, crit_rate: 3500, crit_damage: 16000, dodge: 1200 }],
+    ['guard', { name: '地牢守卫', team: 'enemy', max_hp: 180, shield: 30, attack: 30, defense: 6, crit_rate: 2000, crit_damage: 15000, dodge: 800 }],
+    ['skeleton', { name: '骷髅弓手', team: 'enemy', max_hp: 95, attack: 18, defense: 2, crit_rate: 1500, crit_damage: 15000, dodge: 2500 }]
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  function fmtPct(bp) { return (Number(bp) / 100).toFixed(bp % 100 === 0 ? 0 : 1) + '%'; }
+  function fmtNum(v) {
+    var n = Number(v);
+    if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+    return String(Math.round(n * 100) / 100);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+  }
+
+  // ---- 事件转日志文案 ----------------------------------------------------
+  function summarize(ev) {
+    var t = ev.type, p = ev.payload || {};
+    if (t === 'damage_applied') {
+      var head = p.killed ? '击杀' : (p.is_crit ? '暴击' : '命中');
+      return {
+        tone: p.killed ? 'bad' : (p.is_crit ? 'hot' : ''),
+        text: (p.source_id || '环境') + ' → ' + p.target_id + '：' + head + ' -' + p.amount +
+          '（护盾吸收 ' + fmtNum(p.shield_absorbed) + '，HP ' + fmtNum(p.hp_before) + ' → ' + fmtNum(p.hp_after) + '）'
+      };
+    }
+    if (t === 'damage_dodged') return { tone: '', text: (p.source_id || '环境') + ' → ' + p.target_id + '：闪避，0 伤害' };
+    if (t === 'damage_blocked') return { tone: 'hot', text: (p.source_id || '环境') + ' → ' + p.target_id + '：无敌格挡，0 伤害' };
+    if (t === 'unit_died') return { tone: 'bad', text: p.target_id + ' 阵亡（过量伤害 ' + fmtNum(p.overkill) + '）' };
+    if (t === 'healed') return { tone: 'good', text: p.target_id + ' 回复 +' + fmtNum(p.amount_healed) + ' HP（' + fmtNum(p.hp_before) + ' → ' + fmtNum(p.hp_after) + '）' };
+    if (t === 'shield_added') return { tone: 'good', text: p.target_id + ' 护盾 +' + fmtNum(p.amount) + '（' + fmtNum(p.shield_before) + ' → ' + fmtNum(p.shield_after) + '）' };
+    if (t === 'invulnerability_ended') return { tone: 'good', text: p.unit_id + ' 无敌结束' };
+    if (t === 'unit_state_changed') return { tone: '', text: p.unit_id + ' 状态更新（' + (p.reason || 'state') + '）' };
+    if (t === 'combat_reset') return { tone: 'hot', text: '重置：全部单位恢复初始状态' };
+    if (t === 'slot_bound') return { tone: 'good', text: '插槽 ' + p.key + ' 已绑定（' + (p.interface || '') + '）' };
+    if (t === 'slot_changed') return { tone: 'good', text: '插槽 ' + p.key + (p.enabled ? ' 已启用' : ' 已关闭') };
+    if (t === 'slot_unbound') return { tone: '', text: '插槽 ' + p.key + ' 已解绑' };
+    return { tone: '', text: t };
+  }
+  function pushLog(type, text, tone) {
+    eventFeed.unshift({ type: type, text: text, tone: tone || '' });
+    if (eventFeed.length > 60) eventFeed.length = 60;
+  }
+  function drainAndLog() {
+    var events = system.drainEvents();
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      var s = summarize(ev);
+      pushLog(ev.type, s.text, s.tone);
+    }
+    return events;
+  }
+  function setToast(text) { toastText = text; $('toast').textContent = text; }
+
+  // ---- 渲染 --------------------------------------------------------------
+  function badgeHtml(u) {
+    var parts = [];
+    if (!u.alive) parts.push('<span class="badge dead">已阵亡</span>');
+    if (u.invulnerable) parts.push('<span class="badge inv">无敌 ' + fmtNum(u.invulnerable_timer > 0 ? u.invulnerable_timer : 0) + 's</span>');
+    if (u.hit_flash > 0) parts.push('<span class="badge flash">受击闪白</span>');
+    if (u.alive && !u.invulnerable && u.hit_flash <= 0) parts.push('<span class="badge ok">存活</span>');
+    return parts.join('');
+  }
+  function renderCards(view) {
+    for (var i = 0; i < view.units.length; i++) {
+      var u = view.units[i];
+      var card = $('unit-' + u.id);
+      if (!card) continue;
+      var hpText = card.querySelector('.hp-text');
+      var hpFill = card.querySelector('.hp-fill');
+      var shieldChip = card.querySelector('.shield-chip');
+      var stats = card.querySelector('.unit-stats');
+      var badges = card.querySelector('.badges');
+      var floatLayer = card.querySelector('.float-layer');
+      var full = system.getUnitState(u.id);
+      hpText.textContent = fmtNum(u.hp) + ' / ' + fmtNum(u.max_hp);
+      hpFill.style.width = Math.max(0, Math.min(100, u.hp_ratio_bp / 100)) + '%';
+      if (u.shield > 0) {
+        shieldChip.textContent = '护盾 ' + fmtNum(u.shield);
+        shieldChip.className = 'shield-chip';
+      } else {
+        shieldChip.textContent = '无护盾';
+        shieldChip.className = 'shield-chip zero';
+      }
+      badges.innerHTML = badgeHtml(u);
+      card.classList.toggle('dead', !u.alive);
+      card.classList.toggle('invulnerable', !!u.invulnerable);
+      card.classList.toggle('flash', u.hit_flash > 0);
+      card.classList.toggle('selected', u.id === selectedTarget && u.team === 'enemy');
+      stats.textContent = '攻 ' + fmtNum(full.attack) + ' · 防 ' + fmtNum(full.defense) + ' · 暴 ' + fmtPct(full.crit_rate) + ' · 暴伤 ' + (full.crit_damage / 10000).toFixed(2) + '× · 闪 ' + fmtPct(full.dodge);
+      var chips = [];
+      for (var j = view.floating_texts.length - 1; j >= 0 && chips.length < 3; j--) {
+        var ft = view.floating_texts[j];
+        if (ft.target_id === u.id) {
+          chips.unshift('<span class="float-chip ' + esc(ft.kind) + '">' + esc(ft.text) + '</span>');
+        }
+      }
+      floatLayer.innerHTML = chips.join('');
+    }
+  }
+  function renderTotals(view) {
+    var map = ['damage_dealt', 'shield_absorbed', 'healed', 'kills', 'dodges', 'blocks'];
+    for (var i = 0; i < map.length; i++) {
+      var el = $('total-' + map[i]);
+      if (el) el.textContent = fmtNum(view.totals[map[i]]);
+    }
+  }
+  function renderUnitTable(view) {
+    var rows = [];
+    for (var i = 0; i < view.units.length; i++) {
+      var u = view.units[i];
+      var st = !u.alive ? '<span class="badge dead" style="display:inline-block">阵亡</span>'
+        : (u.invulnerable ? '<span class="badge inv" style="display:inline-block">无敌</span>'
+          : (u.hit_flash > 0 ? '<span class="badge flash" style="display:inline-block">闪白</span>' : '<span class="badge ok" style="display:inline-block">存活</span>'));
+      rows.push('<tr data-row-id="' + esc(u.id) + '"><td>' + esc(u.name) + ' <span class="muted">' + esc(u.id) + '</span></td>' +
+        '<td class="num">' + fmtNum(u.hp) + ' / ' + fmtNum(u.max_hp) + '</td><td class="num">' + fmtNum(u.shield) + '</td><td>' + st + '</td></tr>');
+    }
+    $('unit-tbody').innerHTML = rows.join('');
+  }
+  function renderLog() {
+    var list = eventFeed.slice(0, 14);
+    $('event-count').textContent = eventFeed.length + ' 条';
+    if (!list.length) {
+      $('event-log').innerHTML = '<div class="muted">还没有事件，点击上方按钮开始一次结算。</div>';
+      return;
+    }
+    var html = [];
+    for (var i = 0; i < list.length; i++) {
+      html.push('<div class="log-line ' + list[i].tone + '"><b>' + esc(list[i].type) + '</b><span>' + esc(list[i].text) + '</span></div>');
+    }
+    $('event-log').innerHTML = html.join('');
+  }
+  function resultKindClass(kind) {
+    if (kind.indexOf('暴击') >= 0) return 'crit';
+    if (kind.indexOf('击杀') >= 0) return 'kill';
+    if (kind.indexOf('闪避') >= 0 || kind.indexOf('命中') >= 0) return 'dodge';
+    if (kind.indexOf('免疫') >= 0) return 'block';
+    if (kind.indexOf('治疗') >= 0) return 'heal';
+    if (kind.indexOf('护盾') >= 0) return 'shield';
+    return '';
+  }
+  function renderResult() {
+    var kindEl = $('last-result-kind'), targetEl = $('last-result-target');
+    var amountEl = $('last-result-amount'), detailEl = $('last-result-detail');
+    var seqEl = $('last-seq');
+    if (!lastResult) {
+      kindEl.textContent = '等待操作';
+      kindEl.className = 'result-kind';
+      targetEl.textContent = '—';
+      amountEl.textContent = '—';
+      detailEl.textContent = '点击左侧攻击、技能、治疗、护盾或无敌按钮开始一次结算。';
+      seqEl.textContent = 'seq —';
+      return;
+    }
+    var r = lastResult;
+    var kind = lastKind || '命中';
+    var detail = '';
+    var amountText = '';
+    if (kind === '闪避') {
+      amountText = '0';
+      detail = '闪避判定成功（dodge_override / dodge 命中）；目标不扣血、不触发受击闪白。';
+    } else if (kind === '免疫') {
+      amountText = '0';
+      detail = '目标处于无敌 invulnerable，本次伤害被格挡；返回 blocked=true、reason=invulnerable。';
+    } else if (kind === '命中' || kind === '暴击' || kind === '击杀') {
+      amountText = '-' + fmtNum(r.amount);
+      var formula = '物理 ' + fmtNum(r.physical_damage || 0) + ' + 法术 ' + fmtNum(r.magic_damage || 0) + ' + 真实 ' + fmtNum(r.true_damage || 0);
+      if (r.is_crit) formula += '；暴击 ' + (r.crit_multiplier / 10000).toFixed(2) + '×（仅物理+法术）';
+      formula += '；防御减免 ' + fmtNum(r.defense_reduction) + '；最终 ' + fmtNum(r.amount);
+      detail = formula + '；护盾吸收 ' + fmtNum(r.shield_absorbed) + '，扣血 ' + fmtNum(r.hp_damage) +
+        '，HP ' + fmtNum(r.hp_before) + ' → ' + fmtNum(r.hp_after) + (r.killed ? '（击杀，过量 ' + fmtNum(r.overkill) + '）' : '') + '。';
+    } else if (kind === '治疗') {
+      amountText = '+' + fmtNum(r.amount_healed);
+      detail = '请求治疗 ' + fmtNum(r.amount_requested) + '，实际回复 ' + fmtNum(r.amount_healed) +
+        '，过量 ' + fmtNum(r.overheal) + '；HP ' + fmtNum(r.hp_before) + ' → ' + fmtNum(r.hp_after) + '。';
+    } else if (kind === '护盾') {
+      amountText = '+' + fmtNum(r.amount);
+      detail = '护盾 ' + fmtNum(r.shield_before) + ' → ' + fmtNum(r.shield_after) + '；护盾在扣血前优先吸收等额伤害。';
+    } else {
+      amountText = '—';
+      detail = r.reason || '未结算';
+    }
+    kindEl.textContent = kind;
+    kindEl.className = 'result-kind ' + resultKindClass(kind);
+    targetEl.textContent = r.target_id ? (r.source_id ? r.source_id + ' → ' + r.target_id : r.target_id) : '—';
+    amountEl.textContent = amountText;
+    detailEl.textContent = detail;
+    seqEl.textContent = r.seq ? 'seq ' + r.seq : 'seq —';
+  }
+  function syncSlots() {
+    var slots = system.listSlots();
+    var count = 0;
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      if (s.enabled) count += 1;
+      var row = document.querySelector('.slot-row[data-slot="' + s.key + '"]');
+      if (!row) continue;
+      var cb = row.querySelector('input');
+      var state = row.querySelector('.state');
+      cb.checked = !!s.enabled;
+      row.classList.toggle('on', !!s.enabled);
+      state.textContent = s.enabled ? '已启用' : (s.bound ? '已绑定 · 未启用' : '未启用');
+    }
+    $('slot-count').textContent = count + '/' + slots.length + ' 启用';
+  }
+  function renderAll() {
+    var view = system.getViewState();
+    renderCards(view);
+    renderTotals(view);
+    renderUnitTable(view);
+    renderResult();
+    renderLog();
+    syncSlots();
+  }
+
+  // ---- 动作 --------------------------------------------------------------
+  function recordDamage(res, prefix) {
+    lastResult = res;
+    if (!res.ok) {
+      lastKind = '无效';
+      setToast((prefix || '') + '结算失败：' + res.reason);
+      return;
+    }
+    if (res.blocked) lastKind = '免疫';
+    else if (res.is_dodged) lastKind = '闪避';
+    else if (res.killed) lastKind = '击杀';
+    else if (res.is_crit) lastKind = '暴击';
+    else lastKind = '命中';
+    setToast((prefix || '') + '：' + (res.source_id || '环境') + ' → ' + res.target_id + ' · ' + lastKind +
+      '（' + fmtNum(res.amount) + ' 伤害，护盾吸收 ' + fmtNum(res.shield_absorbed) + '，HP ' + fmtNum(res.hp_after) + '）');
+  }
+  function doDamage(sourceId, targetId, opts, prefix) {
+    var res = system.applyDamage(sourceId, targetId, opts);
+    drainAndLog();
+    recordDamage(res, prefix);
+    renderAll();
+    return res;
+  }
+
+  $('btn-attack').addEventListener('click', function () {
+    doDamage('sword', selectedTarget, { base_damage: 24 }, '普通攻击');
+  });
+  $('btn-crit').addEventListener('click', function () {
+    doDamage('sword', selectedTarget, { base_damage: 24, crit_override: true, dodge_override: false }, '必定暴击');
+  });
+  $('btn-dodge').addEventListener('click', function () {
+    doDamage('sword', selectedTarget, { base_damage: 24, dodge_override: true, crit_override: false }, '测试闪避');
+  });
+  $('btn-skill').addEventListener('click', function () {
+    var out = system.applySkillRelease({
+      skill_id: 'heavy_strike', skill_name: '蓄力重击', target: { id: selectedTarget, alive: true },
+      effects: [{ type: 'damage', amount: 45 }]
+    }, 'sword');
+    drainAndLog();
+    if (out.ok && out.results.length && out.results[0].results && out.results[0].results.length) {
+      recordDamage(out.results[0].results[0], '技能 heavy_strike');
+    } else {
+      lastResult = { ok: false, reason: out.reason || 'no_target', source_id: 'sword', target_id: selectedTarget, seq: 0 };
+      lastKind = '无效';
+      setToast('技能结算失败：' + lastResult.reason);
+    }
+    renderAll();
+  });
+  $('btn-counter').addEventListener('click', function () {
+    var res = system.applyDamage('guard', 'sword', { base_damage: 22, guaranteed_hit: true, crit_override: false });
+    drainAndLog();
+    recordDamage(res, '敌人反击');
+    renderAll();
+  });
+  $('btn-heal').addEventListener('click', function () {
+    var maxHp = system.getUnitState('sword').max_hp;
+    var res = system.heal('sword', 'sword', Math.round(maxHp * 35 / 100));
+    drainAndLog();
+    lastResult = res;
+    lastKind = '治疗';
+    setToast('治疗：剑士回复 ' + fmtNum(res.amount_healed) + ' HP（' + fmtNum(res.hp_before) + ' → ' + fmtNum(res.hp_after) + '）');
+    renderAll();
+  });
+  $('btn-shield').addEventListener('click', function () {
+    var res = system.addShield(selectedTarget, 25, 'sword');
+    drainAndLog();
+    lastResult = res;
+    lastKind = '护盾';
+    setToast('护盾：' + selectedTarget + ' 护盾 ' + fmtNum(res.shield_before) + ' → ' + fmtNum(res.shield_after));
+    renderAll();
+  });
+  $('btn-invuln').addEventListener('click', function () {
+    var res = system.setInvulnerable(selectedTarget, true, 2.0);
+    drainAndLog();
+    setToast('无敌：' + selectedTarget + ' 进入无敌状态（2.0 秒，tick 自动解除）');
+    renderAll();
+  });
+  $('btn-tick').addEventListener('click', function () {
+    system.tick(0.5);
+    drainAndLog();
+    setToast('推进 0.5s：当前 tick ' + fmtNum(system.getViewState().tick) + 's，hit_flash 与无敌计时同步前进');
+    renderAll();
+  });
+  $('btn-reset').addEventListener('click', function () {
+    system.reset();
+    selectedTarget = 'guard';
+    lastResult = null;
+    lastKind = '';
+    drainAndLog();
+    setToast('已重置：3 个单位恢复初始 HP / 护盾 / 状态，攻击目标回到地牢守卫。');
+    renderAll();
+  });
+
+  // 点击敌方卡片切换目标
+  var selectables = document.querySelectorAll('.unit-card[data-selectable="true"]');
+  for (var c = 0; c < selectables.length; c++) {
+    (function (card) {
+      card.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.tagName === 'INPUT') return;
+        selectedTarget = card.getAttribute('data-unit-id');
+        var name = system.getUnitState(selectedTarget) ? system.getUnitState(selectedTarget).name : selectedTarget;
+        setToast('已切换攻击目标：' + name + '（' + selectedTarget + '）');
+        renderAll();
+      });
+    })(selectables[c]);
+  }
+
+  // 可选插槽：演示适配器 + 勾选启用 / 关闭
+  var DEMO_ADAPTERS = {
+    stats: { get_state: function () { return { final: { attack: 24, defense: 4, crit_rate: 3500, crit_damage: 16000, dodge: 1200 } }; }, ping: function () { return 'stats-ready'; } },
+    status: { ping: function () { return 'status-ready'; }, apply_status: function (id, status) { return { id: id, status: status, ok: true }; } },
+    weapon: { get_damage: function () { return 24; }, ping: function () { return 'weapon-ready'; } },
+    skill: { release: function () { return 'skill-ready'; }, ping: function () { return 'skill-ready'; } },
+    audio: { cue: function (name) { return 'cue:' + name; }, ping: function () { return 'audio-ready'; } }
+  };
+  function buildSlots() {
+    var slots = system.listSlots();
+    var html = [];
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      html.push('<label class="slot-row" data-slot="' + esc(s.key) + '">' +
+        '<input type="checkbox" id="slot-' + esc(s.key) + '">' +
+        '<span><span class="sname">' + esc(s.name) + '</span><span class="iface">' + esc(s.interface) + '</span>' +
+        '<span class="prov">' + esc(s.provider) + '</span><span class="state">未启用</span></span></label>');
+    }
+    $('slot-list').innerHTML = html.join('');
+    for (var j = 0; j < slots.length; j++) {
+      (function (key) {
+        var input = $('slot-' + key);
+        input.addEventListener('change', function () {
+          if (input.checked) {
+            if (!system.getSlot(key).bound) system.bindSlot(key, DEMO_ADAPTERS[key] || { ping: function () { return key; } });
+            system.enableSlot(key);
+            setToast('插槽 ' + key + ' 已绑定演示适配器并启用。');
+          } else {
+            system.disableSlot(key);
+            setToast('插槽 ' + key + ' 已关闭（保留绑定，可再次启用）。');
+          }
+          drainAndLog();
+          renderAll();
+        });
+      })(slots[j].key);
+    }
+  }
+
+  // ---- 初始化 ------------------------------------------------------------
+  for (var i = 0; i < UNITS.length; i++) system.addUnit(UNITS[i][0], UNITS[i][1]);
+  system.drainEvents();
+  eventFeed = [];
+  pushLog('combat_created', '战斗初始化：3 个单位就位，已加载 GM007 战斗结算核心', 'hot');
+  buildSlots();
+  renderAll();
+  setToast('初始状态：剑士 140 HP；地牢守卫 180 HP + 30 护盾；骷髅弓手 95 HP。攻击目标：地牢守卫。');
+
+  window.__GM007Demo = {
+    system: system,
+    getSelectedTarget: function () { return selectedTarget; },
+    getLastResult: function () { return lastResult; },
+    getEventFeed: function () { return eventFeed.slice(); }
+  };
+})();
+</script>
+</body>
+</html>

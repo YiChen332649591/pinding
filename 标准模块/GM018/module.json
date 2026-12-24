@@ -1,0 +1,139 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:actor-art",
+  "name": "GM018 角色美术表现",
+  "version": "0.1.0",
+  "tags": [
+    "渲染表现",
+    "玩家角色",
+    "怪物"
+  ],
+  "description": "GM018 角色美术表现 v0.1.0 标准包（P0）：提供 actor.art / actor.art.view 接口（IF-057 / IF-058），纯数据内核实现素材元数据登记、外观配置与角色绑定、单图 / 网格精灵表 / 显式帧列表归一化、状态映射与优先级状态机、确定性 tick 与事件帧、DrawItem 绘制描述（源矩形 / 目标尺寸 / 锚点偏移 / 翻转 / 缩放 / 透明度 / 染色 / 受击闪白）、四类兜底占位、7 类事件、只读 ActorArtView 与诊断摘要；Python / JS 双核同口径，附原生 Canvas 演示页（真实本地 CC0 素材）。不加载图片 / 不解码 / 不创建 Canvas / DOM、不排序 / 不做命中 / 不碰存档与联机；P1 多图层 / 方向集 / 过渡混合 / 头像等不实现。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "presentation",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM018",
+    "module_code": "GM018",
+    "rel": "通用模块/GM018",
+    "sha256": ""
+  },
+  "language": {
+    "source": "GDScript / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "actor.art",
+      "actor.art.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "art_config_schema": "gameplug.actor_art_config/1.0",
+    "appearance_schema": "gameplug.actor_appearance/1.0",
+    "actor_art_view_schema": "gameplug.actor_art_view/1.0",
+    "appearance_kinds": [
+      "player",
+      "enemy",
+      "npc",
+      "other"
+    ],
+    "loop_modes": [
+      "loop",
+      "once_return",
+      "once_hold"
+    ],
+    "style_shapes": [
+      "circle",
+      "rect"
+    ],
+    "event_types": [
+      "actor_bound",
+      "actor_unbound",
+      "state_changed",
+      "clip_started",
+      "frame_event",
+      "clip_looped",
+      "clip_finished"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_asset",
+      "duplicate_asset",
+      "unknown_asset",
+      "asset_in_use",
+      "invalid_appearance",
+      "duplicate_appearance",
+      "unknown_appearance",
+      "appearance_in_use",
+      "invalid_clip",
+      "duplicate_clip",
+      "unknown_clip",
+      "frame_out_of_bounds",
+      "invalid_state_map",
+      "unknown_state",
+      "invalid_actor",
+      "duplicate_actor",
+      "unknown_actor",
+      "actor_dead",
+      "transition_rejected",
+      "invalid_option",
+      "invalid_dt",
+      "registry_limit_reached",
+      "actor_limit_reached"
+    ],
+    "defaults": {
+      "config": {
+        "schema": "gameplug.actor_art_config/1.0",
+        "default_state": "idle",
+        "max_events": 256,
+        "max_actors": 1024,
+        "max_registered": 512,
+        "strict_unknown_fields": true
+      },
+      "clip_fps": 8,
+      "loop_mode": "loop",
+      "priority": 0,
+      "dead_priority": 100,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "style": {
+        "shape": "circle",
+        "radius": 11,
+        "width": 22,
+        "height": 22,
+        "fill": "#8a94a6",
+        "stroke": null,
+        "label": null,
+        "label_color": "#ffffff",
+        "opacity": 1
+      },
+      "flash": {
+        "color": "#ffffff",
+        "alpha": 0.8,
+        "duration": 0.08
+      }
+    }
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm018_actor_art_core.js",
+    "tests/test_actor_art_core.py",
+    "tests/test_actor_art_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

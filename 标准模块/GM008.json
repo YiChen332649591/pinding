@@ -1,0 +1,473 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:scene-core",
+  "code": "GM008",
+  "name": "GM008 场景",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "场景关卡",
+    "核心底座"
+  ],
+  "version": "0.2.0",
+  "status": "pilot",
+  "provides": [
+    "scene.catalog",
+    "scene.runtime",
+    "scene.view"
+  ],
+  "requires": [],
+  "summary": "2D 场景空间逻辑与场景运行时通用底座：第一版只做 2D 矩形场景 + 网格（width / height 为格数，tile_size 为像素/格），分为「场景定义（scene.catalog 静态数据）/ 场景运行时（scene.runtime 逻辑 + 事件）/ 场景表现（独立渲染层，只读 scene.view）」三层。负责场景定义归一化与系统校验、边界与 blocked_tiles 可行走查询、出生点、传送门切换与实体迁移、区域 zone / trigger 进入离开与 once 触发（zone 可用 zone_type 标 normal / pvp / pve / build，建造区可附 territory_id 作空间关联）、交互点距离校验、实体坐标注册 / 移动 / 移除与空间查询、巡逻路线静态数据；不管生命 / 属性 / 技能 / AI / 战斗 / 掉落。区域 zone_type / territory_id 仅做空间标签与事件，不判定 PVP / PVE 战斗规则、掉落规则、建造权限或领地归属。寻路 find_path、视线 check_line_of_sight 只预留返回 reserved，3D 为 not_in_scope；渲染、镜头、物理、动画不在本模块。提供 scene.catalog、scene.runtime、scene.view；不绑定插槽也能独立运行。",
+  "when_to_use": [
+    "需要一个不绑定渲染的 2D 场景空间逻辑底座：矩形房间 + 网格、边界 / 障碍、出生点、传送门、区域、交互点、巡逻路线",
+    "需要把静态场景定义与运行时分开：scene.catalog 只读定义，scene.runtime 记录当前场景 / 实体坐标 / 所属区域 / 已触发记录并发事件",
+    "需要统一的场景事件：scene_loaded / entity_moved / movement_blocked / area_entered / area_exited / trigger_fired / portal_used / interact_requested",
+    "需要给 2D 渲染层提供只读视图：get_view_state() 输出场景尺寸、网格、障碍格、区域（含 fired）、出生点、传送门、交互点、巡逻路线、实体坐标与预留接口状态",
+    "需要按场景 / 关卡切换房间并迁移实体：use_portal 校验半径 → portal_used → scene_loaded → 实体落到目标出生点；load_scene 只切场景并清空当前场景实体",
+    "需要后续按需扩展寻路 / 视线 / 3D：核心已预留 find_path / check_line_of_sight（返回 reserved）与 third_dimension（not_in_scope），当前不实现",
+    "需要给场景区域打 PVP / PVE / 建造区 / 普通区标签：area.zone_type = normal / pvp / pve / build，建造区可带 territory_id；进入离开事件与 get_entity_zones(entity_id) 同步返回标签"
+  ],
+  "when_not_to_use": [
+    "3D 场景 / 多楼层 / 高度地形 / 连续碰撞体：第一版明确不做，3D 后置；碰撞形状与每帧物理走 GM005 collision 插槽或专用物理模块",
+    "寻路 A* / 流场 / 导航网格 / 视线遮挡射线 / 迷雾：当前只预留接口返回 reserved，不提供实现",
+    "地图编辑器、关卡生成、完整渲染 / 镜头 / 光照 / 动画 / 粒子：渲染层与本模块独立，模块只给只读视图与事件",
+    "生命 / 属性 / 技能 / 敌人 AI / 战斗结算 / 掉落：分别走 GM003 / GM004 / GM005 / GM006 / GM007；本模块只保存实体的坐标与标签，不保存战斗状态",
+    "拾取、开门、对话、过场等交互业务：request_interact 只校验距离并发 interact_requested 事件，业务由外部监听处理",
+    "直接拿通用模块定义 GM008.json 参与拼装：定义层只定型契约；参与拼装走同目录 v2.0 标准包 GM008/（过 manifest 门禁后由平台目录自动发现，key=generic:GM008）",
+    "PVP / PVE 战斗规则、掉落规则、建造权限、领地归属判定：GM008 只提供区域标签与进出事件，规则由战斗 / 掉落 / 领地层等外部模块消费"
+  ],
+  "contract": {
+    "interface": "scene.catalog + scene.runtime + scene.view；无外部插槽依赖，核心不绑定任何插槽也能独立运行",
+    "interface_fields_ref": "game-registry/interfaces.json IF-033（scene.catalog / SceneDef）、IF-034（scene.runtime / SceneRuntimeState 与 SceneSystem 方法）、IF-035（scene.view / SceneViewState）",
+    "core_capabilities": [
+      "scene.catalog：normalize_scene(raw) 归一化并校验单个场景定义；normalize_scene_system(options) 校验场景非空 / id 唯一 / 起始场景存在 / 传送门目标场景与 target_spawn 存在（target_spawn 省略时取目标场景第一个出生点）；list_scenes / get_scene_def / get_scene_summary 读取深拷贝",
+      "2D 矩形场景 + 网格：width / height 为格数，tile_size 为像素/格（默认 32），width_px / height_px 为像素尺寸；原点左上，x 向右 / y 向下；is_walkable(x, y) 同时检查越界与 blocked_tiles 命中，get_tile_at(x, y) 返回 {tx, ty, blocked}，get_blocked_tiles 返回深拷贝",
+      "实体运行时：register_entity(entity_id, {x?, y?, name?, tags?})（不传坐标取当前场景第一个出生点；重复 entity_exists；位置错误 out_of_bounds / blocked；无出生点 no_spawn_point）、remove_entity、move_entity（被阻挡返回 blocked 并发 movement_blocked；成功发 entity_moved 并同步区域）、get_entity / list_entities / get_entity_areas / get_entity_zones",
+      "区域 zone / trigger：半开矩形 [x, x+width) × [y, y+height)；zone 可设 zone_type = normal / pvp / pve / build（默认 normal）与可选 territory_id 空间关联；进入发 area_entered，离开发 area_exited（事件载荷含 zone_type / territory_id）；trigger 进入发 trigger_fired；once=true 在一次系统运行周期内只触发一次，跨 load_scene 保持已触发，reset 清空全部已触发记录；只读视图里每个 trigger 带 fired 标记",
+      "传送门与场景切换：get_portals_in_range / find_nearby_portal 按半径筛选并按距离升序；use_portal(portal_id, entity_id?) 校验实体存在与在半径内 → 发 portal_used → load_scene(目标场景, target_spawn) → 重新注册实体到 target_spawn 并保留 name / tags；load_scene(scene_id, {spawn_id?}) 清空当前场景实体并发 scene_loaded（不重置 tick / 已触发记录）",
+      "交互点：get_interactables_in_range / find_nearby_interactable 按半径筛选；request_interact(entity_id, interactable_id) 校验实体 / 交互点存在与距离，成功只发 interact_requested 并返回 {ok, interactable, distance}，不执行业务",
+      "巡逻路线：patrol_routes 只作为静态数据保存（id / name / loop / points[]），校验至少 1 点且点在场景内；提供 get_patrol_route / list_patrol_routes 深拷贝查询；不驱动 AI 移动",
+      "空间查询：get_entity_zones(entity_id)、get_areas_at(x, y)、get_entities_in_area(area_id)、get_entities_in_rect({x, y, width, height})、get_portals_in_range、get_interactables_in_range；全部只读且返回深拷贝",
+      "事件总线：所有事件 {type, payload}，12 种事件 scene_created / scene_loaded / scene_reset / entity_added / entity_removed / entity_moved / movement_blocked / area_entered / area_exited / trigger_fired / portal_used / interact_requested；subscribe(callback) 返回退订函数；drain_events() 取队列；回调异常隔离；事件载荷深拷贝",
+      "只读视图：get_view_state() 输出 system_id / version / scene_id / scene_name / scene_summary / tile_size / width / height / width_px / height_px / tick / blocked_tiles / spawn_points / portals / areas（含 zone_type / territory_id / fired）/ interactables / patrol_routes / entities（含 tx / ty / tags / areas）/ reserved；渲染层只读此快照与事件",
+      "预留与不做：find_path(from_x, from_y, to_x, to_y) 与 check_line_of_sight(...) 校验数字后返回 {supported:false, status:'reserved', feature, reason:'not_implemented'}；RESERVED_FEATURES.third_dimension='not_in_scope'；不做渲染 / 镜头 / 物理 / 动画 / 3D"
+    ],
+    "states": [
+      {
+        "name": "active_scene",
+        "note": "当前场景：系统创建后为 start_scene；load_scene / use_portal 成功后切换；reset 回到 start_scene"
+      },
+      {
+        "name": "entity_present",
+        "note": "实体已注册：有当前场景坐标 x / y、所在格 tx / ty、tags 与所属区域列表；remove_entity / load_scene 清空"
+      },
+      {
+        "name": "area_zone",
+        "note": "zone 区域：半开矩形常驻区域，含 zone_type（normal / pvp / pve / build）与可选 territory_id；进入发 area_entered，离开发 area_exited，无 fired 语义"
+      },
+      {
+        "name": "area_trigger",
+        "note": "trigger 区域：进入发 area_entered + trigger_fired；once=true 在一次系统运行周期内只触发一次，跨 load_scene 保持已触发，reset 清空；视图带 fired 标记"
+      },
+      {
+        "name": "portal_transition",
+        "note": "传送：portal_used 后立即 load_scene 目标场景并清空原场景实体，实体重新注册到 target_spawn，保留 name / tags"
+      },
+      {
+        "name": "reserved",
+        "note": "寻路 / 视线：supported=false / status=reserved；third_dimension=not_in_scope"
+      }
+    ],
+    "slots": [],
+    "operations": [
+      {
+        "name": "create_scene_system",
+        "input": {
+          "options": "{system_id?, start_scene?, scenes?: SceneDef[]}"
+        },
+        "output": "SceneSystem 实例（创建即发 scene_created 并 load_scene(start_scene)）",
+        "note": "Python 与 JS 同口径；scenes 缺省用内置 2 个示例场景 dungeon_corridor / branch_room；start_scene 缺省取第一个场景"
+      },
+      {
+        "name": "normalize_scene / normalize_scene_system",
+        "input": "raw: SceneDef / options: {system_id?, start_scene?, scenes}",
+        "output": "归一化后的 SceneDef / 系统配置",
+        "note": "校验必填、范围、id 唯一、出生点 / 传送门在可行走范围、区域 / 交互点 / 巡逻点不越界、传送门目标场景与出生点存在；不修改入参"
+      },
+      {
+        "name": "list_scenes / get_scene_def / get_scene_summary",
+        "input": "scene_id?: string",
+        "output": "SceneSummary[] / SceneDef|null / SceneSummary|null",
+        "note": "缺省 scene_id 取当前场景；返回深拷贝；未知返回 null"
+      },
+      {
+        "name": "is_walkable / get_tile_at / get_blocked_tiles",
+        "input": "x: number, y: number",
+        "output": "boolean / {tx, ty, blocked}|null / [tx, ty][]",
+        "note": "越界或命中 blocked_tiles 即不可行走；非数字坐标 is_walkable=false、get_tile_at=null"
+      },
+      {
+        "name": "get_spawn_point / get_patrol_route / list_patrol_routes",
+        "input": "spawn_id?: string / route_id: string",
+        "output": "SpawnPoint|null / PatrolRoute|null / PatrolRoute[]",
+        "note": "get_spawn_point 缺省取第一个出生点；返回深拷贝"
+      },
+      {
+        "name": "register_entity",
+        "input": {
+          "entity_id": "string",
+          "options": "{x?, y?, name?, tags?}"
+        },
+        "output": "{ok:true, entity} 或 {ok:false, reason}",
+        "note": "x / y 要么都传要么都不传；都不传取当前场景第一个出生点；reason: entity_exists / invalid_position / blocked / out_of_bounds / no_spawn_point；成功发 entity_added 并同步区域"
+      },
+      {
+        "name": "remove_entity / get_entity / list_entities / get_entity_areas",
+        "input": "entity_id: string",
+        "output": "移除结果 / 实体快照|null / 实体快照[] / 区域 id 数组|null",
+        "note": "remove_entity 先对实体所在区域发 area_exited，再发 entity_removed；未知返回 {ok:false, reason:'unknown_entity'} 或 null"
+      },
+      {
+        "name": "move_entity",
+        "input": "entity_id: string, x: number, y: number",
+        "output": "{ok:true, entity, entered_areas, exited_areas} 或 {ok:false, reason}",
+        "note": "被阻挡 / 越界发 movement_blocked，状态不变；成功发 entity_moved 并同步区域进入离开 / trigger"
+      },
+      {
+        "name": "get_areas_at / get_entities_in_area / get_entities_in_rect",
+        "input": "x, y / area_id / {x, y, width, height}",
+        "output": "Area[] / Entity[]|null / Entity[]",
+        "note": "半开区间判断；get_entities_in_area 未知 area 返回 null；rect 宽高必须 > 0"
+      },
+      {
+        "name": "load_scene",
+        "input": "scene_id: string, options?: {spawn_id?}",
+        "output": "{ok:true, scene_id, previous_scene_id, spawn_id} 或 {ok:false, reason}",
+        "note": "unknown_scene / unknown_spawn 失败不改状态；成功清空当前场景实体并发 scene_loaded；不重置 tick 与已触发记录"
+      },
+      {
+        "name": "get_portals_in_range / find_nearby_portal / use_portal",
+        "input": "entity_id / portal_id, entity_id?",
+        "output": "Portal[]（带 distance） / Portal|null / {ok, portal_id, from_scene, to_scene, spawn_id, x, y, entity}|{ok:false, reason}",
+        "note": "以实体坐标为圆心、portal.radius 为半径，距离 <= radius 视为在范围内（带 1e-9 容差）；use_portal 错误项 unknown_portal / unknown_target_scene / unknown_target_spawn / unknown_entity / out_of_range"
+      },
+      {
+        "name": "get_interactables_in_range / find_nearby_interactable / request_interact",
+        "input": "entity_id / entity_id, interactable_id",
+        "output": "Interactable[]（带 distance） / Interactable|null / {ok:true, interactable, distance}|{ok:false, reason}",
+        "note": "request_interact 错误项 unknown_entity / unknown_interactable / out_of_range；成功只发 interact_requested"
+      },
+      {
+        "name": "tick / reset",
+        "input": "delta: number（秒，>=0） / 无",
+        "output": "SceneViewState",
+        "note": "tick 累计系统时间并返回视图，负数抛错；reset 清空实体 / 区域 / 已触发记录 / tick=0 并发 scene_reset + scene_loaded 回到起始场景"
+      },
+      {
+        "name": "subscribe / drain_events / get_view_state",
+        "input": "callback(event) / 无 / 无",
+        "output": "退订函数 / Event[] / SceneViewState",
+        "note": "subscribe 回调异常隔离；drain_events 取走并清空队列；所有快照与事件载荷均为深拷贝"
+      },
+      {
+        "name": "find_path / check_line_of_sight",
+        "input": "from_x, from_y, to_x, to_y: number",
+        "output": "{supported:false, status:'reserved', feature, reason:'not_implemented'}",
+        "note": "预留接口：只校验参数为数字，不实现寻路 / 视线算法"
+      }
+    ],
+    "events": [
+      "scene_created",
+      "scene_loaded",
+      "scene_reset",
+      "entity_added",
+      "entity_removed",
+      "entity_moved",
+      "movement_blocked",
+      "area_entered",
+      "area_exited",
+      "trigger_fired",
+      "portal_used",
+      "interact_requested"
+    ],
+    "data_model": {
+      "SceneDef": "id, name, tile_size, width, height, width_px, height_px, blocked_tiles[[tx,ty]], spawn_points[{id,name,x,y,tx,ty}], portals[{id,name,x,y,radius,target_scene,target_spawn}], areas[{id,name,kind(zone/trigger),zone_type(normal/pvp/pve/build),territory_id,x,y,width,height,once}], interactables[{id,name,kind,x,y,radius}], patrol_routes[{id,name,loop,points[[x,y]]}], meta{}",
+      "SceneSummary": "id, name, tile_size, width, height, width_px, height_px, blocked_tile_count, spawn_count, portal_count, area_count, interactable_count, patrol_route_count",
+      "SceneEntityView": "id, name, x, y, tx, ty, tags[], areas[]",
+      "SceneViewState": "system_id, version, scene_id, scene_name, scene_summary, tile_size, width, height, width_px, height_px, tick, blocked_tiles, spawn_points, portals, areas(含 zone_type / territory_id / fired), interactables, patrol_routes, entities[], reserved{pathfinding, line_of_sight, third_dimension}",
+      "SceneEvent": "{type, payload}；12 种事件见 events"
+    },
+    "storage_targets": "内存（当前场景 + 实体坐标 / 区域缓存 + 已触发 trigger 记录 + 事件队列 + 订阅者）；不写文件，存档由外部 save.state 按需消费 get_view_state() / get_scene_def() 快照"
+  },
+  "config": {
+    "defaults": {
+      "system_id": "gm008-demo",
+      "start_scene": "dungeon_corridor",
+      "tile_size": 32,
+      "default_radius": 28,
+      "area_kinds": [
+        "zone",
+        "trigger"
+      ],
+      "area_zone_types": [
+        "normal",
+        "pvp",
+        "pve",
+        "build"
+      ],
+      "reserved": {
+        "pathfinding": "reserved",
+        "line_of_sight": "reserved",
+        "third_dimension": "not_in_scope"
+      },
+      "builtin_scenes": [
+        {
+          "id": "dungeon_corridor",
+          "name": "地牢走廊",
+          "width": 16,
+          "height": 10,
+          "tile_size": 32,
+          "blocked_tiles": [
+            [
+              7,
+              6
+            ]
+          ],
+          "spawns": [
+            "start",
+            "hall_spawn"
+          ],
+          "portals": [
+            "to_branch → branch_room/entry"
+          ],
+          "areas": [
+            "corridor_zone(zone)",
+            "hub_zone(zone)",
+            "hall_zone(zone)",
+            "hall_trigger(trigger·once)"
+          ],
+          "interactables": [
+            "clue_1(clue)"
+          ],
+          "patrol_routes": [
+            "skeleton_patrol"
+          ]
+        },
+        {
+          "id": "branch_room",
+          "name": "分支房间",
+          "width": 12,
+          "height": 10,
+          "tile_size": 32,
+          "blocked_tiles": [
+            [
+              5,
+              6
+            ],
+            [
+              6,
+              6
+            ]
+          ],
+          "spawns": [
+            "entry",
+            "alt"
+          ],
+          "portals": [
+            "back_to_corridor → dungeon_corridor/start"
+          ],
+          "areas": [
+            "branch_zone(zone)",
+            "treasure_trigger(trigger·once)"
+          ],
+          "interactables": [
+            "key(key)",
+            "treasure(treasure)",
+            "merchant_clue(merchant)"
+          ],
+          "patrol_routes": [
+            "guard_loop"
+          ]
+        }
+      ]
+    },
+    "units": "坐标 / 半径 / 宽高用像素（number，可为浮点）；width / height / tile_size 格数或像素正值，width / height 为整数；时间 tick 用秒（float）；事件名与字段统一 snake_case；JS 核心方法与 Python 同名并同时提供 camelCase 别名"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM008/standard/python/main.py",
+      "exports": [
+        "SceneSystem",
+        "create_scene_system",
+        "normalize_scene",
+        "normalize_scene_system",
+        "demo_run",
+        "main",
+        "AREA_ZONE_TYPES"
+      ],
+      "from_modules": [
+        "M007",
+        "M048",
+        "M121",
+        "M122"
+      ],
+      "storage": "内存（场景定义 + 实体运行时 + 事件队列）；纯标准库，无界面依赖",
+      "tested": "2026-12-20 Python 3.13 unittest 27/27 通过；py_compile 通过；CLI demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM008/standard/web/gm008_scene_core.js",
+      "exports": [
+        "SceneSystem",
+        "createSceneSystem",
+        "normalizeScene",
+        "normalizeSceneSystem",
+        "demoRun",
+        "DEFAULT_SCENES",
+        "RULES",
+        "EVENT_TYPES",
+        "RESERVED_FEATURES",
+        "AREA_KINDS",
+        "AREA_ZONE_TYPES"
+      ],
+      "from_modules": [
+        "M007",
+        "M048",
+        "M121",
+        "M122"
+      ],
+      "storage": "内存（与 Python 核心同口径，供界面与 Node 直接调用）",
+      "tested": "2026-12-20 Node v22 核心自测 25/25 通过（含默认场景 / 非法输入 / 区域 zone_type / 区域触发 / 传送 / 交互 / 预留接口 / 深拷贝）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM008/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M007",
+        "M048",
+        "M121",
+        "M122"
+      ],
+      "storage": "内存（场景演示运行时；file:/ 双击即开）",
+      "tested": "2026-12-19 无头 Edge file:/ 验收：初始探针 15/15、流程探针 33/33，0 控制台报错；分支房间截图探针通过（2026-12-20 v0.2.0 核心改动未改界面）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M007",
+      "code": "M007",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/core/grid.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮地牢/game1-master/src/core/grid.js（以玩家为中心的固定尺寸空间网格，链表分桶查询）",
+      "fit": "reference",
+      "implemented": [
+        "网格单元尺寸 + 世界坐标换算到格子坐标的思路（tile_size → tx / ty）",
+        "越界不参与查询的边界意识",
+        "网格与碰撞底座作为独立逻辑层的分层方式"
+      ],
+      "took": "只取 2D 网格与边界思路，收缩成矩形场景的可行走查询 is_walkable / get_tile_at 与 blocked_tiles；原 M007 是每帧实体链表空间分区，GM008 第一版不做动态空间分区与连续碰撞，寻路留给预留接口。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M048",
+      "code": "M048",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/core/grid.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮试炼/src/core/grid.js（与暗潮地牢 M007 同套空间网格的参考实现）",
+      "fit": "reference",
+      "implemented": [
+        "同一套网格与碰撞底座在多游戏复用的可行性（M007 与 M048 同结构）",
+        "网格坐标换算与越界裁剪的通用写法参考"
+      ],
+      "took": "作为跨游戏复用依据与参考实现，不复制代码；GM008 的 2D 场景网格直接写成独立的标准包核心。"
+    },
+    {
+      "module_id": "ksanadock/microverse/M121",
+      "code": "M121",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/RoomData.gd",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/script/RoomData.gd（RoomData：name / position / size / description / important_locations）",
+      "fit": "core",
+      "implemented": [
+        "房间作为静态数据结构：名称 / 位置 / 尺寸 / 描述 / 重要位置点",
+        "定义与运行时分离的数据组织方式（RoomData 与 RoomManager 分开）"
+      ],
+      "took": "把房间数据扩展为 GM008 的 SceneDef：id / name / tile_size / width / height / blocked_tiles / spawn_points / portals / areas / interactables / patrol_routes / meta；不搬 GDScript 代码。"
+    },
+    {
+      "module_id": "ksanadock/microverse/M122",
+      "code": "M122",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/RoomManager.gd",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/script/RoomManager.gd（Room 注册表、根据角色坐标判断所在房间、重要位置查询）",
+      "fit": "core",
+      "implemented": [
+        "房间注册表与按角色坐标判断当前所在房间的做法",
+        "房间切换与房间内对象管理的运行时职责划分",
+        "房间重要位置点按房间查询"
+      ],
+      "took": "收口为 GM008 的 SceneSystem：场景目录 / 当前场景 / 点是否在矩形区域内的区域判定 / 实体注册与场景切换 / 传送门迁移；不复制 GDScript 实现。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [
+    {
+      "module_id": "local:暗潮地牢/M023",
+      "reason": "敌人索敌 / 巡逻 / 追击 / 攻击意图归 GM005 敌人角色；GM008 只提供 patrol_routes 静态巡逻点数据，不驱动 AI 移动，也不消费敌人状态"
+    }
+  ],
+  "gaps": [
+    "寻路（A* / 流场 / 导航网格）未实现：find_path 只预留返回 {supported:false, status:'reserved', feature:'pathfinding'}，留给后续场景导航模块或游戏自身",
+    "视线 / 遮挡射线 / 光照 / 迷雾未实现：check_line_of_sight 只预留返回 reserved",
+    "3D 场景 / 多楼层 / 高度地形：明确后置，third_dimension=not_in_scope",
+    "渲染 / 镜头 / 光照 / 粒子 / 动画 / 物理：不在本模块；当前只给只读 scene.view 与事件，标准包界面只是演示壳的 SVG 渲染",
+    "碰撞形状只有矩形场景边界 + 整格 blocked_tiles：不做圆形 / 多边形连续碰撞、动态障碍、单向通行、高低差与挤压推开",
+    "区域只有半开矩形（zone / trigger 两种）：不做圆形 / 多边形区域、条件触发器（钥匙 / 计数 / 延迟）、触发后效果脚本；trigger_fired 只发事件",
+    "交互点只做距离校验并发 interact_requested：拾取 / 开门 / 对话 / 任务推进由接入方监听处理",
+    "传送门为点 + 半径触发、目标为同系统内场景出生点：不做跨地图加载、条件门（锁 / 钥匙）、过场与动画",
+    "巡逻路线只存点数组与 loop 标记，无路径合法性校验（只校验点在场景内），不驱动 AI，也不做运行时路径进度",
+    "未做存档序列化：系统状态在内存，可由外部 save.state 按需消费 get_view_state() / get_scene_def() 快照",
+    "无网络同步 / 多人权威场景：当前为单机场景运行时",
+    "内置 2 个示例场景（地牢走廊 / 分支房间）基于通用场景经验与来源模块结构自研，未复制原游戏实现代码",
+    "PVP / PVE 战斗规则、掉落规则、建造权限、领地归属判定不在本模块：区域只存 zone_type / territory_id 标签并发进出事件，规则由外部模块消费"
+  ],
+  "created_at": 1797671441401,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM008",
+    "manifest": "GM008/module.json",
+    "module_id": "generic:scene-core",
+    "schema": "gameplug.module/2.0",
+    "version": "0.2.0",
+    "entry": {
+      "logic": "GM008/standard/python/main.py",
+      "ui": "GM008/standard/web/index.html"
+    },
+    "tests": [
+      "GM008/tests/test_scene_module.py",
+      "GM008/tests/test_scene_core.js"
+    ],
+    "tested": {
+      "python_unittest": "27/27",
+      "js_core": "Node v22 自测 25/25",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest(GM008) errors=[]（2026-12-20 v0.2.0）",
+      "web": "2026-12-19 无头 Edge file:/ 验收：初始探针 15/15、流程探针 33/33，0 控制台报错；分支房间截图探针通过",
+      "generic_validator": "通过：通用模块 13 个 / 来源回挂 41 条（2026-12-20 未改来源回挂；节点/JSON 语法复验通过）",
+      "modules_validator": "通过：7 项目 / 303 模块，字段、编号、角色/标签、路径全部正常（2026-12-20 复验）"
+    },
+    "status": "verified",
+    "platform_catalog": "已验证（2026-12-20）：AssemblyManager._catalog_modules() 自动发现 generic:GM008，version=0.2.0、pluggable=true、readonly=true、package_ui_path=游戏登记汇总/模块包/通用模块/GM008/standard/web/index.html"
+  }
+}

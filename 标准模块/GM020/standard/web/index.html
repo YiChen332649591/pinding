@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM020 怪物感知与行为 · 标准演示</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a2e;
+    --panel-2: #0f1628;
+    --border: #243252;
+    --text: #e8eefc;
+    --muted: #8ea0c4;
+    --dim: #64769a;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --orange: #fb923c;
+    --red: #f87171;
+    --purple: #a78bfa;
+    --teal: #2dd4bf;
+    --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 520px at 12% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+      radial-gradient(900px 500px at 95% 0%, rgba(167, 139, 250, 0.10), transparent 60%),
+      var(--bg);
+  }
+  .app { max-width: 1440px; margin: 0 auto; padding: 16px 18px 26px; }
+  header.top {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+    padding: 12px 14px; margin-bottom: 12px;
+    background: linear-gradient(180deg, rgba(22, 32, 56, 0.96), rgba(16, 24, 43, 0.96));
+    border: 1px solid var(--border); border-radius: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 10px; flex: 0 0 auto;
+    background: linear-gradient(135deg, #f97316, #ef4444 60%, #a855f7);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; color: #fff; letter-spacing: 0.5px;
+    box-shadow: 0 6px 18px rgba(239, 68, 68, 0.28);
+  }
+  h1 { font-size: 18px; margin: 0; line-height: 1.25; font-weight: 700; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .top-spacer { flex: 1 1 auto; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 11px; padding: 4px 8px;
+    border-radius: 999px; border: 1px solid var(--border);
+    color: var(--muted); background: rgba(10, 16, 30, 0.55); white-space: nowrap;
+  }
+  .pill.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); }
+  .pill.ver { color: var(--cyan); border-color: rgba(56, 189, 248, 0.35); }
+  .pill.id { color: var(--purple); border-color: rgba(167, 139, 250, 0.35); }
+  .layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) 396px;
+    gap: 14px; align-items: start;
+  }
+  .left-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card {
+    background: linear-gradient(180deg, rgba(20, 29, 51, 0.96), rgba(15, 23, 42, 0.96));
+    border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+  }
+  .stage-card { overflow: hidden; }
+  .stage-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    background: rgba(10, 16, 30, 0.35);
+  }
+  .stage-title { font-size: 13px; font-weight: 700; color: #dbe7ff; }
+  .hud-chip {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px;
+    background: rgba(8, 13, 26, 0.55); white-space: nowrap;
+  }
+  .hud-chip b { color: var(--text); font-weight: 600; }
+  .hud-chip.paused { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+  .canvas-wrap {
+    position: relative; background: #080d1a; line-height: 0;
+    border-bottom: 1px solid var(--border); overflow: hidden;
+  }
+  canvas#stage { width: 100%; height: auto; display: block; aspect-ratio: 3 / 2; cursor: crosshair; touch-action: none; }
+  .canvas-hint {
+    position: absolute; left: 10px; bottom: 8px; right: 10px;
+    display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
+    font-size: 11px; color: rgba(210, 224, 250, 0.72); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  }
+  .canvas-hint span { background: rgba(8, 13, 26, 0.62); border: 1px solid rgba(80, 105, 150, 0.35); border-radius: 6px; padding: 3px 6px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px;
+    align-items: center;
+  }
+  button.btn {
+    appearance: none; border: 1px solid var(--border); background: #18233c; color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 600; padding: 7px 11px; border-radius: 8px;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s, transform 0.05s;
+    white-space: nowrap;
+  }
+  button.btn:hover { background: #1e2c4a; border-color: #36507e; }
+  button.btn:active { transform: translateY(1px); }
+  button.btn.primary { background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: #3b82f6; color: #fff; }
+  button.btn.warn { background: #3a2a12; border-color: #925c14; color: #fcd34d; }
+  button.btn.danger { background: #3b1820; border-color: #92324a; color: #fca5a5; }
+  button.btn.ghost { background: transparent; }
+  .toolbar .sep { flex: 1 1 auto; }
+  .hint-line { padding: 0 12px 10px; font-size: 11px; color: var(--dim); line-height: 1.5; }
+  .inspector { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px 8px;
+  }
+  .panel-head h2 { margin: 0; font-size: 12px; letter-spacing: 0.3px; color: #cfe0ff; text-transform: uppercase; }
+  .panel-head .tiny { font-size: 11px; color: var(--dim); font-family: var(--mono); }
+  .panel-body { padding: 0 12px 12px; }
+  .monster-list { display: flex; flex-direction: column; gap: 6px; }
+  .monster-row {
+    display: flex; align-items: center; gap: 8px; padding: 8px 9px;
+    border: 1px solid var(--border); border-radius: 9px; background: rgba(9, 14, 27, 0.45);
+    cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .monster-row:hover { border-color: #36507e; }
+  .monster-row.selected { border-color: var(--cyan); background: rgba(56, 189, 248, 0.10); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.18); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); flex: 0 0 auto; box-shadow: 0 0 8px currentColor; }
+  .dot.active { background: var(--red); color: var(--red); }
+  .dot.passive { background: var(--teal); color: var(--teal); }
+  .dot.dummy { background: #94a3b8; color: #94a3b8; }
+  .dot.fov { background: var(--amber); color: var(--amber); }
+  .dot.threat { background: #f97316; color: #f97316; }
+  .dot.social { background: var(--purple); color: var(--purple); }
+  .dot.listener { background: #f472b6; color: #f472b6; }
+  .dot.selector { background: #818cf8; color: #818cf8; }
+  .dot.boss { background: #ef4444; color: #ef4444; }
+  .dot.patrol { background: #4ade80; color: #4ade80; }
+  .m-name { font-size: 12px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+  .m-sub { font-size: 10px; color: var(--dim); font-family: var(--mono); white-space: nowrap; }
+  .state-tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+  }
+  .state-tag.idle { color: #94a3b8; border-color: #475569; }
+  .state-tag.patrol { color: var(--green); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
+  .state-tag.alert { color: var(--amber); border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.09); }
+  .state-tag.chase { color: var(--red); border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.10); }
+  .state-tag.return { color: var(--purple); border-color: rgba(167, 139, 250, 0.5); background: rgba(167, 139, 250, 0.09); }
+  .state-tag.investigate { color: var(--teal); border-color: rgba(45, 212, 191, 0.5); background: rgba(45, 212, 191, 0.09); }
+  .state-tag.search { color: var(--cyan); border-color: rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.09); }
+  .state-tag.dead { color: #64748b; border-color: #334155; background: rgba(51, 65, 85, 0.25); text-decoration: line-through; }
+  .kv-grid { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 5px 8px; font-size: 12px; }
+  .kv-grid dt { color: var(--dim); }
+  .kv-grid dd { margin: 0; color: #dce8ff; font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+  .kv-grid dd.hot { color: var(--amber); }
+  .kv-grid dd.red { color: var(--red); }
+  .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .metric { border: 1px solid var(--border); border-radius: 8px; padding: 6px 7px; background: rgba(9, 14, 27, 0.45); min-width: 0; }
+  .metric .k { font-size: 10px; color: var(--dim); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .metric .v { font-size: 14px; font-weight: 700; font-family: var(--mono); color: #e2ecff; margin-top: 1px; }
+  .metric .v.green { color: var(--green); } .metric .v.amber { color: var(--amber); }
+  .metric .v.red { color: var(--red); } .metric .v.cyan { color: var(--cyan); }
+  .log-box { height: 178px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: rgba(7, 11, 22, 0.65); padding: 6px; font-family: var(--mono); font-size: 10.5px; line-height: 1.55; }
+  .log-line { display: flex; gap: 6px; padding: 1px 0; border-bottom: 1px dashed rgba(52, 70, 105, 0.22); }
+  .log-line:last-child { border-bottom: none; }
+  .log-n { color: #4d5f82; flex: 0 0 auto; width: 24px; text-align: right; }
+  .log-t { flex: 0 0 auto; font-weight: 700; }
+  .log-b { color: var(--muted); flex: 0 0 auto; }
+  .log-p { color: #b7c7e6; min-width: 0; overflow-wrap: anywhere; }
+  .log-line.host .log-t { color: var(--cyan); } .log-line.host .log-p { color: #a5d8f5; }
+  .t-state_changed .log-t { color: var(--purple); }
+  .t-alerted .log-t { color: var(--amber); }
+  .t-target_acquired .log-t { color: var(--orange); }
+  .t-target_lost .log-t { color: var(--red); }
+  .t-provoked .log-t { color: #fb7185; }
+  .t-leash_exceeded .log-t { color: #f97316; }
+  .t-return_started .log-t { color: var(--purple); }
+  .t-home_reached .log-t { color: var(--green); }
+  .t-threat_changed .log-t { color: #f97316; }
+  .t-call_for_help .log-t { color: var(--cyan); }
+  .t-noise_heard .log-t { color: var(--teal); }
+  .t-search_started .log-t { color: var(--cyan); }
+  .t-search_finished .log-t { color: var(--muted); }
+  .t-patrol_waypoint_reached .log-t { color: var(--green); }
+  .t-profile_switched .log-t { color: var(--amber); }
+  .t-reaction .log-t { color: var(--teal); }
+  .lab-card .stage-head { background: rgba(8, 13, 26, 0.42); }
+  .lab-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .lab-group { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: rgba(9, 14, 27, 0.42); }
+  .lab-title { font-size: 12px; font-weight: 700; color: #d6e4ff; margin-bottom: 6px; }
+  .lab-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .lab-hint { font-size: 11px; color: var(--dim); line-height: 1.45; flex: 1 1 240px; min-width: 0; }
+  .lab-hint b { color: #cfe0ff; font-family: var(--mono); font-weight: 600; }
+  button.btn.on { background: rgba(45, 212, 191, 0.16); border-color: rgba(45, 212, 191, 0.65); color: #99f6e4; }
+  code { font-family: var(--mono); font-size: 0.95em; color: #bfe3ff; }
+  .adapters { display: grid; grid-template-columns: 1fr; gap: 6px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .adapter-row { border-left: 2px solid var(--border); padding-left: 8px; }
+  .adapter-row b { color: #d5e2fa; font-weight: 600; }
+  .empty { color: var(--dim); font-size: 11px; padding: 8px 2px; }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    .inspector { min-width: 0; }
+    .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .app { padding: 10px 10px 20px; }
+    header.top { padding: 10px; gap: 8px; }
+    h1 { font-size: 16px; }
+    .sub { font-size: 11px; }
+    .pill { font-size: 10px; padding: 3px 7px; }
+    .toolbar { padding: 8px; gap: 6px; }
+    button.btn { font-size: 11px; padding: 7px 9px; }
+    .stage-head { padding: 8px 10px; }
+    .canvas-hint { font-size: 9px; left: 6px; right: 6px; bottom: 5px; }
+    .canvas-hint span:last-child { display: none; }
+    .panel-body { padding: 0 10px 10px; }
+    .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .kv-grid { grid-template-columns: 78px minmax(0, 1fr); }
+    .log-box { height: 150px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">G20</div>
+      <div>
+        <h1>GM020 怪物感知与行为 · 标准演示</h1>
+        <div class="sub">巡逻 / 警戒 / 主动被动 / 追击 / 脱战通用模板 · <b>v0.3.0 完整 P1</b>：视锥 + 视线遮挡 + 仇恨表 + 群体呼叫 + 听觉/潜行 + investigate / search + 目标优先级槽 + Boss 阶段 set_profile + 快照导入导出 + 巡逻路点事件 + 寻路槽 path_provider</div>
+      </div>
+    </div>
+    <div class="top-spacer"></div>
+    <span class="pill ver">v0.3.0</span>
+    <span class="pill id">generic:enemy-behavior</span>
+    <span class="pill ok">IF-063 / IF-064</span>
+  </header>
+
+  <div class="layout">
+    <div class="left-col">
+    <section class="card stage-card">
+      <div class="stage-head">
+        <span class="stage-title">行为演示场 · 720 × 480</span>
+        <span class="hud-chip">选中 <b id="hudSelected">sk1</b></span>
+        <span class="hud-chip">运行 <b id="hudState">实时</b></span>
+        <span class="hud-chip" id="hudPausedChip">状态 <b id="hudPaused">running</b></span>
+        <span class="hud-chip">rev <b id="hudRevision">0</b></span>
+        <span class="hud-chip">玩家 <b id="hudPlayer">480, 40</b></span>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="stage" width="1440" height="960" aria-label="GM020 行为演示画布"></canvas>
+        <div class="canvas-hint">
+          <span>WASD / 方向键移动玩家 · 点击地面移动 · 点击怪物选中</span>
+          <span>Space 挑衅 · F 转向 · Q/E 仇恨 · H 呼叫 · N 噪音 · G 阶段 · P 暂停 · R 重置</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="btn primary" id="btnAttack" type="button">挑衅选中怪 (Space)</button>
+        <button class="btn" id="btnFace" type="button">旋转朝向 90° (F)</button>
+        <button class="btn" id="btnThreatPlayer" type="button">仇恨+5：玩家 (Q)</button>
+        <button class="btn" id="btnThreatBait" type="button">仇恨+8：假人 (E)</button>
+        <button class="btn" id="btnHelp" type="button">头狼呼叫支援 (H)</button>
+        <span class="sep"></span>
+        <button class="btn" id="btnClear" type="button">清除目标 (C)</button>
+        <button class="btn danger" id="btnKill" type="button">击杀选中怪</button>
+        <button class="btn warn" id="btnPause" type="button">暂停 (P)</button>
+        <button class="btn ghost" id="btnReset" type="button">重置 (R)</button>
+      </div>
+      <div class="hint-line">
+        玩家 = 宿主；怪物位置由宿主按 <code>decision.move_goal / speed_kind</code> 移动并回写 <code>set_position</code>，核心本身不移动任何角色。
+        v0.2 P1 回归：<b>seer1</b> 视锥 + 遮挡墙；<b>threat1</b> + 陪练假人 bait（Q/E 加仇恨触发切换）；
+        <b>howl1</b> 头狼（H 或进入警戒自动呼叫附近 fang1 支援）。<br>
+        v0.3.0 新增：<b>listen1</b> 听觉斥候（听觉/潜行 → investigate → search → return）、<b>sel1</b> 选择器哨兵（4 种目标优先级槽）、
+        <b>boss1</b> 双阶段首领（set_profile 切阶段）、<b>patrol1</b> 巡逻狼（到点事件）、快照导入导出与寻路槽 path_provider。
+      </div>
+    </section>
+
+    <section class="card lab-card">
+      <div class="stage-head">
+        <span class="stage-title">v0.3.0 完整 P1 实验室</span>
+        <span class="hud-chip">噪音/潜行 <b id="labNoiseHint">静默</b></span>
+        <span class="hud-chip">快照 <b id="labSnapHint">无</b></span>
+        <span class="hud-chip">寻路槽 <b id="labPathHint">关</b></span>
+      </div>
+      <div class="lab-body">
+        <div class="lab-group">
+          <div class="lab-title">① 听觉与潜行 · listen1（有效听觉半径 = hearing_radius × noise ÷ (1 + stealth)）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnNoise" type="button">敲击噪音 noise=2 (N)</button>
+            <button class="btn" id="btnStealthNoise" type="button">潜行噪音 noise=1, stealth=3 (B)</button>
+            <span class="lab-hint" id="hintNoise">噪音源固定在左侧 (90,150)，listen1 听半径 190；听不到 → 无反应，听到 → 调查 → 搜索 → 回原位。</span>
+          </div>
+        </div>
+        <div class="lab-group">
+          <div class="lab-title">② 目标优先级槽 · sel1（set_target_selector 运行时覆盖；四个候选：player / straw / warden / bait）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnSelNearest" type="button" data-selector="nearest">最近 nearest</button>
+            <button class="btn" id="btnSelLowest" type="button" data-selector="lowest_hp">最低血 lowest_hp</button>
+            <button class="btn" id="btnSelThreat" type="button" data-selector="highest_threat">最高仇恨 highest_threat</button>
+            <button class="btn" id="btnSelTag" type="button" data-selector="tag_priority">标签优先 tag_priority</button>
+            <span class="lab-hint" id="hintSelector">当前选择器：-</span>
+          </div>
+        </div>
+        <div class="lab-group">
+          <div class="lab-title">③ Boss 阶段 · boss1（set_profile 切换档案 + phase_tag，保留位置/朝向，清空目标/仇恨）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnBossPhase" type="button">切换 Boss 阶段 (G)</button>
+            <span class="lab-hint" id="hintBoss">phase1 → phase2_enraged，再按切回 phase1。</span>
+          </div>
+        </div>
+        <div class="lab-group">
+          <div class="lab-title">④ 快照导入导出（export_snapshot / import_snapshot，严格校验 schema + 字段级报错）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnExportSnap" type="button">导出快照</button>
+            <button class="btn" id="btnImportSnap" type="button">导入快照</button>
+            <span class="lab-hint" id="hintSnap">导出为纯数据对象并缓存；导入成功后核心运行态往返一致（位置 / 状态 / 计时器 / 仇恨 / 选择器）。</span>
+          </div>
+        </div>
+        <div class="lab-group">
+          <div class="lab-title">⑤ 巡逻路点事件 · patrol1（到点首次触发 patrol_waypoint_reached，单次去重）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnPatrolNext" type="button">巡逻狼到下一路点</button>
+            <span class="lab-hint" id="hintPatrol">patrol1 沿三个路点循环巡逻，每到一个路点发一次事件。</span>
+          </div>
+        </div>
+        <div class="lab-group">
+          <div class="lab-title">⑥ 寻路槽 · path_provider（decision.path，无 provider 或无需移动时为 null）</div>
+          <div class="lab-toolbar">
+            <button class="btn" id="btnPathToggle" type="button">切换寻路槽 (T)</button>
+            <span class="lab-hint" id="hintPath">开启后宿主注入折线绕行路径，选中怪物可看到青绿色 path 折线。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <aside class="inspector">
+      <section class="card">
+        <div class="panel-head"><h2>怪物实例</h2><span class="tiny" id="monsterCount">11 monsters</span></div>
+        <div class="panel-body">
+          <div class="monster-list" id="monsterList"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="panel-head"><h2>选中行为视图</h2><span class="tiny" id="selZoom">BehaviorView</span></div>
+        <div class="panel-body">
+          <dl class="kv-grid">
+            <dt>名称 / ID</dt><dd id="selName">-</dd>
+            <dt>状态</dt><dd id="selState">-</dd>
+            <dt>主动 / 被动</dt><dd id="selInitiative">-</dd>
+            <dt>决策 reason</dt><dd id="selReason" class="hot">-</dd>
+            <dt>目标 / 警戒</dt><dd id="selTarget">-</dd>
+            <dt>计时器</dt><dd id="selTimers">-</dd>
+            <dt>巡逻进度</dt><dd id="selPatrol">-</dd>
+            <dt>感知 / 朝向</dt><dd id="selPerception">-</dd>
+            <dt>听觉 / 搜索</dt><dd id="selSearch">-</dd>
+            <dt>选择器 / 阶段</dt><dd id="selSelector">-</dd>
+            <dt>仇恨表</dt><dd id="selThreat">-</dd>
+            <dt>群体呼叫</dt><dd id="selSocial">-</dd>
+            <dt>移动路径</dt><dd id="selPath">-</dd>
+            <dt>位置 / home</dt><dd id="selPos">-</dd>
+            <dt>最近决策</dt><dd id="selDecision">-</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="panel-head"><h2>系统摘要</h2><span class="tiny" id="summaryRev">revision 0</span></div>
+        <div class="panel-body">
+          <div class="summary-grid" id="summaryGrid"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="panel-head"><h2>事件流</h2><span class="tiny" id="logCount">0 events</span></div>
+        <div class="panel-body">
+          <div class="log-box" id="eventLog"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="panel-head"><h2>跨模块适配边界</h2><span class="tiny">readonly</span></div>
+        <div class="panel-body adapters">
+          <div class="adapter-row"><b>GM005 敌人角色：</b>宿主写位置 / alive；死亡时调用 <code>mark_dead</code>，本模块不结算 HP。</div>
+          <div class="adapter-row"><b>GM021 动作状态机：</b>按 <code>decision.mode / speed_kind</code> 请求 idle / walk / run / attack 动画。</div>
+          <div class="adapter-row"><b>GM022 攻击判定：</b><code>in_attack_range=true</code> 时宿主打开攻击窗口，几何命中交给 GM022。</div>
+          <div class="adapter-row"><b>GM007 伤害结算：</b>玩家命中怪物时取伤害结果回调 <code>on_damaged(id, attacker, amount)</code>，可累计仇恨。</div>
+          <div class="adapter-row"><b>P1 视锥 / 朝向：</b><code>perception.shape=cone + fov_degrees</code>；<code>set_facing</code> 改朝向；<code>set_los_provider</code> 注入宿主遮挡判断。</div>
+          <div class="adapter-row"><b>P1 仇恨表：</b><code>threat_table</code> + <code>add_threat / on_damaged(amount)</code>，按伤害累计、衰减、超过 <code>switch_ratio</code> 切换目标。</div>
+          <div class="adapter-row"><b>P1 群体呼叫：</b><code>social_aggro</code>，锁定 / 受击时发 <code>call_for_help</code> 并唤醒半径内同队怪物支援。</div>
+          <div class="adapter-row"><b>v0.3 P1 听觉/潜行：</b><code>perception.hearing_radius</code>；目标可带 <code>noise_level / stealth</code>；听到发 <code>noise_heard</code> 并进入 <code>investigate / search</code>。</div>
+          <div class="adapter-row"><b>v0.3 P1 选择器 / 阶段：</b><code>target_selector</code>（nearest / lowest_hp / highest_threat / tag_priority）+ <code>set_target_selector</code>；Boss 用 <code>set_profile(id, profile_id, {phase_tag})</code>。</div>
+          <div class="adapter-row"><b>v0.3 P1 快照 / 寻路：</b><code>export_snapshot / import_snapshot</code> 往返；宿主用 <code>set_path_provider</code> 注入路径，结果在 <code>decision.path</code>。</div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="./gm020_enemy_behavior_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var gm = window.GM020;
+  if (!gm) { throw new Error("GM020 core missing"); }
+  var WORLD_W = 720, WORLD_H = 480;
+  var canvas = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+  var SCALE = 2; // canvas 1440x960, 绘制坐标系 720x480
+
+  var els = {
+    hudSelected: document.getElementById("hudSelected"),
+    hudState: document.getElementById("hudState"),
+    hudPaused: document.getElementById("hudPaused"),
+    hudPausedChip: document.getElementById("hudPausedChip"),
+    hudRevision: document.getElementById("hudRevision"),
+    hudPlayer: document.getElementById("hudPlayer"),
+    monsterList: document.getElementById("monsterList"),
+    selName: document.getElementById("selName"),
+    selState: document.getElementById("selState"),
+    selInitiative: document.getElementById("selInitiative"),
+    selReason: document.getElementById("selReason"),
+    selTarget: document.getElementById("selTarget"),
+    selTimers: document.getElementById("selTimers"),
+    selPatrol: document.getElementById("selPatrol"),
+    selPerception: document.getElementById("selPerception"),
+    selSearch: document.getElementById("selSearch"),
+    selSelector: document.getElementById("selSelector"),
+    selPath: document.getElementById("selPath"),
+    selThreat: document.getElementById("selThreat"),
+    selSocial: document.getElementById("selSocial"),
+    selPos: document.getElementById("selPos"),
+    selDecision: document.getElementById("selDecision"),
+    monsterCount: document.getElementById("monsterCount"),
+    labNoiseHint: document.getElementById("labNoiseHint"),
+    labSnapHint: document.getElementById("labSnapHint"),
+    labPathHint: document.getElementById("labPathHint"),
+    hintNoise: document.getElementById("hintNoise"),
+    hintSelector: document.getElementById("hintSelector"),
+    hintBoss: document.getElementById("hintBoss"),
+    hintSnap: document.getElementById("hintSnap"),
+    hintPatrol: document.getElementById("hintPatrol"),
+    hintPath: document.getElementById("hintPath"),
+    btnNoise: document.getElementById("btnNoise"),
+    btnStealthNoise: document.getElementById("btnStealthNoise"),
+    btnBossPhase: document.getElementById("btnBossPhase"),
+    btnExportSnap: document.getElementById("btnExportSnap"),
+    btnImportSnap: document.getElementById("btnImportSnap"),
+    btnPatrolNext: document.getElementById("btnPatrolNext"),
+    btnPathToggle: document.getElementById("btnPathToggle"),
+    summaryGrid: document.getElementById("summaryGrid"),
+    summaryRev: document.getElementById("summaryRev"),
+    eventLog: document.getElementById("eventLog"),
+    logCount: document.getElementById("logCount"),
+    btnAttack: document.getElementById("btnAttack"),
+    btnClear: document.getElementById("btnClear"),
+    btnKill: document.getElementById("btnKill"),
+    btnPause: document.getElementById("btnPause"),
+    btnReset: document.getElementById("btnReset"),
+    btnFace: document.getElementById("btnFace"),
+    btnThreatPlayer: document.getElementById("btnThreatPlayer"),
+    btnThreatBait: document.getElementById("btnThreatBait"),
+    btnHelp: document.getElementById("btnHelp")
+  };
+
+  var sys = null;
+  var profiles = [];
+  var monsterDefs = [
+    { id: "sk1", profileId: "skeleton_active", name: "骷髅战士 A", kind: "active", home: { x: 240, y: 330 } },
+    { id: "bat1", profileId: "cave_bat_passive", name: "洞穴蝙蝠 B", kind: "passive", home: { x: 120, y: 120 } },
+    { id: "dummy1", profileId: "training_dummy_static", name: "训练木桩 C", kind: "dummy", home: { x: 360, y: 420 } },
+    { id: "seer1", profileId: "seer_fov", name: "视锥祭司 D", kind: "fov", home: { x: 600, y: 120 }, facing: { x: 0, y: 1 } },
+    { id: "threat1", profileId: "threat_guard", name: "仇恨卫士 E", kind: "threat", home: { x: 430, y: 300 } },
+    { id: "howl1", profileId: "howl_leader", name: "群狼头领 F", kind: "social", home: { x: 60, y: 300 } },
+    { id: "fang1", profileId: "howl_ally", name: "群狼 G", kind: "social", home: { x: 140, y: 330 } },
+    { id: "listen1", profileId: "p1_listener", name: "听觉斥候 H", kind: "listener", home: { x: 250, y: 130 } },
+    { id: "sel1", profileId: "p1_selector", name: "选择器哨兵 I", kind: "selector", home: { x: 480, y: 150 } },
+    { id: "boss1", profileId: "p1_boss1", name: "双阶段首领 J", kind: "boss", home: { x: 120, y: 400 } },
+    { id: "patrol1", profileId: "p1_patrol", name: "巡逻狼 K", kind: "patrol", home: { x: 200, y: 430 } }
+  ];
+  var p1ProfileDefs = [
+    { id: "seer_fov", name: "视锥祭司（FOV 90° + LOS）", initiative: "active",
+      alert_radius: 190.0, chase_radius: 280.0, leash_radius: 320.0, attack_range: 36.0,
+      alert_delay: 0.25, forget_delay: 1.0, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, perception: { shape: "cone", fov_degrees: 90.0, requires_los: true },
+      tags: ["p1", "fov"], meta: { render: "seer" } },
+    { id: "threat_guard", name: "仇恨卫士（仇恨表）", initiative: "active",
+      alert_radius: 200.0, chase_radius: 340.0, leash_radius: 360.0, attack_range: 42.0,
+      alert_delay: 0.2, forget_delay: 1.2, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, threat_table: { enabled: true, decay_per_second: 0.5, switch_ratio: 1.2, max_entries: 8 },
+      tags: ["p1", "threat"], meta: { render: "threat" } },
+    { id: "howl_leader", name: "群狼头领（群体呼叫）", initiative: "active",
+      alert_radius: 180.0, chase_radius: 300.0, leash_radius: 320.0, attack_range: 38.0,
+      alert_delay: 0.1, forget_delay: 1.0, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, social_aggro: { enabled: true, radius: 170.0 },
+      tags: ["p1", "social"], meta: { render: "wolf_leader" } },
+    { id: "howl_ally", name: "群狼（同伴）", initiative: "active",
+      alert_radius: 170.0, chase_radius: 280.0, leash_radius: 300.0, attack_range: 36.0,
+      alert_delay: 0.15, forget_delay: 1.0, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, tags: ["p1", "ally"], meta: { render: "wolf" } },
+    { id: "p1_listener", name: "听觉斥候（听觉/潜行/搜索）", initiative: "active",
+      alert_radius: 90.0, chase_radius: 260.0, leash_radius: 320.0, attack_range: 30.0,
+      alert_delay: 0.0, forget_delay: 0.4, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, perception: { shape: "circle", requires_los: false, hearing_radius: 190.0 },
+      search: { enabled: true, duration: 2.5 }, tags: ["p1", "listener"], meta: { render: "listener" } },
+    { id: "p1_selector", name: "选择器哨兵（目标优先级槽）", initiative: "active",
+      alert_radius: 360.0, chase_radius: 420.0, leash_radius: 520.0, attack_range: 38.0,
+      alert_delay: 0.0, forget_delay: 1.0, provoke_on_damage: false, team: "monster",
+      patrol: { mode: "none" }, perception: { shape: "circle", requires_los: false },
+      threat_table: { enabled: true, decay_per_second: 0.0, switch_ratio: 1000.0, max_entries: 16 },
+      search: { enabled: false, duration: 2.0 },
+      target_selector: { mode: "nearest", tag_order: ["healer", "dummy", "boss", "player"] },
+      tags: ["p1", "selector"], meta: { render: "selector" } },
+    { id: "p1_boss1", name: "双阶段首领 · 第一阶段", initiative: "active",
+      alert_radius: 210.0, chase_radius: 320.0, leash_radius: 360.0, attack_range: 42.0,
+      alert_delay: 0.1, forget_delay: 1.2, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "none" }, perception: { shape: "circle", requires_los: false },
+      phase_tag: "phase1", tags: ["p1", "boss"], meta: { render: "boss" } },
+    { id: "p1_boss2", name: "双阶段首领 · 第二阶段（狂暴）", initiative: "active",
+      alert_radius: 320.0, chase_radius: 400.0, leash_radius: 420.0, attack_range: 50.0,
+      alert_delay: 0.0, forget_delay: 1.0, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "radius", radius: 40.0, wait_seconds: 0.4 },
+      perception: { shape: "circle", requires_los: false },
+      phase_tag: "phase2", tags: ["p1", "boss"], meta: { render: "boss" } },
+    { id: "p1_patrol", name: "巡逻狼（路点事件）", initiative: "passive",
+      alert_radius: 40.0, chase_radius: 180.0, leash_radius: 260.0, attack_range: 30.0,
+      alert_delay: 0.2, forget_delay: 1.0, provoke_on_damage: true, team: "monster",
+      patrol: { mode: "route", loop: "loop", wait_seconds: 0.6, start_index: 0,
+        route: [{ x: 200.0, y: 430.0 }, { x: 360.0, y: 450.0 }, { x: 480.0, y: 420.0 }] },
+      perception: { shape: "circle", requires_los: false },
+      tags: ["p1", "patrol"], meta: { render: "patrol" } }
+  ];
+  var LOS_WALL = { x: 540, y: 200, w: 160, h: 12 };
+  var bait = { id: "bait", x: 640, y: 430, team: "hero", alive: true, hp: 45, tags: ["healer"], priority: 0 };
+  var extraTargets = [
+    { id: "straw", x: 360, y: 340, team: "hero", alive: true, hp: 20, tags: ["dummy"], priority: 0 },
+    { id: "warden", x: 640, y: 230, team: "hero", alive: true, hp: 120, tags: ["boss"], priority: 0 }
+  ];
+  var noise = { x: 90, y: 150, remaining: 0, duration: 0, level: 0, stealth: 0 };
+  var snapshotCache = null;
+  var pathEnabled = false;
+  var selectorModes = ["nearest", "lowest_hp", "highest_threat", "tag_priority"];
+  var selectorResult = null;
+  var noiseSeq = 0;
+  var monsters = {};       // id -> { id, name, kind, alive, home, pos, speed }
+  var monsterOrder = [];
+  var player = { id: "player", x: 480, y: 40, team: "hero", alive: true, radius: 11, hp: 100, tags: ["player"], priority: 0 };
+  var selectedId = "sk1";
+  var paused = false;
+  var playerTarget = null;
+  var keys = {};
+  var logSeq = 0;
+  var logs = [];
+  var fx = [];             // { kind, id, until }
+  var lastTs = 0;
+  var domAcc = 0;
+  var rafId = 0;
+  var SPEEDS = { sk1: 128, bat1: 112, dummy1: 0, seer1: 112, threat1: 110, howl1: 114, fang1: 114,
+    listen1: 108, sel1: 112, boss1: 100, patrol1: 96 };
+
+  function segmentIntersectsRect(a, b, r) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var t0 = 0, t1 = 1;
+    var p = [-dx, dx, -dy, dy];
+    var q = [a.x - r.x, r.x + r.w - a.x, a.y - r.y, r.y + r.h - a.y];
+    for (var i = 0; i < 4; i++) {
+      if (Math.abs(p[i]) < 1e-12) { if (q[i] < 0) return false; }
+      else {
+        var t = q[i] / p[i];
+        if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+      }
+    }
+    return t0 <= t1;
+  }
+  function losVisible(a, b) { return !segmentIntersectsRect(a, b, LOS_WALL); }
+  function targetPos(id) {
+    if (id === "player") return { x: player.x, y: player.y };
+    if (id === "bait") return { x: bait.x, y: bait.y };
+    if (monsters[id]) return { x: monsters[id].pos.x, y: monsters[id].pos.y };
+    return null;
+  }
+
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function round6(v) {
+    if (v === null || v === undefined) return null;
+    return Math.round(v * 1000000) / 1000000;
+  }
+
+  function addLog(entry) {
+    logs.push(entry);
+    if (logs.length > 140) logs.shift();
+    renderLog();
+  }
+
+  function logEvent(ev) {
+    logSeq += 1;
+    addLog({ n: logSeq, kind: "event", type: ev.type, behavior: ev.behavior_id, revision: ev.revision, payload: clone(ev.payload) });
+  }
+
+  function pullEvents() {
+    var evs = sys.drain_events();
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i];
+      logEvent(ev);
+      if (ev.type === "alerted") fx.push({ kind: "alerted", id: ev.behavior_id, until: performance.now() + 900 });
+      else if (ev.type === "provoked" || ev.type === "target_acquired") fx.push({ kind: "target", id: ev.behavior_id, until: performance.now() + 800 });
+      else if (ev.type === "target_lost" || ev.type === "leash_exceeded") fx.push({ kind: "lost", id: ev.behavior_id, until: performance.now() + 900 });
+      else if (ev.type === "home_reached") fx.push({ kind: "home", id: ev.behavior_id, until: performance.now() + 900 });
+      else if (ev.type === "threat_changed") fx.push({ kind: "threat", id: ev.behavior_id, until: performance.now() + 700 });
+      else if (ev.type === "call_for_help") fx.push({ kind: "call", id: ev.behavior_id, until: performance.now() + 1300 });
+      else if (ev.type === "noise_heard") fx.push({ kind: "noise", id: ev.behavior_id, until: performance.now() + 1100 });
+      else if (ev.type === "search_started") fx.push({ kind: "search", id: ev.behavior_id, until: performance.now() + 1100 });
+      else if (ev.type === "patrol_waypoint_reached") fx.push({ kind: "waypoint", id: ev.behavior_id, until: performance.now() + 900 });
+      else if (ev.type === "profile_switched") fx.push({ kind: "phase", id: ev.behavior_id, until: performance.now() + 1100 });
+    }
+  }
+
+  function seedSelectorThreats() {
+    sys.add_threat("sel1", "warden", 12.0, "demo_seed");
+    sys.add_threat("sel1", "bait", 4.0, "demo_seed");
+    sys.add_threat("sel1", "player", 3.0, "demo_seed");
+    sys.add_threat("sel1", "straw", 1.0, "demo_seed");
+  }
+
+  function demoPathProvider(a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.hypot(dx, dy) || 1;
+    var off = Math.min(34, len * 0.18);
+    var nx = -dy / len, ny = dx / len;
+    return [
+      { x: a.x, y: a.y },
+      { x: round6(a.x + dx * 0.5 + nx * off), y: round6(a.y + dy * 0.5 + ny * off) },
+      { x: b.x, y: b.y }
+    ];
+  }
+
+  function initAll() {
+    sys = gm.create_enemy_behavior_system();
+    profiles = gm.create_default_profiles().concat(clone(p1ProfileDefs));
+    for (var i = 0; i < profiles.length; i++) sys.register_profile(profiles[i]);
+    sys.set_los_provider(losVisible);
+    monsters = {};
+    monsterOrder = [];
+    for (var j = 0; j < monsterDefs.length; j++) {
+      var d = monsterDefs[j];
+      var home = { x: d.home.x, y: d.home.y };
+      var init = { id: d.id, profile_id: d.profileId, home: home };
+      if (d.facing) init.facing = { x: d.facing.x, y: d.facing.y };
+      var created = sys.create_behavior(init);
+      if (!created.ok) throw new Error("create_behavior failed: " + JSON.stringify(created));
+      monsters[d.id] = { id: d.id, name: d.name, kind: d.kind, alive: true, home: home, pos: { x: home.x, y: home.y }, speed: SPEEDS[d.id] || 0 };
+      monsterOrder.push(d.id);
+    }
+    bait.x = 640; bait.y = 430; bait.alive = true;
+    player.x = 480; player.y = 40; player.alive = true;
+    playerTarget = null;
+    paused = false;
+    keys = {};
+    noise = { x: 90, y: 150, remaining: 0, duration: 0, level: 0, stealth: 0 };
+    noiseSeq = 0;
+    snapshotCache = null;
+    pathEnabled = false;
+    selectorResult = null;
+    sys.set_path_provider(null);
+    seedSelectorThreats();
+    if (els.btnPause) els.btnPause.textContent = "暂停 (P)";
+    if (els.hudPaused) els.hudPaused.textContent = "running";
+    if (els.hudState) els.hudState.textContent = "实时";
+    if (els.hudPausedChip) els.hudPausedChip.className = "hud-chip";
+    logs = [];
+    logSeq = 0;
+    fx = [];
+    selectedId = "sk1";
+    sys.drain_events();
+    addLog({ n: ++logSeq, kind: "host", type: "boot", behavior: "-", revision: sys.get_summary().revision,
+      payload: { msg: "系统就绪 · v0.3.0 · 13 档案（4 默认 + 9 P1）/ 11 实例（P0 三怪 + 视锥/仇恨/狼群 + 听觉/选择器/Boss 两阶段/巡逻狼）" } });
+    renderMonsterList();
+    updateDom();
+    draw();
+  }
+
+  function targetsSnapshot(opts) {
+    opts = opts || {};
+    var includeExtras = opts.extras !== false;
+    var includeNoise = opts.noise !== false;
+    var out = [{
+      id: player.id, x: player.x, y: player.y, team: player.team, alive: player.alive,
+      hp: player.hp, tags: player.tags, priority: player.priority
+    }];
+    if (bait.alive) out.push({
+      id: bait.id, x: bait.x, y: bait.y, team: bait.team, alive: true,
+      hp: bait.hp, tags: bait.tags, priority: bait.priority
+    });
+    if (includeExtras) {
+      for (var e = 0; e < extraTargets.length; e++) {
+        var ex = extraTargets[e];
+        if (ex.alive) out.push({ id: ex.id, x: ex.x, y: ex.y, team: ex.team, alive: true,
+          hp: ex.hp, tags: ex.tags, priority: ex.priority });
+      }
+    }
+    if (includeNoise) {
+      // 噪音是“只可听、不可见”的声源：宿主在 listen1 贴近声源（≤ alert_radius 90 + 15）后不再把它当作可见目标传入，避免被当成实体看见；
+      // listener 已记住 last_known_position，会继续走到声源点进入 search。
+      var noiseHiddenForListener = false;
+      if (noise.remaining > 0 && monsters.listen1) {
+        noiseHiddenForListener = Math.hypot(monsters.listen1.pos.x - noise.x, monsters.listen1.pos.y - noise.y) <= 105;
+      }
+      if (noise.remaining > 0 && !noiseHiddenForListener) out.push({
+        id: "noise", x: noise.x, y: noise.y, team: "hero", alive: true,
+        noise_level: noise.level, stealth: noise.stealth
+      });
+    }
+    for (var i = 0; i < monsterOrder.length; i++) {
+      var m = monsters[monsterOrder[i]];
+      out.push({ id: m.id, x: m.pos.x, y: m.pos.y, team: "monster", alive: m.alive });
+    }
+    return out;
+  }
+
+  function moveMonsterToward(m, goal, dt, speed) {
+    if (!goal || !speed || dt <= 0) return false;
+    var dx = goal.x - m.pos.x, dy = goal.y - m.pos.y;
+    var d = Math.hypot(dx, dy);
+    if (d <= 0.001) return false;
+    var step = speed * dt;
+    var nx, ny;
+    if (step >= d) { nx = goal.x; ny = goal.y; }
+    else { nx = m.pos.x + dx / d * step; ny = m.pos.y + dy / d * step; }
+    nx = clamp(nx, 14, WORLD_W - 14); ny = clamp(ny, 14, WORLD_H - 14);
+    if (Math.abs(nx - m.pos.x) < 1e-9 && Math.abs(ny - m.pos.y) < 1e-9) return false;
+    var r = sys.set_position(m.id, { x: nx, y: ny });
+    if (!r.ok) return false;
+    m.pos = { x: round6(nx), y: round6(ny) };
+    return true;
+  }
+
+  function simStep(dt) {
+    if (dt <= 0) return;
+    // 1) 宿主移动玩家（键盘优先，其次点击目标）
+    var moveX = 0, moveY = 0;
+    if (keys["KeyA"] || keys["ArrowLeft"]) moveX -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) moveX += 1;
+    if (keys["KeyW"] || keys["ArrowUp"]) moveY -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"]) moveY += 1;
+    if (moveX || moveY) {
+      playerTarget = null;
+      var len = Math.hypot(moveX, moveY);
+      var sp = 165 * dt;
+      player.x = clamp(player.x + moveX / len * sp, 14, WORLD_W - 14);
+      player.y = clamp(player.y + moveY / len * sp, 14, WORLD_H - 14);
+    } else if (playerTarget) {
+      var pdx = playerTarget.x - player.x, pdy = playerTarget.y - player.y;
+      var pd = Math.hypot(pdx, pdy);
+      if (pd <= 2.0) {
+        player.x = playerTarget.x; player.y = playerTarget.y; playerTarget = null;
+      } else {
+        var pstep = Math.min(pd, 165 * dt);
+        player.x = clamp(player.x + pdx / pd * pstep, 14, WORLD_W - 14);
+        player.y = clamp(player.y + pdy / pd * pstep, 14, WORLD_H - 14);
+      }
+    }
+    player.x = round6(player.x); player.y = round6(player.y);
+
+    // 2) 核心 tick：每个实例独立决策，事件由核心排队后 drain
+    // straw / warden 只作为 sel1 选择器演示的候选目标；噪音源只喂给有听觉的 listen1，
+    // 避免其它怪物把练功桩 / 声源当成可见实体追过去。
+    var snapBase = targetsSnapshot({ extras: false, noise: false });
+    var snapSel = targetsSnapshot({ extras: true, noise: false });
+    var snapListen = targetsSnapshot({ extras: false, noise: true });
+    var decisions = {};
+    for (var i = 0; i < monsterOrder.length; i++) {
+      var m = monsters[monsterOrder[i]];
+      var d;
+      if (m.alive) {
+        var snapFor = m.id === "sel1" ? snapSel : (m.id === "listen1" ? snapListen : snapBase);
+        d = sys.tick(m.id, dt, snapFor);
+        if (d && d.error) d = sys.get_decision(m.id);
+      } else {
+        d = sys.get_decision(m.id);
+      }
+      decisions[m.id] = d;
+    }
+    pullEvents();
+    // 3) 宿主按决策移动怪物并回写 set_position
+    for (var j = 0; j < monsterOrder.length; j++) {
+      var mm = monsters[monsterOrder[j]];
+      var dec = decisions[mm.id];
+      if (!dec || !dec.move_goal) continue;
+      var speed = mm.speed;
+      if (dec.mode === "patrol") speed = Math.max(46, mm.speed * 0.5);
+      else if (dec.mode === "return") speed = Math.max(84, mm.speed * 0.8);
+      if (dec.mode === "chase") speed = mm.speed;
+      moveMonsterToward(mm, dec.move_goal, dt, speed);
+    }
+    // 4) 清理过期特效 + 噪音计时衰减
+    if (noise.remaining > 0) noise.remaining = Math.max(0, round6(noise.remaining - dt));
+    var now = performance.now();
+    for (var k = fx.length - 1; k >= 0; k--) if (fx[k].until < now) fx.splice(k, 1);
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    var dt = (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (dt < 0) dt = 0;
+    if (dt > 0.05) dt = 0.05;
+    if (!paused) {
+      simStep(dt);
+      domAcc += dt;
+      if (domAcc >= 0.1) { domAcc = 0; updateDom(); }
+    }
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ------------------------------------------------------------ actions
+  function setPaused(p) {
+    paused = !!p;
+    els.btnPause.textContent = paused ? "继续 (P)" : "暂停 (P)";
+    els.hudPaused.textContent = paused ? "paused" : "running";
+    els.hudState.textContent = paused ? "已暂停" : "实时";
+    els.hudPausedChip.className = paused ? "hud-chip paused" : "hud-chip";
+    updateDom();
+    draw();
+    return paused;
+  }
+
+  function selectMonster(id) {
+    if (!monsters[id]) return false;
+    selectedId = id;
+    renderMonsterList();
+    updateDom();
+    draw();
+    return true;
+  }
+
+  function attackSelected() {
+    var m = monsters[selectedId];
+    if (!m) return null;
+    var res = sys.on_damaged(selectedId, { id: player.id, x: player.x, y: player.y, team: player.team, alive: true });
+    if (res && res.ok === false) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "on_damaged 失败: " + res.error } });
+    } else if (res && res.provoked === false) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "on_damaged → provoked=false, reason=" + res.reason } });
+    } else if (res && res.provoked) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "host 挑衅命中 → provoked=true, mode=" + res.decision.mode + (res.threat !== undefined ? ", threat=" + res.threat : "") } });
+      fx.push({ kind: "target", id: selectedId, until: performance.now() + 800 });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function rotateSelectedFacing() {
+    var m = monsters[selectedId];
+    if (!m) return null;
+    var v = sys.get_view(selectedId);
+    if (!v) return null;
+    var f = v.facing || { x: 1, y: 0 };
+    var res = sys.set_facing(selectedId, { x: -f.y, y: f.x });
+    if (res && res.ok) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "set_facing → (" + res.facing.x.toFixed(2) + ", " + res.facing.y.toFixed(2) + ")" } });
+    } else {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "set_facing 失败: " + (res && res.error) } });
+    }
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function addThreatToSelected(targetId, amount) {
+    var m = monsters[selectedId];
+    if (!m) return null;
+    var res = sys.add_threat(selectedId, targetId, amount, "host_button");
+    if (res && res.ok && res.applied) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "add_threat(" + targetId + ", +" + amount + ") → threat=" + res.threat + ", top=" + res.top_target_id } });
+    } else {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "add_threat(" + targetId + ") → applied=false, reason=" + (res && (res.reason || res.error)) } });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function callHelpDemo() {
+    if (monsters.howl1 && monsters.howl1.alive) selectMonster("howl1");
+    var res = sys.force_target("howl1", { id: player.id, x: player.x, y: player.y, team: player.team, alive: true });
+    if (res && res.ok !== false) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "howl1", revision: sys.get_summary().revision, payload: { msg: "force_target(howl1, player) → 触发 social_aggro 呼叫附近同队同伴" } });
+    } else {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "howl1", revision: sys.get_summary().revision, payload: { msg: "force_target(howl1) 失败: " + (res && (res.error || res.reason)) } });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function clearSelected() {
+    var res = sys.clear_target(selectedId, "manual");
+    if (res && res.ok === false) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "clear_target 失败: " + res.error } });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function killSelected() {
+    var m = monsters[selectedId];
+    if (!m || !m.alive) return false;
+    var v = sys.mark_dead(selectedId);
+    m.alive = false;
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: selectedId, revision: sys.get_summary().revision, payload: { msg: "mark_dead → state=dead（终态不再响应 tick）" } });
+    pullEvents();
+    renderMonsterList();
+    updateDom();
+    draw();
+    return v && v.state === "dead";
+  }
+
+  function setPlayerPos(x, y) {
+    player.x = clamp(Number(x), 14, WORLD_W - 14);
+    player.y = clamp(Number(y), 14, WORLD_H - 14);
+    playerTarget = null;
+    updateDom();
+    draw();
+    return { x: player.x, y: player.y };
+  }
+
+  function movePlayerTo(x, y) {
+    playerTarget = { x: clamp(Number(x), 14, WORLD_W - 14), y: clamp(Number(y), 14, WORLD_H - 14) };
+    return { x: playerTarget.x, y: playerTarget.y };
+  }
+
+  function setMonsterPos(id, x, y) {
+    var m = monsters[id];
+    if (!m) return null;
+    var nx = clamp(Number(x), 14, WORLD_W - 14), ny = clamp(Number(y), 14, WORLD_H - 14);
+    var r = sys.set_position(id, { x: nx, y: ny });
+    if (r.ok) m.pos = { x: nx, y: ny };
+    updateDom();
+    draw();
+    return r;
+  }
+
+  function stepOnce(dt) {
+    simStep(Number(dt) || 0.016);
+    updateDom();
+    draw();
+    return getState();
+  }
+
+  // ------------------------------------------------------------ v0.3.0 P1 实验室动作
+  function triggerNoise(level, stealth, duration) {
+    noiseSeq += 1;
+    noise.level = Number(level) || 0;
+    noise.stealth = Math.max(0, Number(stealth) || 0);
+    noise.duration = Math.max(0.2, Number(duration) || 3.0);
+    noise.remaining = noise.duration;
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "noise#" + noiseSeq,
+      revision: sys.get_summary().revision,
+      payload: { msg: "噪音源触发 noise=" + noise.level + " stealth=" + noise.stealth + " 持续 " + noise.duration + "s → listen1 有效听半径=" + round6(190 * noise.level / (1 + noise.stealth)) } });
+    updateDom();
+    draw();
+    return clone(noise);
+  }
+
+  function applySelector(mode) {
+    if (selectorModes.indexOf(mode) < 0) return null;
+    var m = monsters.sel1;
+    if (!m) return null;
+    var home = { x: m.home.x, y: m.home.y };
+    var posRes = sys.set_position("sel1", home);
+    if (posRes && posRes.ok) m.pos = { x: home.x, y: home.y };
+    var pr = sys.set_profile("sel1", "p1_selector");
+    if (!pr || pr.ok === false) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "sel1", revision: sys.get_summary().revision,
+        payload: { msg: "applySelector(" + mode + ") set_profile 失败: " + (pr && (pr.error || pr.reason)) } });
+      updateDom();
+      return null;
+    }
+    sys.set_target_selector("sel1", mode === "tag_priority"
+      ? { mode: "tag_priority", tag_order: ["healer", "dummy", "boss", "player"] }
+      : mode);
+    seedSelectorThreats();
+    sys.drain_events();
+    var d = sys.tick("sel1", 0.016, targetsSnapshot());
+    pullEvents();
+    selectorResult = { mode: mode, target_id: d.target_id || null, state: d.mode || null, reason: d.reason || null };
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "sel1", revision: sys.get_summary().revision,
+      payload: { msg: "set_target_selector(sel1, " + mode + ") → 重选目标 target=" + (selectorResult.target_id || "null") + ", state=" + selectorResult.state + "（候选 player nearest / straw 20HP / warden 仇恨12 / bait tag healer）" } });
+    updateDom();
+    draw();
+    return clone(selectorResult);
+  }
+
+  function cycleBossPhase() {
+    var v = sys.get_view("boss1");
+    if (!v) return null;
+    var to = v.profile_id === "p1_boss2" ? "p1_boss1" : "p1_boss2";
+    var opts = to === "p1_boss2" ? { phase_tag: "phase2_enraged" } : { phase_tag: "phase1" };
+    var r = sys.set_profile("boss1", to, opts);
+    if (r && r.ok) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "boss1", revision: sys.get_summary().revision,
+        payload: { msg: "set_profile(boss1, " + to + ", phase_tag=" + r.phase_tag + ") → state=" + r.state + "（保留位置/朝向，清空目标与仇恨）" } });
+    } else {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "boss1", revision: sys.get_summary().revision,
+        payload: { msg: "set_profile 失败: " + (r && (r.error || r.reason)) } });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return r;
+  }
+
+  function doExportSnapshot() {
+    snapshotCache = sys.export_snapshot();
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "snapshot", revision: sys.get_summary().revision,
+      payload: { msg: "export_snapshot → schema=" + snapshotCache.schema + ", profiles=" + snapshotCache.profiles.length + ", behaviors=" + snapshotCache.behaviors.length + ", rev=" + snapshotCache.revision } });
+    updateDom();
+    draw();
+    return snapshotCache;
+  }
+
+  function doImportSnapshot() {
+    if (!snapshotCache) {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "snapshot", revision: sys.get_summary().revision,
+        payload: { msg: "import_snapshot 失败: invalid_snapshot（还没有导出过快照）" } });
+      updateDom();
+      return { ok: false, error: "invalid_snapshot", field: "snapshot" };
+    }
+    var payload = clone(snapshotCache);
+    var res = sys.import_snapshot(payload);
+    if (res && res.ok) {
+      for (var i = 0; i < monsterOrder.length; i++) {
+        var m = monsters[monsterOrder[i]];
+        var v = sys.get_view(m.id);
+        if (!v) continue;
+        m.pos = { x: v.position.x, y: v.position.y };
+        m.alive = v.state !== "dead";
+      }
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "snapshot", revision: sys.get_summary().revision,
+        payload: { msg: "import_snapshot │ 成功 → profile_count=" + res.profile_count + ", behavior_count=" + res.behavior_count + ", revision=" + res.revision + "（运行态往返替换）" } });
+      renderMonsterList();
+    } else {
+      addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "snapshot", revision: sys.get_summary().revision,
+        payload: { msg: "import_snapshot 失败: " + (res && (res.error || "unknown")) + " field=" + (res && res.field) } });
+    }
+    pullEvents();
+    updateDom();
+    draw();
+    return res;
+  }
+
+  function advancePatrolNext() {
+    var m = monsters.patrol1;
+    if (!m || !m.alive) return null;
+    var v = sys.get_view("patrol1");
+    // 若正在路点等待：先让核心把等待时间走完，推进到下一个路点
+    if (v.state === "patrol" && v.timers.wait_remaining > 0) {
+      sys.tick("patrol1", v.timers.wait_remaining + 0.05, targetsSnapshot());
+      pullEvents();
+      v = sys.get_view("patrol1");
+    }
+    var goal = (v.last_decision && v.last_decision.move_goal) || v.patrol_progress.goal;
+    if (!goal) return null;
+    sys.set_position("patrol1", { x: goal.x, y: goal.y });
+    m.pos = { x: goal.x, y: goal.y };
+    var d = sys.tick("patrol1", 0.016, targetsSnapshot());
+    pullEvents();
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "patrol1", revision: sys.get_summary().revision,
+      payload: { msg: "将 patrol1 移到路点 (" + Math.round(goal.x) + "," + Math.round(goal.y) + ") 并 tick → 检查 patrol_waypoint_reached 单次触发" } });
+    updateDom();
+    draw();
+    return { goal: clone(goal), decision: clone(d) };
+  }
+
+  function togglePathDemo() {
+    pathEnabled = !pathEnabled;
+    var r = sys.set_path_provider(pathEnabled ? demoPathProvider : null);
+    addLog({ n: ++logSeq, kind: "host", type: "host", behavior: "path_provider", revision: sys.get_summary().revision,
+      payload: { msg: "set_path_provider(" + (pathEnabled ? "demoPathProvider" : "null") + ") → has_provider=" + (r && r.has_provider) } });
+    updateDom();
+    draw();
+    return pathEnabled;
+  }
+
+  // ------------------------------------------------------------ DOM
+  function stateClass(s) { return "state-tag " + s; }
+
+  function renderMonsterList() {
+    var html = "";
+    for (var i = 0; i < monsterOrder.length; i++) {
+      var m = monsters[monsterOrder[i]];
+      var v = sys.get_view(m.id);
+      var st = v ? v.state : "idle";
+      var initLabel = v ? v.profile.initiative : "-";
+      var sel = m.id === selectedId ? " selected" : "";
+      html += '<div class="monster-row' + sel + '" data-monster="' + m.id + '">' +
+        '<span class="dot ' + m.kind + '"></span>' +
+        '<span class="m-name">' + m.name + '</span>' +
+        '<span class="m-sub">' + initLabel + ' · ' + m.id + '</span>' +
+        '<span class="' + stateClass(st) + '">' + st + '</span>' +
+        '</div>';
+    }
+    els.monsterList.innerHTML = html;
+    var rows = els.monsterList.querySelectorAll(".monster-row");
+    for (var j = 0; j < rows.length; j++) {
+      (function (row) {
+        row.addEventListener("click", function () { selectMonster(row.getAttribute("data-monster")); });
+      })(rows[j]);
+    }
+  }
+
+  function updateDom() {
+    if (!sys) return;
+    var sm = sys.get_summary();
+    els.hudSelected.textContent = selectedId;
+    els.hudRevision.textContent = sm.revision;
+    els.hudPlayer.textContent = Math.round(player.x) + ", " + Math.round(player.y);
+    // 列表中的状态徽标同步
+    var rows = els.monsterList.querySelectorAll(".monster-row");
+    for (var r = 0; r < rows.length; r++) {
+      var id = rows[r].getAttribute("data-monster");
+      var vv = sys.get_view(id);
+      var tag = rows[r].querySelector(".state-tag");
+      if (vv && tag) { tag.className = stateClass(vv.state); tag.textContent = vv.state; }
+    }
+    var v = sys.get_view(selectedId);
+    if (!v) return;
+    var d = v.last_decision;
+    els.selName.textContent = monsters[selectedId].name + " / " + selectedId;
+    els.selState.textContent = v.state;
+    els.selState.className = "state-tag " + v.state;
+    els.selInitiative.textContent = v.profile.initiative + " · team=" + (v.profile.team === null ? "null" : v.profile.team);
+    els.selReason.textContent = d.reason + " · mode=" + d.mode;
+    els.selReason.className = d.mode === "chase" ? "hot" : (d.mode === "return" ? "hot" : "");
+    els.selTarget.textContent = "target=" + (v.target_id === null ? "null" : v.target_id) +
+      " · alert=" + (v.alert_target_id === null ? "null" : v.alert_target_id);
+    els.selTimers.textContent = "alert " + v.timers.alert_remaining.toFixed(2) +
+      " / lost " + v.timers.lost_elapsed.toFixed(2) + " / wait " + v.timers.wait_remaining.toFixed(2) +
+      " / search " + v.timers.search_remaining.toFixed(2);
+    var pp = v.patrol_progress;
+    els.selPatrol.textContent = pp.mode + " idx=" + pp.index + " dir=" + pp.dir +
+      (pp.goal ? " → (" + Math.round(pp.goal.x) + "," + Math.round(pp.goal.y) + ")" : " → null");
+    var perc = v.profile.perception || { shape: "circle", fov_degrees: 360, requires_los: false, hearing_radius: 0 };
+    var facingAngle = Math.round(Math.atan2(v.facing.y, v.facing.x) * 180 / Math.PI);
+    els.selPerception.textContent = perc.shape + " · fov=" + Number(perc.fov_degrees).toFixed(0) + "° · LOS=" + (perc.requires_los ? "开" : "关") +
+      " · 听=" + Number(perc.hearing_radius || 0).toFixed(0) + " · 朝向=" + facingAngle + "°";
+    var sp = v.profile.search || { enabled: false, duration: 2.0 };
+    els.selSearch.textContent = "hearing_radius=" + Number(perc.hearing_radius || 0).toFixed(0) +
+      " · search=" + (sp.enabled ? "开/" + sp.duration + "s" : "关") +
+      " · remain=" + v.timers.search_remaining.toFixed(2) +
+      " · last_known=" + (v.last_known_position ? "(" + v.last_known_position.x.toFixed(0) + "," + v.last_known_position.y.toFixed(0) + ")" : "null");
+    var tsel = v.target_selector || { mode: "nearest", tag_order: [] };
+    els.selSelector.textContent = "selector=" + tsel.mode + (tsel.tag_order.length ? "[" + tsel.tag_order.join(",") + "]" : "") +
+      " · phase=" + (v.phase_tag === null ? "-" : v.phase_tag);
+    els.selPath.textContent = d.path
+      ? (d.path.length + " pts · " + d.path.map(function (pt) { return "(" + Math.round(pt.x) + "," + Math.round(pt.y) + ")"; }).join(" → "))
+      : "null（无寻路槽或无需移动）";
+    var tt = v.threat_table || [];
+    var threatEnabled = !!(v.profile.threat_table && v.profile.threat_table.enabled);
+    els.selThreat.textContent = tt.length
+      ? tt.map(function (e) { return e.target_id + " " + e.threat.toFixed(1); }).join(" · ")
+      : (threatEnabled ? "（空）" : "未启用");
+    els.selThreat.className = tt.length ? "hot" : "";
+    var sa = v.profile.social_aggro;
+    els.selSocial.textContent = (sa && sa.enabled) ? ("开 · radius=" + sa.radius) : "未启用";
+    els.selPos.textContent = "(" + v.position.x.toFixed(1) + ", " + v.position.y.toFixed(1) + ") / (" +
+      v.home.x.toFixed(1) + ", " + v.home.y.toFixed(1) + ") · d_home=" + d.distance_from_home.toFixed(1);
+    els.selDecision.textContent = "move=" + (d.move_goal ? "(" + d.move_goal.x.toFixed(0) + "," + d.move_goal.y.toFixed(0) + ")" : "null") +
+      " · range=" + d.in_attack_range + " · speed=" + (d.speed_kind === null ? "null" : d.speed_kind) +
+      " · d_target=" + (d.distance_to_target === null ? "null" : d.distance_to_target.toFixed(1));
+    // 实验室提示
+    if (els.labNoiseHint) {
+      els.labNoiseHint.textContent = noise.remaining > 0
+        ? ("noise=" + noise.level + " stealth=" + noise.stealth + " · 剩 " + noise.remaining.toFixed(1) + "s")
+        : "静默";
+    }
+    if (els.labSnapHint) {
+      els.labSnapHint.textContent = snapshotCache
+        ? ("已缓存 rev " + snapshotCache.revision + " · " + snapshotCache.behaviors.length + " 行为")
+        : "无";
+    }
+    if (els.labPathHint) els.labPathHint.textContent = pathEnabled ? "开 · 折线绕行" : "关";
+    if (els.hintNoise) {
+      var nv = sys.get_view("listen1");
+      els.hintNoise.innerHTML = "listen1 状态 <b>" + (nv ? nv.state : "-") + "</b> · 有效听半径 <b>" +
+        (noise.remaining > 0 ? round6(190 * noise.level / (1 + noise.stealth)).toFixed(1) : "0.0") +
+        "</b>（hearing_radius 190 × noise ÷ (1 + stealth)）；听到 → investigate → search 2.5s → return。";
+    }
+    if (els.hintSelector) {
+      var sv = sys.get_view("sel1");
+      els.hintSelector.innerHTML = "当前选择器 <b>" + (sv ? sv.target_selector.mode : "-") + "</b> · sel1 状态 <b>" +
+        (sv ? sv.state : "-") + "</b> · 目标 <b>" + (sv && sv.target_id ? sv.target_id : "-") +
+        "</b>" + (selectorResult ? " · 最近一次重选 → " + selectorResult.mode + " 锁定 " + (selectorResult.target_id || "null") : "");
+    }
+    if (els.hintBoss) {
+      var bv = sys.get_view("boss1");
+      els.hintBoss.innerHTML = "boss1 profile <b>" + (bv ? bv.profile_id : "-") + "</b> · phase_tag <b>" +
+        (bv && bv.phase_tag ? bv.phase_tag : "-") + "</b> · state <b>" + (bv ? bv.state : "-") +
+        "</b>；切换后保留位置/朝向与 id，清空目标、仇恨与计时器。";
+    }
+    if (els.hintSnap) {
+      els.hintSnap.innerHTML = snapshotCache
+        ? ("快照 schema <b>" + snapshotCache.schema + "</b> · profiles <b>" + snapshotCache.profiles.length +
+          "</b> · behaviors <b>" + snapshotCache.behaviors.length + "</b> · revision <b>" + snapshotCache.revision + "</b>（可点导入回放）")
+        : "导出为纯数据对象并缓存；导入成功后核心运行态往返一致（位置 / 状态 / 计时器 / 仇恨 / 选择器）。";
+    }
+    if (els.hintPatrol) {
+      var pv = sys.get_view("patrol1");
+      els.hintPatrol.innerHTML = "patrol1 状态 <b>" + (pv ? pv.state : "-") + "</b> · 当前路点 idx <b>" +
+        (pv ? pv.patrol_progress.index : "-") + "</b> · goal <b>" +
+        (pv && pv.patrol_progress.goal ? "(" + Math.round(pv.patrol_progress.goal.x) + "," + Math.round(pv.patrol_progress.goal.y) + ")" : "null") +
+        "</b> · 到点发一次 patrol_waypoint_reached";
+    }
+    if (els.hintPath) {
+      els.hintPath.innerHTML = "path_provider <b>" + (pathEnabled ? "开" : "关") + "</b>；" +
+        (d.path ? "当前选中决策 path=" + d.path.length + " 点" : "当前选中决策 path=null");
+    }
+    // 摘要 14 格
+    var states = sm.states;
+    var metrics = [
+      ["profiles", sm.profile_count, ""], ["behaviors", sm.behavior_count, "cyan"],
+      ["idle", states.idle, ""], ["patrol", states.patrol, "green"],
+      ["alert", states.alert, "amber"], ["investigate", states.investigate, ""],
+      ["search", states.search, "cyan"], ["chase", states.chase, "red"],
+      ["return", states.return, ""], ["dead", states.dead, ""],
+      ["events_total", sm.events_total, ""], ["pending", sm.pending_events, ""],
+      ["tick_calls", sm.tick_calls, ""], ["failed_ticks", sm.failed_ticks, sm.failed_ticks ? "red" : "green"]
+    ];
+    var sh = "";
+    for (var i = 0; i < metrics.length; i++) {
+      sh += '<div class="metric"><div class="k">' + metrics[i][0] + '</div><div class="v ' + metrics[i][2] + '">' + metrics[i][1] + '</div></div>';
+    }
+    els.summaryGrid.innerHTML = sh;
+    els.summaryRev.textContent = "revision " + sm.revision;
+    els.logCount.textContent = logs.length + " logs";
+  }
+
+  function renderLog() {
+    var html = "";
+    for (var i = logs.length - 1; i >= 0; i--) {
+      var e = logs[i];
+      var cls = e.kind === "host" ? "host" : ("t-" + e.type);
+      var p = e.kind === "host" ? (e.payload.msg || JSON.stringify(e.payload)) : JSON.stringify(e.payload);
+      html += '<div class="log-line ' + cls + '"><span class="log-n">#' + e.n + '</span>' +
+        '<span class="log-t">' + e.type + '</span>' +
+        '<span class="log-b">' + e.behavior + '</span>' +
+        '<span class="log-p">' + p.replace(/</g, "&lt;") + '</span></div>';
+    }
+    els.eventLog.innerHTML = html || '<div class="empty">暂无事件</div>';
+    els.logCount.textContent = logs.length + " logs";
+  }
+
+  // ------------------------------------------------------------ canvas drawing
+  function worldToClient(x, y) {
+    var r = canvas.getBoundingClientRect();
+    return { x: r.left + x / WORLD_W * r.width, y: r.top + y / WORLD_H * r.height };
+  }
+  function clientToWorld(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left) / r.width * WORLD_W, y: (cy - r.top) / r.height * WORLD_H };
+  }
+  function monsterClientPoint(id) {
+    var m = monsters[id]; if (!m) return null;
+    return worldToClient(m.pos.x, m.pos.y);
+  }
+  function playerClientPoint() { return worldToClient(player.x, player.y); }
+
+  function drawGrid() {
+    ctx.fillStyle = "#080d1a";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    var g = ctx.createRadialGradient(360, 240, 20, 360, 240, 460);
+    g.addColorStop(0, "rgba(30, 49, 86, 0.36)");
+    g.addColorStop(1, "rgba(8, 13, 26, 0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(74, 106, 158, 0.16)";
+    for (var x = 40; x < WORLD_W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, WORLD_H); ctx.stroke();
+    }
+    for (var y = 40; y < WORLD_H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(WORLD_W, y + 0.5); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(90, 130, 200, 0.35)";
+    ctx.strokeRect(1, 1, WORLD_W - 2, WORLD_H - 2);
+  }
+
+  function drawCircle(cx, cy, r, fill, stroke, dash) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) {
+      ctx.strokeStyle = stroke; ctx.lineWidth = 1.5;
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFovAndFacing(m, v, selected) {
+    var p = v.profile;
+    var perc = p.perception || { shape: "circle", fov_degrees: 360, requires_los: false };
+    var alpha = selected ? 1 : 0.4;
+    var ang = Math.atan2(v.facing.y, v.facing.x);
+    if (perc.shape === "cone" && v.state !== "dead") {
+      var half = perc.fov_degrees * Math.PI / 360;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(m.pos.x, m.pos.y);
+      ctx.arc(m.pos.x, m.pos.y, p.alert_radius, ang - half, ang + half);
+      ctx.closePath();
+      var chase = v.state === "chase";
+      ctx.fillStyle = chase ? "rgba(248, 113, 113, " + (0.12 * alpha) + ")" : "rgba(251, 191, 36, " + (0.14 * alpha) + ")";
+      ctx.fill();
+      ctx.strokeStyle = chase ? "rgba(248, 113, 113, " + (0.62 * alpha) + ")" : "rgba(251, 191, 36, " + (0.62 * alpha) + ")";
+      ctx.lineWidth = selected ? 1.8 : 1.1;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (v.state !== "dead") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, " + (0.9 * alpha) + ")";
+      ctx.lineWidth = selected ? 2.2 : 1.3;
+      var ex = m.pos.x + Math.cos(ang) * 30, ey = m.pos.y + Math.sin(ang) * 30;
+      ctx.beginPath(); ctx.moveTo(m.pos.x, m.pos.y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex, ey, selected ? 3.2 : 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(56, 189, 248, " + (0.95 * alpha) + ")"; ctx.fill();
+      ctx.restore();
+    }
+    // v0.3.0 听觉半径圈（选中带听觉的怪时显示）
+    if (selected && v.state !== "dead" && perc.hearing_radius > 0) {
+      drawCircle(m.pos.x, m.pos.y, perc.hearing_radius, "rgba(45, 212, 191, 0.045)",
+        "rgba(45, 212, 191, 0.55)", [3, 5]);
+      ctx.save();
+      ctx.font = "11px monospace";
+      ctx.fillStyle = "rgba(153, 246, 228, 0.9)";
+      ctx.fillText("听 " + Number(perc.hearing_radius).toFixed(0), m.pos.x + 8, m.pos.y - perc.hearing_radius - 6);
+      ctx.restore();
+    }
+  }
+
+  function drawRingsFor(m, v, selected) {
+    var p = v.profile;
+    var alpha = selected ? 1 : 0.35;
+    // 警戒圈（当前位置；视锥怪同时叠扇形）
+    drawCircle(m.pos.x, m.pos.y, p.alert_radius,
+      selected ? "rgba(251, 191, 36, 0.06)" : null,
+      "rgba(251, 191, 36, " + (0.55 * alpha) + ")", [6, 5]);
+    if (selected) {
+      drawCircle(m.pos.x, m.pos.y, p.chase_radius, null, "rgba(248, 113, 113, 0.46)", [4, 6]);
+      if (p.leash_radius !== null) {
+        drawCircle(m.home.x, m.home.y, p.leash_radius, null, "rgba(167, 139, 250, 0.42)", [2, 6]);
+      }
+      if (p.attack_range !== null) {
+        drawCircle(m.pos.x, m.pos.y, p.attack_range, "rgba(248, 113, 113, 0.07)", "rgba(248, 113, 113, 0.42)", [3, 4]);
+      }
+    }
+    drawFovAndFacing(m, v, selected);
+  }
+
+  function drawLosWall() {
+    ctx.save();
+    ctx.fillStyle = "#334155"; ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(LOS_WALL.x, LOS_WALL.y, LOS_WALL.w, LOS_WALL.h, 3);
+    else ctx.rect(LOS_WALL.x, LOS_WALL.y, LOS_WALL.w, LOS_WALL.h);
+    ctx.fill(); ctx.stroke();
+    ctx.font = "11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+    ctx.fillStyle = "rgba(203, 213, 225, 0.92)";
+    ctx.fillText("遮挡墙 LOS wall（墙后视锥失效）", LOS_WALL.x + 12, LOS_WALL.y + LOS_WALL.h + 16);
+    ctx.restore();
+  }
+
+  function drawNoiseSource() {
+    if (noise.remaining <= 0) return;
+    var x = noise.x, y = noise.y;
+    var eff = 190 * noise.level / (1 + noise.stealth);
+    ctx.save();
+    // 有效听半径（以噪音源为圆心；listen1 在圆内才会听到）
+    drawCircle(x, y, eff, "rgba(45, 212, 191, 0.055)", "rgba(45, 212, 191, 0.55)", [4, 4]);
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.85)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = "rgba(250, 204, 21, 0.9)"; ctx.fill();
+    var pulse = 18 + (1 - Math.min(1, noise.remaining / Math.max(0.2, noise.duration))) * 22;
+    ctx.strokeStyle = "rgba(250, 204, 21, " + (0.35 + 0.3 * (noise.remaining / Math.max(0.2, noise.duration))) + ")";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, pulse, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = "bold 11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText("噪音 noise=" + noise.level + " stealth=" + noise.stealth + " (有效 " + eff.toFixed(0) + ")", clamp(x - 40, 4, WORLD_W - 190), y + 30);
+    ctx.restore();
+  }
+
+  function drawExtraTargets() {
+    for (var i = 0; i < extraTargets.length; i++) {
+      var t = extraTargets[i];
+      if (!t.alive) continue;
+      ctx.save();
+      var isWarden = t.id === "warden";
+      ctx.fillStyle = isWarden ? "rgba(168, 85, 247, 0.18)" : "rgba(148, 163, 184, 0.16)";
+      ctx.strokeStyle = isWarden ? "#c084fc" : "#94a3b8"; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(t.x - 10, t.y - 10, 20, 20, 4); else ctx.rect(t.x - 10, t.y - 10, 20, 20);
+      ctx.fill(); ctx.stroke();
+      ctx.font = "bold 10.5px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.fillStyle = isWarden ? "#e9d5ff" : "#e2e8f0";
+      ctx.fillText(t.id + " · " + t.tags.join("/") + " · HP " + t.hp, clamp(t.x - 48, 4, WORLD_W - 150), t.y + 24);
+      ctx.restore();
+    }
+  }
+
+  function drawBait() {
+    if (!bait.alive) return;
+    var x = bait.x, y = bait.y;
+    ctx.save();
+    ctx.fillStyle = "rgba(251, 146, 60, 0.14)";
+    ctx.beginPath(); ctx.arc(x, y, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#7c2d12"; ctx.strokeStyle = "#fb923c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath(); ctx.arc(x - 4, y - 2, 1.8, 0, Math.PI * 2); ctx.arc(x + 4, y - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "bold 11px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+    ctx.fillStyle = "#fdba74";
+    ctx.fillText("陪练假人 bait · hero", clamp(x - 52, 4, WORLD_W - 120), y + 32);
+    ctx.restore();
+  }
+
+  function drawPatrol(m, v, selected) {
+    var pat = v.profile.patrol;
+    if (pat.mode === "none") return;
+    ctx.save();
+    ctx.strokeStyle = selected ? "rgba(52, 211, 153, 0.55)" : "rgba(52, 211, 153, 0.24)";
+    ctx.lineWidth = selected ? 1.8 : 1.2;
+    ctx.setLineDash([5, 5]);
+    if (pat.mode === "radius") {
+      ctx.beginPath(); ctx.arc(m.home.x, m.home.y, pat.radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(52, 211, 153, 0.16)";
+      ctx.beginPath(); ctx.arc(m.home.x, m.home.y, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (pat.mode === "route") {
+      ctx.beginPath();
+      for (var i = 0; i < pat.route.length; i++) {
+        var pt = pat.route[i];
+        if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      if (pat.loop === "loop") ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (var j = 0; j < pat.route.length; j++) {
+        var rp = pat.route[j];
+        var active = j === v.patrol_progress.index;
+        ctx.fillStyle = active ? "#34d399" : "rgba(52, 211, 153, 0.45)";
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, active ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(190, 242, 220, 0.75)"; ctx.font = "11px " + "monospace";
+        ctx.fillText(String(j + 1), rp.x + 6, rp.y - 6);
+      }
+    }
+    ctx.restore();
+  }
+
+  function stateColor(state) {
+    if (state === "alert") return "#fbbf24";
+    if (state === "investigate") return "#2dd4bf";
+    if (state === "search") return "#38bdf8";
+    if (state === "chase") return "#f87171";
+    if (state === "return") return "#a78bfa";
+    if (state === "patrol") return "#34d399";
+    if (state === "dead") return "#64748b";
+    return "#94a3b8";
+  }
+
+  function drawMonster(m, v, selected, now) {
+    var x = m.pos.x, y = m.pos.y;
+    var col = stateColor(v.state);
+    // 移动目标箭头
+    var d = v.last_decision;
+    if (d.move_goal && v.state !== "dead") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.50)";
+      ctx.lineWidth = 1.3; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(d.move_goal.x, d.move_goal.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(125, 211, 252, 0.9)";
+      ctx.beginPath(); ctx.arc(d.move_goal.x, d.move_goal.y, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // v0.3.0 寻路槽 path 折线（选中时绘制）
+    if (selected && Array.isArray(d.path) && d.path.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.85)"; ctx.lineWidth = 1.8; ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      for (var pi = 0; pi < d.path.length; pi++) {
+        var pt = d.path[pi];
+        if (pi === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      for (var pj = 0; pj < d.path.length; pj++) {
+        ctx.fillStyle = "#5eead4";
+        ctx.beginPath(); ctx.arc(d.path[pj].x, d.path[pj].y, 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 追击目标 / 警戒连线（目标可以是 player / bait / 同伴）
+    var targetId = v.target_id || v.alert_target_id;
+    var tpos = targetPos(targetId);
+    if (tpos) {
+      ctx.save();
+      ctx.strokeStyle = v.state === "chase" ? "rgba(248, 113, 113, 0.65)" : "rgba(251, 191, 36, 0.55)";
+      ctx.lineWidth = v.state === "chase" ? 1.8 : 1.2;
+      ctx.setLineDash(v.state === "chase" ? [] : [3, 4]);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tpos.x, tpos.y); ctx.stroke();
+      ctx.restore();
+    }
+    // 攻击范围提示（in_attack_range）
+    if (v.state === "chase" && d.in_attack_range && tpos) {
+      var ang = Math.atan2(tpos.y - y, tpos.x - x);
+      ctx.save();
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.9)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 24, ang - 0.55, ang + 0.55); ctx.stroke();
+      ctx.restore();
+    }
+    // 命中 / 挑衅闪环
+    for (var f = 0; f < fx.length; f++) {
+      var ef = fx[f];
+      if (ef.id !== m.id) continue;
+      var t = clamp((ef.until - now) / 900, 0, 1);
+      var fcolMap = { lost: "248, 113, 113", home: "52, 211, 153", alerted: "251, 191, 36", call: "56, 189, 248",
+        threat: "249, 115, 22", noise: "45, 212, 191", search: "56, 189, 248", waypoint: "74, 222, 128",
+        phase: "251, 191, 36", target: "251, 146, 60" };
+      var fcol = fcolMap[ef.kind] || "251, 146, 60";
+      ctx.save();
+      ctx.strokeStyle = "rgba(" + fcol + ", " + (0.25 + 0.65 * t) + ")";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(x, y, 24 + (1 - t) * 18, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    // 选中外环
+    if (selected) drawCircle(x, y, 25, null, "rgba(56, 189, 248, 0.9)", [3, 3]);
+    if (v.state === "dead") {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 10, y - 10); ctx.lineTo(x + 10, y + 10);
+      ctx.moveTo(x + 10, y - 10); ctx.lineTo(x - 10, y + 10); ctx.stroke();
+      ctx.restore();
+    } else if (m.kind === "dummy") {
+      ctx.fillStyle = "#475569"; ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.rect(x - 12, y - 16, 24, 32); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#94a3b8"; ctx.fillRect(x - 18, y - 4, 36, 5);
+    } else if (m.kind === "passive") {
+      ctx.fillStyle = "#134e4a"; ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 13); ctx.lineTo(x + 16, y); ctx.lineTo(x, y + 13); ctx.lineTo(x - 16, y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#99f6e4"; ctx.beginPath(); ctx.arc(x - 4, y - 2, 1.8, 0, Math.PI * 2); ctx.arc(x + 4, y - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else if (m.kind === "listener") {
+      ctx.fillStyle = "#4a0e3a"; ctx.strokeStyle = "#f472b6"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 15); ctx.lineTo(x + 13, y); ctx.lineTo(x, y + 15); ctx.lineTo(x - 13, y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#fbcfe8"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(x, y, 6, -1.0, 1.0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 6, Math.PI - 1.0, Math.PI + 1.0); ctx.stroke();
+    } else if (m.kind === "selector") {
+      ctx.fillStyle = "#1e1b4b"; ctx.strokeStyle = "#818cf8"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (var si = 0; si < 6; si++) {
+        var sa = Math.PI / 6 + si * Math.PI / 3;
+        var sx = x + Math.cos(sa) * 16, sy = y + Math.sin(sa) * 16;
+        if (si === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e0e7ff"; ctx.beginPath(); ctx.arc(x - 4, y - 2, 2, 0, Math.PI * 2); ctx.arc(x + 4, y - 2, 2, 0, Math.PI * 2); ctx.fill();
+    } else if (m.kind === "boss") {
+      ctx.fillStyle = "#450a0a"; ctx.strokeStyle = v.phase_tag === "phase2_enraged" ? "#f97316" : "#ef4444"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(x, y, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fecaca";
+      ctx.beginPath(); ctx.arc(x - 6, y - 4, 2.6, 0, Math.PI * 2); ctx.arc(x + 6, y - 4, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(x - 10, y + 5); ctx.lineTo(x - 4, y + 9); ctx.lineTo(x, y + 5); ctx.lineTo(x + 4, y + 9); ctx.lineTo(x + 10, y + 5); ctx.stroke();
+    } else if (m.kind === "patrol") {
+      ctx.fillStyle = "#052e16"; ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 12); ctx.lineTo(x + 15, y + 4); ctx.lineTo(x + 6, y + 12); ctx.lineTo(x - 6, y + 12); ctx.lineTo(x - 15, y + 4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#bbf7d0"; ctx.beginPath(); ctx.arc(x - 4, y - 1, 1.8, 0, Math.PI * 2); ctx.arc(x + 4, y - 1, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = "#3f1d24"; ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fecdd3";
+      ctx.beginPath(); ctx.arc(x - 5, y - 3, 2.2, 0, Math.PI * 2); ctx.arc(x + 5, y - 3, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    // 名称 + 状态标签
+    var label = m.name + " · " + v.state;
+    ctx.font = "bold 13px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+    var tw = ctx.measureText(label).width;
+    var lx = clamp(x - tw / 2 - 6, 4, WORLD_W - tw - 16);
+    var ly = clamp(y - 38, 18, WORLD_H - 28);
+    ctx.fillStyle = "rgba(7, 12, 24, 0.78)";
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx, ly - 14, tw + 12, 20, 6) : ctx.rect(lx, ly - 14, tw + 12, 20);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.fillText(label, lx + 6, ly + 1);
+    if (selected) {
+      ctx.font = "11px monospace";
+      ctx.fillStyle = "rgba(190, 215, 255, 0.82)";
+      var rtxt = "reason=" + d.reason + " alert=" + (v.alert_target_id || "-") + " target=" + (v.target_id || "-");
+      var rw = ctx.measureText(rtxt).width;
+      ctx.fillText(rtxt, clamp(lx + 2, 4, WORLD_W - rw - 6), ly + 16);
+    }
+  }
+
+  function drawPlayer() {
+    var x = player.x, y = player.y;
+    ctx.save();
+    ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+    ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0ea5e9"; ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#e0f2fe"; ctx.font = "bold 12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+    var pLabelY;
+    if (y > 135 && y < 236) pLabelY = Math.max(16, y - 18);
+    else pLabelY = y > WORLD_H - 62 ? y - 20 : y + 28;
+    ctx.fillText("玩家 (player · hero)", clamp(x - 56, 6, WORLD_W - 140), pLabelY);
+    if (playerTarget) {
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)"; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(playerTarget.x, playerTarget.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(playerTarget.x, playerTarget.y, 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLegend() {
+    var items = [
+      ["#fbbf24", "警戒 alert_radius"], ["#f87171", "追击 chase_radius"],
+      ["#a78bfa", "脱战 leash_radius"], ["#34d399", "巡逻路线 / 航点"],
+      ["#38bdf8", "朝向 / 视锥扇形"], ["#fb923c", "遮挡墙 / 陪练假人"]
+    ];
+    ctx.save();
+    ctx.font = "11px monospace";
+    var x = 12, y = 20;
+    for (var i = 0; i < items.length; i++) {
+      ctx.fillStyle = items[i][0];
+      ctx.fillRect(x, y - 8, 10, 3);
+      ctx.fillStyle = "rgba(215, 228, 252, 0.82)";
+      ctx.fillText(items[i][1], x + 14, y - 3);
+      x += 14 + ctx.measureText(items[i][1]).width + 14;
+      if (x > 560) { x = 12; y += 18; }
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    if (!sys) return;
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+    drawGrid();
+    var now = performance.now();
+    var views = {};
+    for (var i = 0; i < monsterOrder.length; i++) views[monsterOrder[i]] = sys.get_view(monsterOrder[i]);
+    for (var j = 0; j < monsterOrder.length; j++) {
+      var m1 = monsters[monsterOrder[j]];
+      if (m1.kind === "passive") drawPatrol(m1, views[m1.id], selectedId === m1.id);
+    }
+    for (var k = 0; k < monsterOrder.length; k++) {
+      var m2 = monsters[monsterOrder[k]];
+      drawRingsFor(m2, views[m2.id], selectedId === m2.id);
+    }
+    for (var l = 0; l < monsterOrder.length; l++) {
+      var m3 = monsters[monsterOrder[l]];
+      if (m3.kind !== "passive" && m3.kind !== "dummy") drawPatrol(m3, views[m3.id], selectedId === m3.id);
+    }
+    drawLosWall();
+    drawBait();
+    drawExtraTargets();
+    drawNoiseSource();
+    drawPlayer();
+    for (var n = 0; n < monsterOrder.length; n++) {
+      var m4 = monsters[monsterOrder[n]];
+      drawMonster(m4, views[m4.id], selectedId === m4.id, now);
+    }
+    drawLegend();
+    if (paused) {
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 13, 26, 0.16)"; ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      var ptxt = "PAUSED · 核心 tick 已冻结";
+      ctx.font = "bold 12px monospace";
+      var pw = ctx.measureText(ptxt).width + 18;
+      ctx.fillStyle = "rgba(8, 13, 26, 0.86)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)"; ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(12, 44, pw, 22, 7); else ctx.rect(12, 44, pw, 22);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "rgba(251, 191, 36, 0.95)";
+      ctx.fillText(ptxt, 21, 59);
+      ctx.restore();
+    }
+  }
+
+  // ------------------------------------------------------------ input
+  var KEY_IDS = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+  window.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (KEY_IDS[e.code]) {
+      keys[e.code] = true;
+      if (e.code.indexOf("Arrow") === 0) e.preventDefault();
+      return;
+    }
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); attackSelected(); }
+      return;
+    }
+    if (e.repeat) return;
+    if (e.code === "KeyC") { e.preventDefault(); clearSelected(); }
+    else if (e.code === "KeyF") { e.preventDefault(); rotateSelectedFacing(); }
+    else if (e.code === "KeyQ") { e.preventDefault(); addThreatToSelected("player", 5); }
+    else if (e.code === "KeyE") { e.preventDefault(); addThreatToSelected("bait", 8); }
+    else if (e.code === "KeyH") { e.preventDefault(); callHelpDemo(); }
+    else if (e.code === "KeyN") { e.preventDefault(); triggerNoise(2.0, 0.0, 3.0); }
+    else if (e.code === "KeyB") { e.preventDefault(); triggerNoise(1.0, 3.0, 3.0); }
+    else if (e.code === "KeyG") { e.preventDefault(); cycleBossPhase(); }
+    else if (e.code === "KeyT") { e.preventDefault(); togglePathDemo(); }
+    else if (e.code === "KeyP") { e.preventDefault(); setPaused(!paused); }
+    else if (e.code === "KeyR") { e.preventDefault(); resetAll(); }
+    else if (e.code === "Digit1") { selectMonster(monsterOrder[0]); }
+    else if (e.code === "Digit2") { selectMonster(monsterOrder[1]); }
+    else if (e.code === "Digit3") { selectMonster(monsterOrder[2]); }
+    else if (e.code === "Digit4") { selectMonster(monsterOrder[3]); }
+    else if (e.code === "Digit5") { selectMonster(monsterOrder[4]); }
+    else if (e.code === "Digit6") { selectMonster(monsterOrder[5]); }
+    else if (e.code === "Digit7") { selectMonster(monsterOrder[6]); }
+  });
+  window.addEventListener("keyup", function (e) {
+    if (KEY_IDS[e.code]) { keys[e.code] = false; e.preventDefault(); }
+    if (e.code === "Space") e.preventDefault();
+  });
+  window.addEventListener("blur", function () { keys = {}; });
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    var w = clientToWorld(e.clientX, e.clientY);
+    var best = null, bestD = 26;
+    for (var i = 0; i < monsterOrder.length; i++) {
+      var m = monsters[monsterOrder[i]];
+      if (!m.alive) continue;
+      var dd = dist(w, m.pos);
+      if (dd < bestD) { bestD = dd; best = m; }
+    }
+    if (best) { selectMonster(best.id); return; }
+    movePlayerTo(w.x, w.y);
+  });
+
+  els.btnAttack.addEventListener("click", function () { attackSelected(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnClear.addEventListener("click", function () { clearSelected(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnKill.addEventListener("click", function () { killSelected(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnPause.addEventListener("click", function () { setPaused(!paused); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnReset.addEventListener("click", function () { resetAll(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnFace.addEventListener("click", function () { rotateSelectedFacing(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnThreatPlayer.addEventListener("click", function () { addThreatToSelected("player", 5); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnThreatBait.addEventListener("click", function () { addThreatToSelected("bait", 8); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  els.btnHelp.addEventListener("click", function () { callHelpDemo(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  function bindLabButton(el, handler) {
+    if (!el) return;
+    el.addEventListener("click", function () {
+      handler();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    });
+  }
+  bindLabButton(els.btnNoise, function () { triggerNoise(2.0, 0.0, 3.0); });
+  bindLabButton(els.btnStealthNoise, function () { triggerNoise(1.0, 3.0, 3.0); });
+  bindLabButton(els.btnBossPhase, cycleBossPhase);
+  bindLabButton(els.btnExportSnap, doExportSnapshot);
+  bindLabButton(els.btnImportSnap, doImportSnapshot);
+  bindLabButton(els.btnPatrolNext, advancePatrolNext);
+  bindLabButton(els.btnPathToggle, togglePathDemo);
+  var selButtons = [["btnSelNearest", "nearest"], ["btnSelLowest", "lowest_hp"], ["btnSelThreat", "highest_threat"], ["btnSelTag", "tag_priority"]];
+  for (var sb = 0; sb < selButtons.length; sb++) {
+    (function (pair) {
+      var el = document.getElementById(pair[0]);
+      bindLabButton(el, function () { applySelector(pair[1]); });
+    })(selButtons[sb]);
+  }
+
+  function resetAll() {
+    initAll();
+    return true;
+  }
+
+  function getState() {
+    var list = [];
+    for (var i = 0; i < monsterOrder.length; i++) {
+      var m = monsters[monsterOrder[i]];
+      var v = sys.get_view(m.id);
+      list.push({
+        id: m.id, name: m.name, kind: m.kind, alive: m.alive,
+        position: clone(v.position), home: clone(v.home), state: v.state,
+        profile_id: v.profile_id, initiative: v.profile.initiative,
+        target_id: v.target_id, alert_target_id: v.alert_target_id,
+        facing: clone(v.facing), threat_table: clone(v.threat_table),
+        perception: clone(v.profile.perception), social_aggro: clone(v.profile.social_aggro),
+        timers: clone(v.timers), patrol_progress: clone(v.patrol_progress),
+        phase_tag: v.phase_tag, target_selector: clone(v.target_selector),
+        search: clone(v.profile.search || { enabled: false, duration: 2.0 }),
+        hearing_radius: Number((v.profile.perception || {}).hearing_radius || 0),
+        last_decision: clone(v.last_decision)
+      });
+    }
+    return {
+      paused: paused,
+      selectedId: selectedId,
+      player: { x: player.x, y: player.y, target: clone(playerTarget) },
+      bait: clone(bait),
+      extraTargets: clone(extraTargets),
+      noise: clone(noise),
+      snapshot: snapshotCache ? { schema: snapshotCache.schema, revision: snapshotCache.revision, profiles: snapshotCache.profiles.length, behaviors: snapshotCache.behaviors.length } : null,
+      pathEnabled: pathEnabled,
+      selectorResult: clone(selectorResult),
+      wall: clone(LOS_WALL),
+      monsters: list,
+      summary: sys.get_summary(),
+      view: sys.get_view(selectedId),
+      decision: sys.get_decision(selectedId),
+      logs: logs.slice(-40),
+      logCount: logs.length
+    };
+  }
+
+  window.__gm020Demo = {
+    get core() { return sys; },
+    get profiles() { return profiles; },
+    state: getState,
+    summary: function () { return sys.get_summary(); },
+    view: function (id) { return sys.get_view(id || selectedId); },
+    views: function () { return sys.list_views(); },
+    decision: function (id) { return sys.get_decision(id || selectedId); },
+    selectMonster: selectMonster,
+    attackSelected: attackSelected,
+    rotateSelectedFacing: rotateSelectedFacing,
+    addThreat: addThreatToSelected,
+    callHelpDemo: callHelpDemo,
+    clearSelected: clearSelected,
+    killSelected: killSelected,
+    triggerNoise: triggerNoise,
+    applySelector: applySelector,
+    cycleBossPhase: cycleBossPhase,
+    exportSnapshot: doExportSnapshot,
+    importSnapshot: doImportSnapshot,
+    advancePatrolNext: advancePatrolNext,
+    togglePath: togglePathDemo,
+    getSnapshotCache: function () { return snapshotCache ? clone(snapshotCache) : null; },
+    setPaused: setPaused,
+    togglePause: function () { return setPaused(!paused); },
+    reset: resetAll,
+    step: stepOnce,
+    setPlayerPos: setPlayerPos,
+    movePlayerTo: movePlayerTo,
+    setMonsterPos: setMonsterPos,
+    worldToClient: worldToClient,
+    clientToWorld: clientToWorld,
+    monsterClientPoint: monsterClientPoint,
+    playerClientPoint: playerClientPoint,
+    logs: function () { return logs.slice(); }
+  };
+
+  initAll();
+  renderLog();
+  rafId = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

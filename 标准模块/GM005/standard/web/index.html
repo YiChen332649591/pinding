@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM005 标准包界面 · 敌人角色通用模板</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121926; --panel-2: #172132; --line: #25324a;
+    --text: #e7edf7; --muted: #8da0bc; --accent: #62d6ff; --accent-2: #9d7bff;
+    --hp: #ff6b7a; --gold: #ffcc66; --green: #64e0a3; --warn: #ffb35c; --danger: #ff7a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%);
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; padding: 24px;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  code { background: #0d1522; border: 1px solid #23314a; border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 11.5px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--accent); background: #101a2a; white-space: nowrap; }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .main-grid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(330px, 1fr); gap: 14px; align-items: start; }
+  .catalog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .def-card { text-align: left; background: #0f1724; border: 1px solid #213049; border-radius: 10px; padding: 9px 10px; cursor: pointer; color: var(--text); }
+  .def-card:hover { border-color: var(--accent); }
+  .def-card.active { border-color: var(--accent); background: #102237; box-shadow: inset 0 0 0 1px #2a5d82; }
+  .def-card .n { font-size: 13px; font-weight: 700; }
+  .def-card .id { font-size: 11px; color: var(--accent); margin-left: 4px; }
+  .def-card .m { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .arena-wrap { background: #0b1320; border: 1px solid #213049; border-radius: 12px; padding: 8px; }
+  canvas { width: 100%; height: auto; display: block; border-radius: 8px; cursor: crosshair; background: #0c1523; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { background: #16243a; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.gold { border-color: #6c5624; color: var(--gold); }
+  button.green { border-color: #2b6650; color: var(--green); }
+  button.red { border-color: #6b2c35; color: var(--danger); }
+  button.active { background: #17324a; border-color: var(--accent); color: var(--accent); }
+  .toast { min-height: 20px; margin-top: 8px; color: var(--muted); font-size: 12px; }
+  .identity { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .who { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 17px; background: linear-gradient(135deg, #4a2f64, #2c4a7a); color: #fff; }
+  .who strong { font-size: 17px; display: block; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid #2c405f; color: var(--muted); background: #0e1726; }
+  .tag.ok { color: var(--green); border-color: #2b6650; }
+  .tag.warn { color: var(--warn); border-color: #6b4b22; }
+  .tag.dead { color: var(--danger); border-color: #6b2c35; }
+  .bar-row { margin-bottom: 10px; }
+  .bar-row .meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: var(--muted); }
+  .bar-row .meta b { color: var(--text); font-weight: 600; }
+  .bar { height: 11px; border-radius: 999px; background: #0b1320; border: 1px solid #23314a; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: inherit; transition: width .12s linear; background: linear-gradient(90deg, #d94d63, var(--hp)); }
+  .mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 10px 0; }
+  .mini { background: #0f1724; border: 1px solid #213049; border-radius: 9px; padding: 7px 9px; min-height: 50px; }
+  .mini .k { color: var(--muted); font-size: 11px; }
+  .mini .v { font-size: 13px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+  .mini .v.small { font-size: 11.5px; font-weight: 500; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
+  .section-head h3 { margin: 0; font-size: 13px; }
+  .section-head span { font-size: 11px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1d2a40; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ready { color: var(--green); }
+  .cool { color: var(--warn); }
+  .slots { display: flex; flex-direction: column; gap: 5px; }
+  .slot-row { display: flex; align-items: center; gap: 7px; background: #0f1724; border: 1px solid #213049; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; cursor: pointer; }
+  .slot-row.on { border-color: #2f6588; background: #101d2e; }
+  .slot-row input { accent-color: var(--accent); cursor: pointer; }
+  .slot-row > span { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
+  .slot-row .sname { font-weight: 600; min-width: 56px; }
+  .slot-row .iface { color: var(--accent); }
+  .slot-row .prov { color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .slot-row .state { color: var(--muted); white-space: nowrap; }
+  .slot-row.on .state { color: var(--green); }
+  .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .log { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow: auto; font-size: 11.5px; }
+  .log-line { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .log-line b { color: var(--accent); font-weight: 500; font-size: 11px; min-width: 126px; }
+  .log-line.hot b { color: var(--gold); }
+  .log-line.bad b { color: var(--danger); }
+  .empty { color: var(--muted); font-size: 12px; }
+  .rules { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--muted); }
+  .rules b { color: var(--text); }
+  @media (max-width: 960px) {
+    body { padding: 14px; }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .topbar { flex-direction: column; }
+    .pills { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>通用敌人角色面板</h1>
+      <div class="sub">GM005 敌人角色通用模板 · v2.0 标准包界面 · 定义进 <code>monster.catalog</code>，实例给 <code>enemy.unit</code>，AI 给 <code>monster.ai</code>，渲染只读 <code>enemy.view</code></div>
+    </div>
+    <div class="pills">
+      <span class="pill">定义与实例分离</span>
+      <span class="pill">AI 只出意图</span>
+      <span class="pill">5 个可选插槽</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <div class="panel">
+        <div class="section-head" style="margin-top:0">
+          <h2 style="margin:0">怪物图鉴 · monster.catalog</h2>
+          <span>点卡片切换敌人并重置场景</span>
+        </div>
+        <div class="catalog" id="catalogCards"></div>
+        <div class="arena-wrap">
+          <canvas id="arena" width="720" height="430" aria-label="敌人 AI 演示场地"></canvas>
+        </div>
+        <div class="controls">
+          <button id="btnToggle" class="active">开始模拟</button>
+          <button id="btnStep" class="gold">单步 0.5s</button>
+          <button id="btnReset">重置场景</button>
+          <button id="btnDamage" class="red">受伤 -20</button>
+          <button id="btnStun">眩晕 1.5s</button>
+          <button id="btnPoison">施加中毒</button>
+          <button id="btnRevive" class="green">恢复玩家</button>
+        </div>
+        <div class="toast" id="toast">点击场地任意位置可移动玩家目标；初始为暂停状态，点「开始模拟」或「单步 0.5s」观察 AI。</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="identity">
+          <div class="who">
+            <div class="avatar" id="avatar">史</div>
+            <div>
+              <strong id="enemyName">史莱姆</strong>
+              <div class="tags">
+                <span class="tag ok" id="aliveTag">存活</span>
+                <span class="tag" id="stateTag">idle</span>
+                <span class="tag" id="defTag">slime</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bar-row">
+          <div class="meta"><span>生命值 <code>enemy.unit.health</code></span><b id="hpText">40 / 40</b></div>
+          <div class="bar"><i id="hpFill" style="width:100%"></i></div>
+        </div>
+        <div class="mini-grid">
+          <div class="mini"><div class="k">当前位置 / 朝向</div><div class="v" id="posText">(180, 210) · right</div></div>
+          <div class="mini"><div class="k">AI 意图 intent</div><div class="v small" id="intentText">wait · init</div></div>
+          <div class="mini"><div class="k">攻击 / 防御 / 速度</div><div class="v" id="statBasic">6 / 1 / 80</div></div>
+          <div class="mini"><div class="k">索敌 / 攻击距离</div><div class="v" id="statRange">160 / 38</div></div>
+          <div class="mini"><div class="k">锁定目标 target</div><div class="v" id="targetText">未锁定</div></div>
+          <div class="mini"><div class="k">中心技能列表</div><div class="v" id="availableText">Bite</div></div>
+        </div>
+
+        <div class="section-head">
+          <h3>技能与冷却 · getAbilities()</h3>
+          <span>全部自动释放</span>
+        </div>
+        <table>
+          <thead><tr><th>技能</th><th>状态</th><th class="num">剩余冷却</th><th class="num">伤害加成</th></tr></thead>
+          <tbody id="abilityRows"></tbody>
+        </table>
+
+        <div class="section-head">
+          <h3>可选插槽 · 需要的打开接上</h3>
+          <span>核心不依赖插槽也能跑</span>
+        </div>
+        <div class="slots" id="slotRows"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="panel">
+      <div class="section-head" style="margin-top:0">
+        <h2 style="margin:0">事件流 · 外部消费，不在核心内结算</h2>
+        <span id="tickText">tick 0</span>
+      </div>
+      <div class="log" id="eventLog"><div class="empty">暂无事件</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="section-head" style="margin-top:0">
+        <h2 style="margin:0">渲染只读视图 · enemy.view</h2>
+        <span>getViewState() 输出</span>
+      </div>
+      <table>
+        <tbody>
+          <tr><th>anim</th><td id="viewAnim">idle</td><th>facing</th><td id="viewFacing">right</td></tr>
+          <tr><th>hp_ratio_bp</th><td id="viewRatio">10000</td><th>hit_flash</th><td id="viewFlash">false</td></tr>
+          <tr><th>show_hp_bar</th><td id="viewShowBar">false</td><th>dead</th><td id="viewDead">false</td></tr>
+          <tr><th>status_icons</th><td id="viewStatuses" colspan="3">[]</td></tr>
+        </tbody>
+      </table>
+      <div class="section-head"><h3>边界说明</h3><span>不塞进敌人核心</span></div>
+      <div class="rules">
+        <div><b>不管：</b>碰撞体 / 受击盒 / 寻路 / 关卡刷怪波次 / 掉落结算 / 伤害公式。</div>
+        <div><b>只管：</b>找得到目标、追得上、打得中、能受击、能死、能发掉落事件。</div>
+        <div><b>接法：</b><code>stats</code>（GM003）、<code>collision</code>（M007）、<code>status</code>（M021）、<code>loot</code>（M029）、<code>audio</code>（M006）按需 <code>bindSlot</code> + <code>enableSlot</code>。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="gm005_enemy_core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var core = window.GM005Core;
+  var canvas = document.getElementById('arena');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  var state = {
+    selectedDefId: 'slime',
+    enemy: null,
+    running: false,
+    lastFrame: 0,
+    target: { id: 'player', x: 330, y: 210, alive: true, hp: 100, maxHp: 100 },
+    lines: [],
+    lastLoot: []
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function toast(msg) { $('toast').textContent = msg; }
+
+  function addLog(type, detail, tone) {
+    state.lines.push({ type: type, detail: detail || '', tone: tone || '' });
+    if (state.lines.length > 120) state.lines.shift();
+  }
+
+  function formatEvent(ev) {
+    var p = ev.payload || {};
+    switch (ev.type) {
+      case 'spawned': return '生成于 (' + p.position.x + ', ' + p.position.y + ') 生命 ' + p.health;
+      case 'target_acquired': return '锁定 ' + p.target_id + ' 距离 ' + p.distance + (p.forced ? '（强制）' : '');
+      case 'target_lost': return '丢失 ' + p.target_id + '（' + p.reason + '）';
+      case 'state_changed': return p.from + ' → ' + p.to + (p.reason ? '（' + p.reason + '）' : '');
+      case 'enemy_moved': return '移动到 (' + p.to.x + ', ' + p.to.y + ') 距离 ' + p.distance;
+      case 'enemy_attack': return '技能 ' + p.skill + ' → ' + p.target_id + '，伤害 ' + p.damage + '（攻击 ' + p.attack + ' + 技能 ' + p.damage_bonus + '）';
+      case 'damaged': return '受到 ' + p.amount + ' 伤害，剩余生命 ' + p.health;
+      case 'healed': return '恢复 ' + p.amount + ' 生命，当前 ' + p.health;
+      case 'stunned': return '眩晕 ' + p.duration + 's';
+      case 'status_added': return (p.updated ? '刷新状态 ' : '附加状态 ') + p.status_id + '，持续 ' + p.duration + 's';
+      case 'status_expired': return '状态结束 ' + p.status_id;
+      case 'status_removed': return '移除状态 ' + p.status_id;
+      case 'died': return '死亡，来源 ' + (p.source_id === null || p.source_id === undefined ? '未知' : p.source_id);
+      case 'loot_requested': return '请求掉落：' + (p.drops || []).map(function (d) { return d.item + '×' + d.count; }).join('、') || '无';
+      case 'slot_bound': return '绑定插槽 ' + p.key;
+      case 'slot_unbound': return '解绑插槽 ' + p.key;
+      case 'slot_changed': return (p.enabled ? '启用' : '关闭') + '插槽 ' + p.key;
+      case 'slot_invoked': return '调用插槽 ' + p.key + '.' + p.method;
+      default: return JSON.stringify(p);
+    }
+  }
+
+  function drainEnemyEvents() {
+    var evs = state.enemy.drainEvents();
+    evs.forEach(function (ev) {
+      var p = ev.payload || {};
+      if (ev.type === 'enemy_attack' && state.target.alive) {
+        state.target.hp = Math.max(0, state.target.hp - Number(p.damage || 0));
+        if (state.target.hp <= 0) state.target.alive = false;
+      }
+      if (ev.type === 'loot_requested') state.lastLoot = p.drops || [];
+      var tone = ev.type === 'enemy_attack' || ev.type === 'loot_requested' ? 'hot' : (ev.type === 'died' || ev.type === 'damaged' ? 'bad' : '');
+      addLog(ev.type, formatEvent(ev), tone);
+    });
+    return evs;
+  }
+
+  function initialTarget() {
+    return { id: 'player', x: 330, y: 210, alive: true, hp: 100, maxHp: 100 };
+  }
+
+  function resetScene(keepLog) {
+    state.running = false;
+    state.target = initialTarget();
+    state.enemy = core.createEnemy(state.selectedDefId, {
+      id: 'demo-' + state.selectedDefId,
+      position: { x: 180, y: 210 },
+      spawn_position: { x: 180, y: 210 },
+      auto_move: true,
+      seed: 20261219
+    });
+    if (!keepLog) { state.lines = []; state.lastLoot = []; }
+    drainEnemyEvents();
+    updateToggleButton();
+    renderAll();
+    var def = core.getEnemyDefinition(state.selectedDefId);
+    toast('已生成「' + def.name + '」（' + def.id + '）：点「开始模拟」或「单步 0.5s」观察 AI 状态机。');
+  }
+
+  function stepOnce(dt) {
+    if (!state.enemy) return;
+    state.enemy.tick(dt, state.target);
+    drainEnemyEvents();
+    renderAll();
+  }
+
+  function updateToggleButton() {
+    var btn = $('btnToggle');
+    btn.textContent = state.running ? '暂停模拟' : '开始模拟';
+    btn.classList.toggle('active', state.running);
+  }
+
+  function frame(ts) {
+    if (!state.running) { state.lastFrame = 0; return; }
+    if (!state.lastFrame) state.lastFrame = ts;
+    var dt = Math.min(0.05, Math.max(0, (ts - state.lastFrame) / 1000));
+    state.lastFrame = ts;
+    if (dt > 0) stepOnce(dt);
+    requestAnimationFrame(frame);
+  }
+
+  function setRunning(flag) {
+    state.running = !!flag;
+    updateToggleButton();
+    if (state.running) {
+      state.lastFrame = 0;
+      toast('自动模拟运行中；AI 只输出移动/攻击意图，位移为无碰撞直线兜底。');
+      requestAnimationFrame(frame);
+    } else {
+      toast('已暂停模拟，可单步或手动改状态。');
+    }
+  }
+
+  function renderCatalog() {
+    var defs = core.listEnemyDefinitions();
+    var box = $('catalogCards');
+    box.innerHTML = '';
+    defs.forEach(function (d) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'def-card' + (d.id === state.selectedDefId ? ' active' : '');
+      btn.dataset.id = d.id;
+      btn.innerHTML = '<div><span class="n">' + d.name + '</span><span class="id">' + d.id + '</span></div>' +
+        '<div class="m">HP ' + d.max_health + ' · 攻 ' + d.attack + ' · 速 ' + d.move_speed + '</div>' +
+        '<div class="m">' + d.ai + ' · ' + d.tags.join(' / ') + '</div>';
+      btn.addEventListener('click', function () {
+        state.selectedDefId = d.id;
+        renderCatalog();
+        resetScene(false);
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function renderPanel() {
+    var e = state.enemy;
+    if (!e) return;
+    var def = e.definition;
+    var view = e.getViewState();
+    var snap = e.snapshot();
+    $('avatar').textContent = def.name.slice(0, 1);
+    $('enemyName').textContent = def.name;
+    $('defTag').textContent = def.id;
+    $('aliveTag').textContent = snap.alive ? '存活' : '已死亡';
+    $('aliveTag').className = 'tag ' + (snap.alive ? 'ok' : 'dead');
+    $('stateTag').textContent = snap.state;
+    $('stateTag').className = 'tag ' + (snap.state === 'dead' ? 'dead' : (snap.state === 'stunned' ? 'warn' : ''));
+    $('hpText').textContent = snap.health + ' / ' + snap.max_health;
+    $('hpFill').style.width = (view.hp_ratio_bp / 100) + '%';
+    $('posText').textContent = '(' + snap.position.x + ', ' + snap.position.y + ') · ' + snap.facing;
+    $('intentText').textContent = formatIntent(snap.intent);
+    $('statBasic').textContent = def.attack + ' / ' + def.defense + ' / ' + def.move_speed;
+    $('statRange').textContent = def.aggro_range + ' / ' + def.attack_range;
+    $('targetText').textContent = snap.target_id ? (snap.target_id + (state.target.alive ? ' · 存活' : ' · 已倒地')) : '未锁定';
+    var readyNames = e.getAvailableSkills().map(function (s) { return s.name; });
+    $('availableText').textContent = readyNames.length ? readyNames.join(' / ') : '冷却中';
+
+    var rows = $('abilityRows');
+    rows.innerHTML = '';
+    e.getAbilities().forEach(function (a) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + a.name + '<div class="muted" style="font-size:10.5px">' + a.description + '</div></td>' +
+        '<td class="' + (a.ready ? 'ready' : 'cool') + '">' + (a.ready ? '可用' : '冷却') + '</td>' +
+        '<td class="num">' + a.cooldown_remaining.toFixed(2) + 's</td>' +
+        '<td class="num">+' + a.damage_bonus + '</td>';
+      rows.appendChild(tr);
+    });
+
+    var slotBox = $('slotRows');
+    slotBox.innerHTML = '';
+    e.listSlots().forEach(function (s) {
+      var label = document.createElement('label');
+      label.className = 'slot-row' + (s.enabled ? ' on' : '');
+      label.title = s.note || '';
+      var input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = !!s.enabled;
+      input.dataset.slot = s.key;
+      input.addEventListener('change', function () {
+        if (input.checked) e.enableSlot(s.key); else e.disableSlot(s.key);
+        drainEnemyEvents();
+        renderAll();
+      });
+      label.appendChild(input);
+      var span = document.createElement('span');
+      span.innerHTML = '<span class="sname">' + s.name + '</span><span class="iface">' + s.interface + '</span>' +
+        '<span class="prov">' + s.provider + '</span><span class="state"> · ' +
+        (s.enabled ? '已启用' : '未启用') + (s.bound ? ' · 已绑定' : ' · 未绑定') + '</span>';
+      label.appendChild(span);
+      slotBox.appendChild(label);
+    });
+
+    $('viewAnim').textContent = view.anim;
+    $('viewFacing').textContent = view.facing;
+    $('viewRatio').textContent = view.hp_ratio_bp;
+    $('viewFlash').textContent = String(view.hit_flash);
+    $('viewShowBar').textContent = String(view.show_hp_bar);
+    $('viewDead').textContent = String(view.dead);
+    $('viewStatuses').textContent = JSON.stringify(view.status_icons);
+    $('tickText').textContent = 'tick ' + snap.tick;
+  }
+
+  function formatIntent(intent) {
+    if (!intent) return '无';
+    if (intent.type === 'move') return 'move · ' + (intent.purpose || '') + ' · (' + intent.move_x + ', ' + intent.move_y + ') · 速 ' + intent.speed;
+    if (intent.type === 'attack') return 'attack · ' + intent.skill + ' → ' + intent.target_id;
+    if (intent.type === 'wait') return 'wait · ' + (intent.reason || '');
+    if (intent.type === 'stunned') return 'stunned · 剩余 ' + intent.remaining + 's';
+    return intent.type + (intent.reason ? ' · ' + intent.reason : '');
+  }
+
+  function renderLog() {
+    var box = $('eventLog');
+    if (!state.lines.length) { box.innerHTML = '<div class="empty">暂无事件</div>'; return; }
+    box.innerHTML = '';
+    var start = Math.max(0, state.lines.length - 80);
+    for (var i = state.lines.length - 1; i >= start; i--) {
+      var item = state.lines[i];
+      var div = document.createElement('div');
+      div.className = 'log-line' + (item.tone ? ' ' + item.tone : '');
+      div.innerHTML = '<b>' + item.type + '</b><span>' + item.detail + '</span>';
+      box.appendChild(div);
+    }
+  }
+
+  function drawArena() {
+    var e = state.enemy;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#0c1523';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#152238';
+    ctx.lineWidth = 1;
+    for (var x = 0; x <= W; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke();
+    }
+    for (var y = 0; y <= H; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
+    }
+    if (!e) return;
+    var def = e.definition;
+    var pos = e.position;
+    var t = state.target;
+
+    // 索敌 / 攻击范围
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(98,214,255,0.28)';
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, def.aggro_range, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,179,92,0.55)';
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, def.attack_range, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 出生点
+    ctx.fillStyle = 'rgba(141,160,188,0.55)';
+    ctx.beginPath(); ctx.arc(e.spawn_position.x, e.spawn_position.y, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '11px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#6f86a6';
+    ctx.fillText('出生点', e.spawn_position.x - 18, e.spawn_position.y + 18);
+
+    // 目标玩家
+    if (t) {
+      ctx.save();
+      if (!t.alive) ctx.globalAlpha = 0.45;
+      ctx.fillStyle = t.alive ? '#3f7ed6' : '#46556d';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = t.alive ? '#9ccfff' : '#78879d';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#eaf4ff';
+      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('玩家', t.x, t.y + 4);
+      ctx.textAlign = 'left';
+      // 目标血条
+      var tw = 58;
+      ctx.fillStyle = '#0b1320'; ctx.fillRect(t.x - tw / 2, t.y - 32, tw, 7);
+      var tr = t.maxHp > 0 ? Math.max(0, Math.min(1, t.hp / t.maxHp)) : 0;
+      ctx.fillStyle = t.alive ? '#64e0a3' : '#7c8799';
+      ctx.fillRect(t.x - tw / 2 + 1, t.y - 31, (tw - 2) * tr, 5);
+      ctx.fillStyle = '#9fb4d1'; ctx.font = '10px "Microsoft YaHei", sans-serif';
+      ctx.fillText(t.hp + ' / ' + t.maxHp, t.x - tw / 2, t.y - 37);
+      ctx.restore();
+    }
+
+    // 连线目标
+    if (e.target_id && t && t.alive) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,204,102,0.45)';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(pos.x, pos.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 敌人主体
+    var view = e.getViewState();
+    ctx.save();
+    if (view.dead) ctx.globalAlpha = 0.55;
+    var colMap = { slime: '#52c78f', skeleton: '#d8d2c5', bat: '#9d7bff', training_dummy: '#b58a62' };
+    var fill = colMap[def.id] || '#62d6ff';
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = view.hit_flash ? 5 : 2;
+    ctx.strokeStyle = view.hit_flash ? '#ffffff' : '#d7f5ff';
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, 19, 0, Math.PI * 2); ctx.stroke();
+    if (view.dead) {
+      ctx.strokeStyle = '#ff8a98'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(pos.x - 9, pos.y - 9); ctx.lineTo(pos.x + 9, pos.y + 9);
+      ctx.moveTo(pos.x + 9, pos.y - 9); ctx.lineTo(pos.x - 9, pos.y + 9); ctx.stroke();
+    } else {
+      // 朝向小三角
+      ctx.fillStyle = '#0b1320';
+      var fx = pos.x, fy = pos.y;
+      if (view.facing === 'right') fx += 10;
+      if (view.facing === 'left') fx -= 10;
+      if (view.facing === 'up') fy -= 10;
+      if (view.facing === 'down') fy += 10;
+      ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#dce9fb';
+    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(def.name, pos.x, pos.y - 32);
+    ctx.textAlign = 'left';
+
+    // 敌人血条
+    var ew = 62;
+    ctx.fillStyle = '#0b1320'; ctx.fillRect(pos.x - ew / 2, pos.y + 27, ew, 7);
+    ctx.fillStyle = view.dead ? '#5b6677' : '#ff6b7a';
+    ctx.fillRect(pos.x - ew / 2 + 1, pos.y + 28, (ew - 2) * view.hp_ratio_bp / 10000, 5);
+    ctx.font = '10.5px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#a6b8d4';
+    ctx.textAlign = 'center';
+    ctx.fillText(view.state + ' · ' + view.anim, pos.x, pos.y + 48);
+    // 状态图标
+    if (view.status_icons.length) {
+      ctx.fillStyle = '#ffcc66';
+      ctx.fillText('[' + view.status_icons.join(', ') + ']', pos.x, pos.y - 47);
+    }
+    ctx.textAlign = 'left';
+    ctx.restore();
+
+    // 左上说明
+    ctx.fillStyle = '#7f93b1';
+    ctx.font = '11px "Microsoft YaHei", sans-serif';
+    ctx.fillText('蓝虚线圈：索敌范围 ' + def.aggro_range + '   橙虚线圈：攻击范围 ' + def.attack_range, 12, 20);
+  }
+
+  function renderAll() {
+    renderPanel();
+    renderLog();
+    drawArena();
+  }
+
+  function bindEvents() {
+    $('btnToggle').addEventListener('click', function () { setRunning(!state.running); });
+    $('btnStep').addEventListener('click', function () {
+      if (state.running) setRunning(false);
+      stepOnce(0.5);
+      toast('单步 0.5s 完成。');
+    });
+    $('btnReset').addEventListener('click', function () { resetScene(false); });
+    $('btnDamage').addEventListener('click', function () {
+      if (!state.enemy) return;
+      state.enemy.applyDamage(20, 'player');
+      drainEnemyEvents();
+      renderAll();
+      toast('对敌人造成 20 点伤害（核心只发 damaged / 死亡事件）。');
+    });
+    $('btnStun').addEventListener('click', function () {
+      if (!state.enemy) return;
+      var ok = state.enemy.stun(1.5);
+      drainEnemyEvents();
+      renderAll();
+      toast(ok ? '眩晕 1.5s：AI 状态机进入 stunned，不移动不攻击。' : '敌人已死亡，无法眩晕。');
+    });
+    $('btnPoison').addEventListener('click', function () {
+      if (!state.enemy) return;
+      state.enemy.addStatus('poison', '中毒', 3, 1);
+      drainEnemyEvents();
+      renderAll();
+      toast('施加 poison 状态 3s：核心只维护状态列表并输出到渲染视图。');
+    });
+    $('btnRevive').addEventListener('click', function () {
+      state.target.alive = true;
+      state.target.hp = state.target.maxHp;
+      if (state.enemy) state.enemy.clearTarget('target_revived');
+      drainEnemyEvents();
+      renderAll();
+      toast('玩家目标已恢复满血；可重新靠近或点击场地调整位置。');
+    });
+
+    canvas.addEventListener('click', function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      var x = Math.round((ev.clientX - rect.left) * (W / rect.width));
+      var y = Math.round((ev.clientY - rect.top) * (H / rect.height));
+      state.target.x = Math.max(20, Math.min(W - 20, x));
+      state.target.y = Math.max(20, Math.min(H - 20, y));
+      if (!state.target.alive) { state.target.alive = true; state.target.hp = state.target.maxHp; }
+      toast('玩家目标移动到 (' + state.target.x + ', ' + state.target.y + ')，等待 AI 下一 tick 索敌。');
+      renderAll();
+    });
+  }
+
+  renderCatalog();
+  bindEvents();
+  resetScene(false);
+
+  window.GM005Demo = {
+    state: state,
+    resetScene: resetScene,
+    stepOnce: stepOnce,
+    setRunning: setRunning
+  };
+})();
+</script>
+</body>
+</html>

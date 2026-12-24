@@ -1,0 +1,38 @@
+﻿id,source_id,name,kind,tag,modifiers,flags,desc,summary,source_file,备注
+G001:relic:split,split,分裂之核,relic,星,"[{""stat"":""proj"",""op"":""add"",""value"":1}]",[],所有武器 +1 弹道,tag=星 · per: proj+1,src/data/relics.js,遗物「分裂之核」（标签：星）：所有武器 +1 弹道。
+G001:relic:mirror,mirror,镜像棱镜,relic,影,"[{""stat"":""proj"",""op"":""add"",""value"":2},{""stat"":""dmg"",""op"":""mul"",""value"":0.88}]",[],弹道 +2，但每颗伤害 -12%,tag=影 · per: proj+2、dmg×0.88,src/data/relics.js,遗物「镜像棱镜」（标签：影）：弹道 +2，但每颗伤害 -12%。
+G001:relic:fang,fang,吸血獠牙,relic,血,"[{""stat"":""ls"",""op"":""add"",""value"":0.02}]",[],,tag=血 · per: ls+0.02,src/data/relics.js,遗物「吸血獠牙」（标签：血）：吸血+2%。
+G001:relic:heart,heart,巨人之心,relic,钢,"[{""stat"":""maxHp"",""op"":""add"",""value"":30}]","[""rescue""]",,tag=钢 · per: maxHp+30 · rescue,src/data/relics.js,遗物「巨人之心」（标签：钢）：最大生命+30；保命类（低血时抽取权重提高）。
+G001:relic:shell,shell,龟甲,relic,钢,"[{""stat"":""dmgTaken"",""op"":""mul"",""value"":0.9}]","[""rescue""]",,tag=钢 · per: dmgTaken×0.9 · rescue,src/data/relics.js,遗物「龟甲」（标签：钢）：承受伤害×0.9；保命类（低血时抽取权重提高）。
+G001:relic:moss,moss,再生苔藓,relic,钢,"[{""stat"":""regen"",""op"":""add"",""value"":0.9}]","[""rescue""]",,tag=钢 · per: regen+0.9 · rescue,src/data/relics.js,遗物「再生苔藓」（标签：钢）：每秒回复+0.9；保命类（低血时抽取权重提高）。
+G001:relic:boots,boots,疾风之靴,relic,影,"[{""stat"":""speed"",""op"":""pct"",""value"":0.1}]",[],,tag=影 · per: speed+10.0%,src/data/relics.js,遗物「疾风之靴」（标签：影）：移速+10%。
+G001:relic:apround,apround,穿甲弹头,relic,钢,"[{""stat"":""pierce"",""op"":""add"",""value"":1}]",[],,tag=钢 · per: pierce+1,src/data/relics.js,遗物「穿甲弹头」（标签：钢）：穿透+1。
+G001:relic:lens,lens,鹰眼透镜,relic,影,"[{""stat"":""cc"",""op"":""add"",""value"":0.08}]",[],,tag=影 · per: cc+0.08,src/data/relics.js,遗物「鹰眼透镜」（标签：影）：暴击率+8%。
+G001:relic:drum,drum,战鼓,relic,火,"[{""stat"":""rate"",""op"":""pct"",""value"":0.12}]",[],,tag=火 · per: rate+12.0%,src/data/relics.js,遗物「战鼓」（标签：火）：攻速+12%。
+G001:relic:amulet,amulet,力量护符,relic,血,"[{""stat"":""dmg"",""op"":""pct"",""value"":0.15}]",[],,tag=血 · per: dmg+15.0%,src/data/relics.js,遗物「力量护符」（标签：血）：伤害+15%。
+G001:relic:glass,glass,玻璃大炮,relic,星,"[{""stat"":""dmg"",""op"":""mul"",""value"":1.4},{""stat"":""maxHp"",""op"":""mul"",""value"":0.7}]","[""tradeoff""]",,tag=星 · per: dmg×1.4、maxHp×0.7 · tradeoff,src/data/relics.js,遗物「玻璃大炮」（标签：星）：伤害×1.4、最大生命×0.7；代价型（强力但有负面）。
+G001:relic:collar,collar,猎犬项圈,relic,血,"[{""stat"":""dogs"",""op"":""add"",""value"":1}]",[],召唤 1 只伙伴犬，伤害随当前武器成长,tag=血 · per: dogs+1,src/data/relics.js,遗物「猎犬项圈」（标签：血）：召唤 1 只伙伴犬，伤害随当前武器成长。
+G001:relic:keg,keg,火药桶,relic,火,"[{""stat"":""explode"",""op"":""add"",""value"":0.12}]",[],,tag=火 · per: explode+0.12,src/data/relics.js,遗物「火药桶」（标签：火）：爆裂概率+12%。
+G001:relic:ricochet,ricochet,跳弹护符,relic,雷,"[{""stat"":""bounce"",""op"":""add"",""value"":1}]",[],,tag=雷 · per: bounce+1,src/data/relics.js,遗物「跳弹护符」（标签：雷）：弹射+1。
+G001:relic:berserk,berserk,狂战之血,relic,血,"[{""stat"":""berserk"",""op"":""add"",""value"":0.6}]",[],每损失 1% 生命，伤害 +0.6%（每级）,tag=血 · per: berserk+0.6,src/data/relics.js,遗物「狂战之血」（标签：血）：每损失 1% 生命，伤害 +0.6%（每级）。
+G001:relic:barrier,barrier,护盾发生器,relic,钢,"[{""stat"":""barrier"",""op"":""add"",""value"":1}]","[""rescue""]",每 12/等级 秒生成护盾，吸收 15% 最大生命的伤害,tag=钢 · per: barrier+1 · rescue,src/data/relics.js,遗物「护盾发生器」（标签：钢）：每 12/等级 秒生成护盾，吸收 15% 最大生命的伤害；保命类（低血时抽取权重提高）。
+G001:relic:ember,ember,余烬,relic,火,"[{""stat"":""burn"",""op"":""add"",""value"":0.25}]",[],,tag=火 · per: burn+0.25,src/data/relics.js,遗物「余烬」（标签：火）：灼烧+0.25。
+G001:relic:reaper,reaper,死神镰刀,relic,影,"[{""stat"":""execute"",""op"":""add"",""value"":0.06}]",[],,tag=影 · per: execute+0.06,src/data/relics.js,遗物「死神镰刀」（标签：影）：斩杀线+6%。
+G001:relic:hourglass,hourglass,沙漏,relic,霜,"[{""stat"":""cdr"",""op"":""add"",""value"":0.1}]",[],,tag=霜 · per: cdr+0.1,src/data/relics.js,遗物「沙漏」（标签：霜）：冷却缩减+10%。
+G001:relic:catalyst,catalyst,猩红催化剂,relic,血,"[{""stat"":""procMul"",""op"":""pct"",""value"":0.3}]",[],所有异常状态的触发效果更强,tag=血 · per: procMul+30.0%,src/data/relics.js,遗物「猩红催化剂」（标签：血）：所有异常状态的触发效果更强。
+G001:relic:thorn,thorn,荆棘王冠,relic,血,"[{""stat"":""bleed"",""op"":""add"",""value"":14}]",[],所有武器附带裂伤积累,tag=血 · per: bleed+14,src/data/relics.js,遗物「荆棘王冠」（标签：血）：所有武器附带裂伤积累。
+G001:relic:rime,rime,霜之心,relic,霜,"[{""stat"":""frost"",""op"":""add"",""value"":14}]",[],所有武器附带冻伤积累,tag=霜 · per: frost+14,src/data/relics.js,遗物「霜之心」（标签：霜）：所有武器附带冻伤积累。
+G001:relic:venom,venom,蛇牙,relic,影,"[{""stat"":""poison"",""op"":""add"",""value"":14}]",[],所有武器附带中毒积累,tag=影 · per: poison+14,src/data/relics.js,遗物「蛇牙」（标签：影）：所有武器附带中毒积累。
+G001:relic:shardcore,shardcore,碎晶核心,relic,星,"[{""stat"":""split"",""op"":""add"",""value"":1}]",[],子弹命中后迸发碎片,tag=星 · per: split+1,src/data/relics.js,遗物「碎晶核心」（标签：星）：子弹命中后迸发碎片。
+G001:relic:stormcoil,stormcoil,风暴线圈,relic,雷,"[{""stat"":""arc"",""op"":""add"",""value"":1}]",[],飞行中的子弹之间连上闪电,tag=雷 · per: arc+1,src/data/relics.js,遗物「风暴线圈」（标签：雷）：飞行中的子弹之间连上闪电。
+G001:relic:spite,spite,报复之刺,relic,雷,"[{""stat"":""retal"",""op"":""add"",""value"":1}]",[],受到伤害时（包括护盾挡下的）向周围射出 6 枚追踪飞弹，每级 +3 枚,tag=雷 · per: retal+1,src/data/relics.js,遗物「报复之刺」（标签：雷）：受到伤害时（包括护盾挡下的）向周围射出 6 枚追踪飞弹，每级 +3 枚。
+G001:relic:phantom,phantom,幽影镜,relic,影,"[{""stat"":""shadow"",""op"":""add"",""value"":1}]","[""hard""]",每 9 秒召唤一个持续 3.5 秒的影子，以你的武器全力开火（影子不计入怪物强度）,tag=影 · per: shadow+1 · hard,src/data/relics.js,遗物「幽影镜」（标签：影）：每 9 秒召唤一个持续 3.5 秒的影子，以你的武器全力开火（影子不计入怪物强度）；强力/高难度向。
+G001:relic:aegisheart,aegisheart,守护之心,relic,钢,"[{""stat"":""guard"",""op"":""add"",""value"":1}]","[""rescue""]",生命低于 30% 时立刻获得一个吸收 40% 最大生命的护盾（冷却 30/等级 秒）,tag=钢 · per: guard+1 · rescue,src/data/relics.js,遗物「守护之心」（标签：钢）：生命低于 30% 时立刻获得一个吸收 40% 最大生命的护盾（冷却 30/等级 秒）；保命类（低血时抽取权重提高）。
+G001:relic:deathbloom,deathbloom,亡者之花,relic,星,"[{""stat"":""deathPool"",""op"":""add"",""value"":1}]","[""late=360""]",敌人死亡时留下 3 秒的腐蚀之地：只对敌人有效，减速 50%，每秒造成 1 倍武器伤害,tag=星 · per: deathPool+1 · late=360,src/data/relics.js,遗物「亡者之花」（标签：星）：敌人死亡时留下 3 秒的腐蚀之地：只对敌人有效，减速 50%，每秒造成 1 倍武器伤害；第 360 秒后才进入掉落池。
+G001:relic:lavaboots,lavaboots,熔岩足迹,relic,火,"[{""stat"":""lava"",""op"":""add"",""value"":1}]","[""late=360""]",移动时沿路留下持续 3 秒的岩浆，每秒造成 1.2 倍武器伤害,tag=火 · per: lava+1 · late=360,src/data/relics.js,遗物「熔岩足迹」（标签：火）：移动时沿路留下持续 3 秒的岩浆，每秒造成 1.2 倍武器伤害；第 360 秒后才进入掉落池。
+G001:relic:chainboom,chainboom,连环引信,relic,星,"[{""stat"":""chainBoom"",""op"":""add"",""value"":1}]","[""late=420""]",被异常状态击杀的敌人会爆炸，把同样的状态积累溅到周围,tag=星 · per: chainBoom+1 · late=420,src/data/relics.js,遗物「连环引信」（标签：星）：被异常状态击杀的敌人会爆炸，把同样的状态积累溅到周围；第 420 秒后才进入掉落池。
+G001:relic:smite,smite,天罚,relic,雷,"[{""stat"":""smite"",""op"":""add"",""value"":1}]","[""late=420""]",每 4 秒向随机 3 个敌人降下雷击（每级 +2 个），每道 3 倍武器伤害,tag=雷 · per: smite+1 · late=420,src/data/relics.js,遗物「天罚」（标签：雷）：每 4 秒向随机 3 个敌人降下雷击（每级 +2 个），每道 3 倍武器伤害；第 420 秒后才进入掉落池。
+G001:relic:magnet,magnet,磁石,relic,,"[{""stat"":""pickup"",""op"":""pct"",""value"":0.4}]","[""utility""]",,tag=— · per: pickup+40.0% · utility,src/data/relics.js,遗物「磁石」（标签：无套装标签）：拾取范围+40%；功能型（不直接增伤）。
+G001:relic:tome,tome,学者之书,relic,,"[{""stat"":""xp"",""op"":""pct"",""value"":0.15}]","[""utility""]",,tag=— · per: xp+15.0% · utility,src/data/relics.js,遗物「学者之书」（标签：无套装标签）：经验+15%；功能型（不直接增伤）。
+G001:relic:clover,clover,四叶草,relic,,"[{""stat"":""luck"",""op"":""add"",""value"":1}]","[""utility""]",高品质卡牌更常出现,tag=— · per: luck+1 · utility,src/data/relics.js,遗物「四叶草」（标签：无套装标签）：高品质卡牌更常出现；功能型（不直接增伤）。
+G001:relic:purse,purse,招财猫,relic,,"[{""stat"":""gold"",""op"":""pct"",""value"":0.3}]","[""utility""]",局内金币 +30%（商人会用到）,tag=— · per: gold+30.0% · utility,src/data/relics.js,遗物「招财猫」（标签：无套装标签）：局内金币 +30%（商人会用到）；功能型（不直接增伤）。

@@ -1,0 +1,234 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:data-table",
+  "code": "GM058",
+  "name": "GM058 数据表装载与索引",
+  "category": "底座",
+  "role": "数据配置",
+  "tags": [
+    "数据配置",
+    "素材文档工具",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "data.table"
+  ],
+  "requires": [],
+  "summary": "把各游戏重复写的 CSV 读取、单元格类型归一化、短 ID/source_id 双索引、按表/字段查询、二级索引、配置校验与 tables.js 打包统一成可复用底座；不绑定具体游戏表结构，不决定数值平衡。",
+  "when_to_use": [
+    "游戏使用 CSV / 配置表驱动内容，需要统一解析、索引与查表时",
+    "需要兼容旧版 buildIndex 结构并把配置打包成 tables.js 时",
+    "需要按表/字段校验必填项、重复 ID 与生成二级索引时"
+  ],
+  "when_not_to_use": [
+    "具体业务表结构与数值平衡归游戏内容，不在本模块",
+    "界面渲染与表格编辑 UI 归宿主或面板模块，不在本模块"
+  ],
+  "contract": {
+    "interface": "data.table",
+    "interface_fields_ref": [
+      "IF-102"
+    ],
+    "core_capabilities": [
+      "CSV 解析（BOM、引号、转义、字段内换行）与单元格归一化",
+      "createDataTables 建表器：registerTable / loadAll / hasTable / names / count / row / get / list / filter / byField / buildSecondaryIndex",
+      "validate 校验必填表、必填字段、空 ID 与重复 ID",
+      "compatIndex 兼容旧版 buildIndex 结构，toObject / packJs 输出可运行脚本",
+      "snapshot / restore 与 drainEvents 事件队列",
+      "Python 与 JS 同口径 API，便于工具脚本与浏览器运行时共用"
+    ],
+    "states": [
+      "tables（已登记数据表集合，按表名索引）",
+      "secondary_indexes（按字段建立的二级索引）"
+    ],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "cell"
+      },
+      {
+        "name": "shortId"
+      },
+      {
+        "name": "parseCsv"
+      },
+      {
+        "name": "createDataTables"
+      },
+      {
+        "name": "registerTable"
+      },
+      {
+        "name": "loadAll"
+      },
+      {
+        "name": "row"
+      },
+      {
+        "name": "get"
+      },
+      {
+        "name": "list"
+      },
+      {
+        "name": "filter"
+      },
+      {
+        "name": "byField"
+      },
+      {
+        "name": "buildSecondaryIndex"
+      },
+      {
+        "name": "validate"
+      },
+      {
+        "name": "compatIndex"
+      },
+      {
+        "name": "toObject"
+      },
+      {
+        "name": "packJs"
+      },
+      {
+        "name": "packTablesJs"
+      },
+      {
+        "name": "snapshot"
+      },
+      {
+        "name": "restore"
+      },
+      {
+        "name": "drainEvents"
+      }
+    ],
+    "events": [
+      {
+        "name": "table_registered"
+      },
+      {
+        "name": "table_replaced"
+      }
+    ],
+    "data_model": {
+      "table": "{columns, rows, index}",
+      "snapshot": "gameplug.data_table_snapshot/1.0",
+      "index": "{表名: {短ID: 行对象, source_id: 行对象}, _表名_list: [行对象]}"
+    }
+  },
+  "config": {
+    "defaults": {
+      "max_tables": 128,
+      "max_rows_per_table": 50000,
+      "id_field": "id",
+      "alias_fields": [
+        "source_id"
+      ]
+    },
+    "units": {
+      "rows": "行",
+      "limits": "整型上限",
+      "cell": "字符串 / 数字 / 布尔 / JSON 对象"
+    },
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM058/standard/web/gm058_data_table_core.js",
+      "exports": [
+        "GM058",
+        "createDataTables",
+        "buildIndex",
+        "parseCsv",
+        "packTablesJs"
+      ],
+      "from_modules": [
+        "local:萌怪围城/M1626"
+      ],
+      "storage": "无外部存储；宿主传入原始数据表 / 配置",
+      "tested": "2026-12-24 Node 单测 13/13 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM058/standard/python/main.py",
+      "exports": [
+        "DataTableRegistry",
+        "create_data_tables",
+        "parse_csv",
+        "build_index",
+        "pack_tables_js"
+      ],
+      "from_modules": [
+        "local:萌怪围城/M1626"
+      ],
+      "storage": "无外部存储；宿主传入原始数据表 / 配置",
+      "tested": "2026-12-24 Python unittest 12/12 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM058/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "local:萌怪围城/M1626"
+      ],
+      "storage": "无",
+      "tested": "无头 Edge 演示页验收通过"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:萌怪围城/M1626",
+      "code": "M1626",
+      "game_code": "G005",
+      "game": "萌怪围城",
+      "rel": "core.js",
+      "language": "JavaScript",
+      "storage": "exports/测试/萌怪围城/core.js",
+      "fit": "extract",
+      "implemented": [
+        "core.js parseCsv / cell / shortId / buildIndex / _list 与 tables.js 打包逻辑",
+        "接入后 Game.prototype._cfg / _row 底层统一走 GM058 索引"
+      ],
+      "took": "从《萌怪围城》抽取「CSV 读表、归一化、索引与打包」骨架，具体业务表结构仍留在游戏与 CSV 内容。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不包含具体游戏业务表结构、不决定数值平衡、不负责渲染。",
+    "tables.js 打包由调用方写文件，模块只返回脚本文本。"
+  ],
+  "created_at": 1798093559492,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM058",
+    "manifest": "GM058/module.json",
+    "module_id": "generic:data-table",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM058/standard/python/main.py",
+      "ui": "GM058/standard/web/index.html"
+    },
+    "tests": "GM058/tests/test_data_table.py",
+    "tested": {
+      "python_unittest": "12/12",
+      "node_js_core": "13/13",
+      "manifest_gate": "passed（ModulePackageManager.validate_manifest errors=[]）",
+      "web_ui": "无头 Edge 演示页验收通过"
+    },
+    "status": "verified"
+  },
+  "integrations": [
+    "萌怪围城"
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:i18n-text",
+  "code": "GM028",
+  "name": "GM028 中英文文案表",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "数据配置",
+    "UI交互"
+  ],
+  "version": "1.1.0",
+  "status": "verified",
+  "provides": [
+    "i18n.text"
+  ],
+  "requires": [],
+  "summary": "集中维护游戏内界面文案、卡牌/敌人名称、HUD 提示、技能说明等中英文文本；按文本键查询，支持运行中切换语言并即时刷新 DOM、记住玩家上次语言、批量注册/导出、缺失回退与占位符替换。业务代码只引用文本键，不直接写死文案。",
+  "when_to_use": [
+    "项目需要中英文切换或集中管理界面文案时",
+    "需要把散落在场景脚本里的显示文本收口为配置表时"
+  ],
+  "when_not_to_use": [
+    "不做机器翻译、语言包下载、字体排版引擎或富文本渲染",
+    "不负责具体界面布局：界面归 GM016 等界面模块"
+  ],
+  "contract": {
+    "interface": "i18n.text",
+    "interface_fields_ref": [
+      "IF-072"
+    ],
+    "core_capabilities": [
+      "registerText / registerBatch / getText / t / setLanguage / listLanguages / fallback",
+      "中英文文案键值表与 {name} 占位符替换",
+      "语言切换通知 onChange 与互切 toggleLanguage",
+      "语言持久化 restoreLanguage / persistLanguage（localStorage 可注入，异常静默降级）",
+      "DOM 绑定 bindDom / applyDom（data-i18n、data-i18n-attr、placeholder/title/aria-label/alt）",
+      "语言下拉开关 mountSwitcher（自动生成并双向同步）",
+      "exportTexts / hasKey / unregisterText",
+      "缺失文案回退默认语言或键名并统计 misses"
+    ],
+    "states": [],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "apply_dom"
+      },
+      {
+        "name": "bind_dom"
+      },
+      {
+        "name": "export_texts"
+      },
+      {
+        "name": "fallback"
+      },
+      {
+        "name": "get_text"
+      },
+      {
+        "name": "has_key"
+      },
+      {
+        "name": "list_language_options"
+      },
+      {
+        "name": "list_languages"
+      },
+      {
+        "name": "list_texts"
+      },
+      {
+        "name": "mount_switcher"
+      },
+      {
+        "name": "on_change"
+      },
+      {
+        "name": "persist_language"
+      },
+      {
+        "name": "register_batch"
+      },
+      {
+        "name": "register_text"
+      },
+      {
+        "name": "restore_language"
+      },
+      {
+        "name": "set_language"
+      },
+      {
+        "name": "toggle_language"
+      },
+      {
+        "name": "unregister_text"
+      }
+    ],
+    "events": [
+      {
+        "name": "language_changed",
+        "payload": "{type, language, previous, revision}"
+      }
+    ],
+    "data_model": {
+      "state": "内存状态对象（语言表、当前语言、文案键值表、misses/revision/监听器数）；可通过 options.storage 注入 localStorage 持久化当前语言，不依赖 DOM 即可运行"
+    }
+  },
+  "config": {
+    "defaults": {},
+    "units": {},
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM028/standard/web/gm028_i18n_text_core.js",
+      "exports": [
+        "VERSION",
+        "TextTable"
+      ],
+      "from_modules": [
+        "local:ember-route/M1426",
+        "local:wetland-birdwatching/M1436",
+        "local:tidal-workshop/M1473",
+        "local:circuit-craftsman/M1494"
+      ],
+      "storage": "内存 + 可选 localStorage/自定义存储（options.storage 注入，异常静默降级）",
+      "tested": "2026-12-24 Node v22 单测 19/19 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM028/standard/python/main.py",
+      "exports": [
+        "VERSION",
+        "TextTable",
+        "demo"
+      ],
+      "from_modules": [
+        "local:ember-route/M1426",
+        "local:wetland-birdwatching/M1436",
+        "local:tidal-workshop/M1473",
+        "local:circuit-craftsman/M1494"
+      ],
+      "storage": "内存 + 可选字典/自定义存储对象（options.storage 注入）",
+      "tested": "2026-12-24 Python 3.13 unittest 18/18 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM028/standard/web/index.html",
+      "exports": [
+        "GM028Demo"
+      ],
+      "from_modules": [
+        "local:ember-route/M1426",
+        "local:wetland-birdwatching/M1436",
+        "local:tidal-workshop/M1473",
+        "local:circuit-craftsman/M1494"
+      ],
+      "storage": "localStorage（演示页语言记忆，键 gm028.demo.lang）",
+      "tested": "2026-12-24 无头 Edge 演示页 19 项断言全过、0 控制台报错"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:ember-route/M1426",
+      "code": "M1426",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/i18n.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/i18n.ts",
+      "fit": "core",
+      "implemented": [
+        "集中维护中英文界面文案与卡牌/敌人名称。"
+      ],
+      "took": "从 G061 拆出「中英文文案表」，本轮作为 GM028 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:wetland-birdwatching/M1436",
+      "code": "M1436",
+      "game_code": "G062",
+      "game": "wetland-birdwatching",
+      "rel": "src/i18n.ts",
+      "language": "TypeScript / JavaScript / HTML / CSS",
+      "storage": "game-library/wetland-birdwatching/src/i18n.ts",
+      "fit": "reference",
+      "implemented": [
+        "维护观鸟 HUD、提示与手册文案的中英文文本。"
+      ],
+      "took": "从 G062 拆出「中英文文本」，本轮作为 GM028 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1473",
+      "code": "M1473",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/i18n.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/i18n.ts",
+      "fit": "reference",
+      "implemented": [
+        "集中维护中英文界面文案与升级/道具名称。"
+      ],
+      "took": "从 G063 拆出「中英文文案表」，本轮作为 GM028 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:circuit-craftsman/M1494",
+      "code": "M1494",
+      "game_code": "G064",
+      "game": "circuit-craftsman",
+      "rel": "src/i18n.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/circuit-craftsman/src/i18n.ts",
+      "fit": "reference",
+      "implemented": [
+        "集中维护中英文界面文案。"
+      ],
+      "took": "从 G064 拆出「中英文文案表」，本轮作为 GM028 的 pilot 来源归并。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不做机器翻译、网络语言包下载、富文本排版或 ICU 复数/日期规则；占位符仅支持 {name} 替换。DOM 绑定与语言下拉控件仅在浏览器 JS 端提供，Python 端无 DOM。"
+  ],
+  "created_at": 1797980006149,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM028",
+    "manifest": "GM028/module.json",
+    "module_id": "generic:i18n-text",
+    "schema": "gameplug.module/2.0",
+    "version": "1.1.0",
+    "entry": {
+      "logic": "GM028/standard/python/main.py",
+      "ui": "GM028/standard/web/index.html"
+    },
+    "tests": "GM028/tests/test_i18n_text.py",
+    "tested": {
+      "python_unittest": "18/18",
+      "node_js_core": "19/19",
+      "demo_headless": "19/19 checks, 0 console errors",
+      "manifest_gate": "ModulePackageManager.validate_manifest(GM028) errors=[]"
+    },
+    "status": "verified"
+  }
+}

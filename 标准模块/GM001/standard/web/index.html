@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM001 标准包界面 · 本地存档系统</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121926; --panel2:#172132; --line:#25324a; --text:#e7edf7; --muted:#8da0bc; --accent:#62d6ff; --green:#64e0a3; --warn:#ffb35c; --gold:#ffcc66; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--text); background:radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%); font:14px/1.55 "Microsoft YaHei","PingFang SC",system-ui,sans-serif; padding:28px; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  .topbar { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+  h1 { margin:0 0 6px; font-size:24px; letter-spacing:.5px; }
+  .sub { color:var(--muted); font-size:13px; }
+  code { background:#0d1522; border:1px solid #23314a; border-radius:5px; padding:1px 5px; color:var(--accent); font-size:12px; }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:5px 11px; font-size:12px; color:var(--accent); background:#101a2a; }
+  .panel { background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .field { display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted); }
+  input,select,textarea { width:100%; background:#0d1522; color:var(--text); border:1px solid #2a3b57; border-radius:8px; padding:8px 10px; font:inherit; }
+  textarea { min-height:150px; resize:vertical; font-family:Consolas,Menlo,monospace; font-size:12px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  button { background:#16243a; color:var(--text); border:1px solid #355077; border-radius:8px; padding:8px 13px; cursor:pointer; font:inherit; font-size:12px; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  button.primary { border-color:#2a5a7c; color:var(--accent); }
+  button.danger { border-color:#6b3a42; color:#ff9aa8; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:8px 7px; border-bottom:1px solid #1d2a40; vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .status { font-size:12px; border-radius:8px; padding:8px 10px; background:#0f1724; border:1px solid #213049; color:var(--muted); margin-top:12px; white-space:pre-wrap; }
+  .status.ok { color:var(--green); border-color:#2b6650; }
+  .status.err { color:var(--warn); border-color:#6b4b22; }
+  .result { font-family:Consolas,Menlo,monospace; font-size:12px; background:#0d1522; border:1px solid #23314a; border-radius:8px; padding:10px; white-space:pre-wrap; min-height:100px; max-height:240px; overflow:auto; }
+  .events { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow:auto; }
+  .evt { font-size:12px; background:#0f1724; border:1px solid #213049; border-radius:8px; padding:6px 9px; color:var(--muted); }
+  .evt b { color:var(--accent); font-weight:600; }
+  .hint { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>GM001 本地存档系统 <span style="font-size:14px;color:var(--muted)">v2.0 标准包</span></h1>
+      <div class="sub">接口 <code>save.state</code> · load / save / clear / listSlots · 缺档、损坏或写失败都按容错口径返回，不崩游戏</div>
+    </div>
+    <div class="pill">逻辑入口 standard/python/main.py · 纯渲染界面</div>
+  </div>
+
+  <div class="panel">
+    <div class="grid">
+      <label class="field">存档键 key<input id="saveKey" value="game_save"></label>
+      <label class="field">存档模式 slot_mode
+        <select id="slotMode"><option value="single">single · 单存档</option><option value="multi">multi · 多存档槽</option></select>
+      </label>
+      <label class="field">存档槽 slot（多槽模式必填）<input id="slotName" placeholder="如 slot1 / autosave"></label>
+      <label class="field">当前版本号 version<input id="saveVersion" type="number" value="1" min="1"></label>
+    </div>
+    <div style="margin-top:12px" class="field">存档内容 JSON（payload）<textarea id="payload">{
+  "version": 1,
+  "meta": { "level": 1, "unlocked": [] },
+  "best_score": 0
+}</textarea></div>
+    <div class="actions">
+      <button id="loadBtn" class="primary">读取存档 load</button>
+      <button id="saveBtn" class="primary">保存存档 save</button>
+      <button id="listBtn">刷新存档列表 listSlots</button>
+      <button id="clearBtn" class="danger">删除存档 clear</button>
+    </div>
+    <div id="status" class="status">等待操作。</div>
+  </div>
+
+  <div class="panel">
+    <h2>读取结果</h2>
+    <div id="resultBox" class="result">{}</div>
+  </div>
+
+  <div class="panel">
+    <h2>存档槽列表 <span class="hint">listSlots 输出</span></h2>
+    <table>
+      <thead><tr><th>slot</th><th class="num">saved_at</th><th class="num">version</th><th class="num">bytes</th></tr></thead>
+      <tbody id="slotRows"><tr><td colspan="4" class="hint">暂无存档</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>事件日志 <span class="hint">save_completed / load_completed</span></h2>
+    <div id="eventLog" class="events"><div class="evt">暂无事件</div></div>
+  </div>
+</div>
+<script src="gm001_save_core.js"></script>
+<script>
+(function(){
+  var storage = (function(){
+    try { var t='__gm001_probe__'; window.localStorage.setItem(t,'1'); window.localStorage.removeItem(t); return window.localStorage; } catch(e){ return GM001Core.createMemoryStorage(); }
+  })();
+  var events = [];
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function setStatus(text, cls){ var el=$('status'); el.textContent=text; el.className='status'+(cls?' '+cls:''); }
+  function cfg(){
+    return { key: ($('saveKey').value||'game_save').trim()||'game_save', multi: $('slotMode').value==='multi', version: Number($('saveVersion').value)||1, slot: $('slotName').value.trim() };
+  }
+  function emit(type,payload){
+    var item = { type:type, payload:payload, at:new Date().toLocaleTimeString('zh-CN',{hour12:false}) };
+    events.unshift(item); if (events.length>12) events.pop();
+    var box = $('eventLog');
+    box.innerHTML = events.map(function(e){ return '<div class="evt"><b>'+esc(e.type)+'</b> '+esc(e.at)+' · '+esc(JSON.stringify(e.payload))+'</div>'; }).join('');
+  }
+  function currentStore(){
+    var c = cfg();
+    return GM001Core.createSaveStore({
+      key: c.key,
+      version: c.version,
+      slotMode: c.multi ? 'multi' : 'single',
+      defaults: function(){ return {}; },
+      storage: storage,
+      onEvent: emit
+    });
+  }
+  function load(){ return currentStore().load(cfg().slot); }
+  function save(data){ return currentStore().save(data, cfg().slot); }
+  function clear(){ return currentStore().clear(cfg().slot); }
+  function listSlots(){ return currentStore().listSlots(); }
+  function renderSlots(){
+    var res = listSlots();
+    if (!res.ok){ $('slotRows').innerHTML = '<tr><td colspan="4" class="hint">读取失败：'+esc(res.error)+'</td></tr>'; return; }
+    if (!res.slots.length){ $('slotRows').innerHTML = '<tr><td colspan="4" class="hint">暂无存档</td></tr>'; return; }
+    $('slotRows').innerHTML = res.slots.map(function(s){
+      return '<tr><td>'+esc(s.slot)+'</td><td class="num">'+esc(s.saved_at)+'</td><td class="num">'+esc(s.version)+'</td><td class="num">'+esc(s.bytes)+'</td></tr>';
+    }).join('');
+  }
+  $('loadBtn').addEventListener('click', function(){
+    var r = load();
+    $('resultBox').textContent = JSON.stringify(r, null, 2);
+    setStatus(r.ok ? '读取成功' : ('读取未命中：'+(r.error||'未知')+'（已返回默认值副本）'), r.ok ? 'ok' : 'err');
+  });
+  $('saveBtn').addEventListener('click', function(){
+    var data;
+    try { data = JSON.parse($('payload').value); } catch(e){ setStatus('保存失败：payload 不是合法 JSON', 'err'); return; }
+    var r = save(data);
+    setStatus(r.ok ? '保存成功' : ('保存失败：'+(r.error||'未知')), r.ok ? 'ok' : 'err');
+    if (r.ok) renderSlots();
+  });
+  $('listBtn').addEventListener('click', function(){
+    var r = listSlots(); renderSlots();
+    setStatus('存档槽数量：'+((r.slots||[]).length), r.ok ? 'ok' : 'err');
+  });
+  $('clearBtn').addEventListener('click', function(){
+    var r = clear();
+    setStatus(r.ok ? '已删除当前存档' : ('删除失败：'+(r.error||'未知')), r.ok ? 'ok' : 'err');
+    if (r.ok) renderSlots();
+  });
+  $('slotMode').addEventListener('change', function(){ $('slotName').disabled = $('slotMode').value !== 'multi'; renderSlots(); });
+  $('saveKey').addEventListener('change', renderSlots);
+  $('slotName').disabled = true;
+  renderSlots();
+})();
+</script>
+</body>
+</html>

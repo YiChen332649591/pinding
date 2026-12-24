@@ -1,0 +1,718 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:player-character",
+  "code": "GM004",
+  "name": "GM004 玩家角色",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "玩家角色",
+    "核心底座"
+  ],
+  "version": "0.2.0",
+  "status": "pilot",
+  "provides": [
+    "player.unit",
+    "player.buff"
+  ],
+  "requires": [],
+  "summary": "所有玩家控制角色的综合性标准化模板：核心接口常开——player.unit（名字、生命/魔法、得分、存活、位置、当前回合动作、统一可用技能列表）与 player.buff（Buff/效果，每回合自动 passTurn、可手动 trigger）；默认启用并内置绑定 GM003 口径的 unit.stats 属性面板（万分比整数），移动输入（IF-024 player.input，带参考输入适配器，v1.1 内置通用跳跃控制器：platformer / side_racer / side_rpg 预设，支持重力落地、可变跳高、多段跳、土狼时间与输入缓冲）、网格碰撞、武器、伤害、异常状态、局内/局外成长、存档、HUD、音效做成可选插槽；需要时用 bindSlot(key, adapter) 绑定适配器、enableSlot(key) 启用（或 enableSlot(key, adapter) 一步完成），用 invokeSlot(key, method, args) 调用，不打开不强制连线。",
+  "when_to_use": [
+    "需要做一个由玩家控制的角色/英雄/战士/主角：有名字、生命、魔法（预留）、得分、存活状态、场上位置、回合动作",
+    "需要统一的可用技能清单：Action（手动动作，每回合最多选 1 个）、Sense（感知，立即执行不占动作槽）、Buff（每回合自动 passTurn，可手动触发）三类统一由 getAbilities() 输出",
+    "需要 Buff/效果挂载：addBuff / triggerBuff / removeBuff / getEffects，死亡或离场不执行回合结算，被束缚时动作技能跳过但 Buff 自动效果照常执行（与 M151 一致）",
+    "需要把角色属性（GM003 unit.stats）默认接上形成完整人物面板，并按需用 bindSlot + enableSlot 绑定移动输入、碰撞、武器、伤害、异常状态、成长、存档、HUD、音效等能力",
+    "需要复用玩家输入与移动控制（IF-024 player.input，含跳跃）：给 movement 插槽绑定 adapters/GM004_slot_adapters.js 的 createPlayerInputAdapter 或 GM004/standard/python/slot_adapters.py 的 PlayerInputAdapter；跳跃可选预设 platformer（平台跳跃）/ side_racer（横版竞速）/ side_rpg（横版 RPG）或 set_jump_config 自定义（最多段数、重力、起跳速度、可变跳高、土狼时间、输入缓冲）；需要 2D 网格碰撞则绑定 M007 标准包的 Grid 对象",
+    "需要无界面跑角色数值/Buff/回合逻辑：用 v2.0 标准包 GM004/standard/python/main.py（或参考适配 adapters/GM004_player_core.js）；需要界面：标准包 GM004/standard/web/index.html（双击即开）或参考纯渲染面板 adapters/GM004_player_panel.html"
+  ],
+  "when_not_to_use": [
+    "怪物 / 敌人 AI：玩家控制角色模板只管玩家侧角色，怪物 AI 走通用怪物模块；玩家角色也可以挂上 AI 控制，但 AI 不在本模板核心内",
+    "只做属性数值合成、不需要角色行为：直接用 GM003 角色属性（unit.stats）或 GM002 统计与累加",
+    "具体游戏的技能平衡、动画表现、数值曲线、装备词条池：留在各游戏玩法内容层，本模板只定义核心角色状态与统一技能/Buff 结构",
+    "碰撞体 / 胶囊体 / 受击盒 / 受击判定 / 无敌帧：不塞进角色模板，2D 碰撞走 grid.collision 插槽，3D 物理归后续通用物理模块",
+    "直接拿通用模块定义 GM004.json 参与拼装：通用模块定义层只负责定型契约；参与拼装走同目录 v2.0 标准包 GM004/（已过 manifest 门禁，平台目录已自动发现，key=generic:GM004）"
+  ],
+  "contract": {
+    "interface": "player.unit + player.buff（核心常开）；默认启用并绑定 unit.stats 插槽（GM003 口径），其余能力走可开关 slots 插槽：bindSlot(key, adapter) 绑定适配器，invokeSlot(key, method, args) 调用",
+    "interface_fields_ref": "game-registry/interfaces.json IF-021（player.unit / PlayerUnitState）、IF-022（player.buff / PlayerBuffState[]）、IF-023（unit.stats / UnitStats）、IF-024（player.input / PlayerInputState）",
+    "core_capabilities": [
+      "player.unit：name / health / max_health / mana / max_mana（默认 0，预留魔法值）/ score / enemy=false / bound / alive / position / turn_action / abilities / effects / status",
+      "player.buff：addBuff / triggerBuff / removeBuff / getEffects；Buff 在 getAbilities() 中以 kind=buff、auto=true 合并输出；单位存活且 performTurn 时自动执行 onTurn/passTurn，手动 triggerBuff 才执行 trigger；死亡或离场时跳过 Buff 自动结算",
+      "统一可用技能列表：Action / Sense / Buff 三类，getAbilities(include_effects=true) 返回 {name, description, meta, isAction, kind, auto, triggerable}，按名称排序",
+      "外部能力插槽：每个插槽在 slots 中声明 key / name / interface / provider / default_enabled / status / note，运行时带 enabled / bound；核心常开，插槽按需 enableSlot(key) / disableSlot(key) 打开关闭，bindSlot(key, adapter) / unbindSlot(key) 绑定解绑适配器",
+      "插槽接线：bindSlot(key, adapter) 绑定适配器并保留原启用状态；unbindSlot(key) 解绑；getSlotBinding(key) 查看 {key, interface, provider, enabled, bound, methods}；invokeSlot(key, method, args) 仅在插槽已启用且已绑定适配器时调用对应方法，返回 {ok:true, key, method, result}；enableSlot(key, adapter?) 可一步绑定并启用；disableSlot 保留绑定；stats 插槽默认内置绑定适配器（方法 addBonus / get / setBase / setBonus / snapshot）",
+      "属性插槽：stats 默认启用并已绑定内置适配器，直接接 GM003 口径的 base / bonus / final 与万分比整数；关闭后 getStats() 返回 null，但核心生命/魔法上限保留当前值",
+      "movement 插槽参考适配器跳跃能力（IF-024 v1.1，适配器扩展不改核心）：方法 jump / release_jump / tick / set_grounded / set_jump_profile / set_jump_config / reset_jump / drain_events（JS camelCase）；事件 jump_started / air_jump / jump_cut / jump_apex / jump_landed / jump_buffered / jump_buffer_expired / jump_rejected / jump_profile_changed；预设 platformer / side_racer / side_rpg，可配置多段跳；水平位移与平台碰撞仍由宿主/场景负责，后续平台跳跃 / 横版竞速 / 横版RPG 分支在预设和事件上外挂扩展"
+    ],
+    "slots": [
+      {
+        "key": "stats",
+        "name": "角色属性",
+        "interface": "unit.stats",
+        "required": false,
+        "default_enabled": true,
+        "provider": "GM003",
+        "status": "ready",
+        "note": "base / bonus / final 三段属性与万分比口径；默认打开并内置绑定属性适配器（IF-023），关闭后角色仍可只用核心生命/魔法运行"
+      },
+      {
+        "key": "movement",
+        "name": "移动与输入控制",
+        "interface": "player.input",
+        "required": false,
+        "default_enabled": false,
+        "provider": "GM004 输入适配器",
+        "status": "ready",
+        "note": "玩家输入、朝向、移动目标与路径 + 通用跳跃控制器（v1.1：起跳/重力/落地、可变跳高、多段跳、土狼时间、跳跃输入缓冲；预设 platformer 平台跳跃 / side_racer 横版竞速 / side_rpg 横版RPG，可 set_jump_config 覆盖参数）；IF-024 player.input v1.1 已建，参考适配器见 adapters/GM004_slot_adapters.js 与 GM004/standard/python/slot_adapters.py，bindSlot 后启用"
+      },
+      {
+        "key": "collision",
+        "name": "网格碰撞",
+        "interface": "grid.collision",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M007",
+        "status": "ready",
+        "note": "2D 网格与碰撞底座（M007 标准包）；按需绑定 Grid 对象后启用"
+      },
+      {
+        "key": "weapon",
+        "name": "武器 / 技能",
+        "interface": "combat.weapon",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M022",
+        "status": "ready",
+        "note": "武器与弹道数据（需补标准包）"
+      },
+      {
+        "key": "damage",
+        "name": "伤害结算",
+        "interface": "combat.damage",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M031",
+        "status": "ready",
+        "note": "战斗数值与成长（已挂 GM003）"
+      },
+      {
+        "key": "status",
+        "name": "异常状态",
+        "interface": "combat.status",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M021",
+        "status": "ready",
+        "note": "状态效果数据（需补标准包）"
+      },
+      {
+        "key": "boon",
+        "name": "局内成长",
+        "interface": "progression.boon",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M013",
+        "status": "ready",
+        "note": "局内恩赐 / 强化"
+      },
+      {
+        "key": "meta",
+        "name": "局外成长",
+        "interface": "progression.meta",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M015",
+        "status": "ready",
+        "note": "局外元进度"
+      },
+      {
+        "key": "save",
+        "name": "存档进度",
+        "interface": "save.state",
+        "required": false,
+        "default_enabled": false,
+        "provider": "GM001",
+        "status": "ready",
+        "note": "本地存档底座（可绑定 GM001 createSaveStore 返回对象后启用）"
+      },
+      {
+        "key": "hud",
+        "name": "角色 HUD",
+        "interface": "ui.hud",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M037",
+        "status": "ready",
+        "note": "游戏 UI / 状态条"
+      },
+      {
+        "key": "audio",
+        "name": "音效反馈",
+        "interface": "audio.cue",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M006",
+        "status": "ready",
+        "note": "音效 cue 反馈"
+      }
+    ],
+    "operations": [
+      {
+        "name": "createPlayerCharacter",
+        "input": {
+          "options": "object（name / max_health / health / max_mana / mana / score / position / bound / attack / defense / crit_rate / crit_damage / tenacity / dodge / statsBase / statsBonus / abilities / enableSlots / slots / slotAdapters）"
+        },
+        "output": "PlayerCharacter（核心状态 + 方法集）",
+        "note": "创建玩家控制角色模板实例；默认 name=Player、max_health=100、max_mana=0、attack=10、defense=5、crit_rate=500、crit_damage=15000、tenacity=0、dodge=0；默认启用 stats 插槽、绑定内置属性适配器并注册示例技能 Attack（action）与 Inspect（sense）；options.slotAdapters 可初始化静默绑定其它插槽适配器（不触发 slot_bound）。"
+      },
+      {
+        "name": "snapshot",
+        "input": {},
+        "output": "PlayerUnitState（IF-021：name/max_health/health/max_mana/mana/score/enemy/bound/alive/position/turn_action/abilities/effects/status）",
+        "note": "返回深拷贝快照，不改状态；alive = health > 0 且 position 非 null；status = {health, score}。"
+      },
+      {
+        "name": "getStatus",
+        "input": {},
+        "output": "{health:number, score:number}",
+        "note": "与 M151 getStatus 对齐的轻量状态。"
+      },
+      {
+        "name": "getAbilities",
+        "input": {
+          "include_effects": "boolean（默认 true，是否把 Buff 并入统一列表）"
+        },
+        "output": "AvailableSkill[]（name/description/meta/isAction/kind/auto/triggerable）",
+        "note": "统一可用技能列表，按名称排序；kind=action 为手动动作技能（isAction=true）、sense 为手动感知技能（立即执行不占动作槽）、buff 为 Buff/效果（auto=true，可手动 trigger）。"
+      },
+      {
+        "name": "registerAbility",
+        "input": {
+          "name": "string",
+          "def": "{kind:'action'|'sense', description, meta}"
+        },
+        "output": "AvailableSkill[]（不含 Buff）",
+        "note": "注册动作或感知技能；同名重复抛错；名称不能为空。"
+      },
+      {
+        "name": "removeAbility",
+        "input": {
+          "name": "string"
+        },
+        "output": "AvailableSkill[]（不含 Buff）",
+        "note": "移除已注册的动作/感知技能；不存在抛错。"
+      },
+      {
+        "name": "addBuff",
+        "input": {
+          "name": "string",
+          "options": "{description, auto=true, triggerable=true, passTurn/onTurn, trigger/onTrigger}"
+        },
+        "output": "PlayerBuffState[]（IF-022）",
+        "note": "挂载或同名覆盖一个 Buff/效果，同步并入 getAbilities() 的 buff 项；发 buff_added。"
+      },
+      {
+        "name": "triggerBuff",
+        "input": {
+          "name": "string"
+        },
+        "output": "{ok:true, name, result}",
+        "note": "仅显式调用时执行 Buff 的 trigger/onTrigger；不存在抛错；发 buff_triggered。"
+      },
+      {
+        "name": "removeBuff",
+        "input": {
+          "name": "string"
+        },
+        "output": "PlayerBuffState[]",
+        "note": "移除 Buff；不存在抛错；发 buff_removed。"
+      },
+      {
+        "name": "getEffects",
+        "input": {},
+        "output": "PlayerBuffState[]（name/description/auto/triggerable，按名称排序）",
+        "note": "只读拷贝快照。"
+      },
+      {
+        "name": "chooseAction",
+        "input": {
+          "name": "string（必须是已注册 action 技能）",
+          "args": "object（默认 {}）"
+        },
+        "output": "{ok, queued?, name?} | {ok:false, reason:'dead'|'bound', idle?}",
+        "note": "存活且未被束缚时把动作放入 turn_action，每回合最多 1 个；被束缚时清空动作并发 idle；死亡时拒绝。"
+      },
+      {
+        "name": "useAbility",
+        "input": {
+          "name": "string",
+          "args": "object（默认 {}）"
+        },
+        "output": "动作→chooseAction 结果；感知→{ok:true, immediate:true, name, kind:'sense'}；Buff→triggerBuff 结果",
+        "note": "按技能类型路由的统一入口。"
+      },
+      {
+        "name": "performTurn",
+        "input": {},
+        "output": "{ok, turn, results:[{type:'action'|'buff', name, args?, result?}]} | {ok:false, reason:'dead', turn, results}",
+        "note": "存活时先结算已选动作技能（被束缚则跳过并发 idle），再按名称顺序执行 auto=true 的 Buff onTurn/passTurn；死亡/离场时跳过 Buff 自动结算；发 turn_performed。"
+      },
+      {
+        "name": "listSlots",
+        "input": {},
+        "output": "SlotState[]（key/name/interface/required/default_enabled/provider/status/note/enabled/bound）",
+        "note": "返回全部 11 个插槽拷贝；enabled 为当前启用状态，bound 为是否已绑定适配器。"
+      },
+      {
+        "name": "getSlot",
+        "input": {
+          "key": "string"
+        },
+        "output": "SlotState | null（含 enabled / bound）",
+        "note": "查询单个插槽定义、启用状态与绑定状态。"
+      },
+      {
+        "name": "enableSlot",
+        "input": {
+          "key": "string",
+          "adapter": "object（可选；传入时先绑定再启用，发 slot_bound 后发 slot_changed）"
+        },
+        "output": "SlotState[]",
+        "note": "按需打开插槽；未知 key 抛错；stats 插槽打开时重新同步属性；发 slot_changed。movement 插槽对应 IF-024 player.input（status=ready），传入 adapter 时一步完成绑定并启用。"
+      },
+      {
+        "name": "disableSlot",
+        "input": {
+          "key": "string"
+        },
+        "output": "SlotState[]",
+        "note": "关闭插槽但保留适配器绑定，重新启用无需重绑；stats 关闭时保留当前生命/魔法上限，getStats() 返回 null；发 slot_changed。"
+      },
+      {
+        "name": "bindSlot",
+        "input": {
+          "key": "string",
+          "adapter": "object（需提供被调用方法）"
+        },
+        "output": "SlotState[]（含 bound）",
+        "note": "只绑定适配器，不改变 enabled；未知 key 或 adapter 为空抛错；发 slot_bound {key, interface, provider, methods}。"
+      },
+      {
+        "name": "unbindSlot",
+        "input": {
+          "key": "string"
+        },
+        "output": "SlotState[]（含 bound）",
+        "note": "解绑并清除适配器，保持原启用状态；未绑定时直接返回不发事件；发 slot_unbound {key, interface}。"
+      },
+      {
+        "name": "getSlotBinding",
+        "input": {
+          "key": "string"
+        },
+        "output": "{key, interface, provider, enabled, bound, methods:string[]} | null",
+        "note": "查询插槽接线状态与适配器可调用方法名（排序）；未知 key 返回 null。"
+      },
+      {
+        "name": "invokeSlot",
+        "input": {
+          "key": "string",
+          "method": "string",
+          "args": "any[]（可选，默认 []）"
+        },
+        "output": "{ok:true, key, method, result}",
+        "note": "插槽必须已启用且已绑定适配器，否则抛错；适配器方法不存在或 args 不是数组也抛错；调用后发 slot_invoked {key, interface, method}。"
+      },
+      {
+        "name": "getStats",
+        "input": {},
+        "output": "UnitStats | null（IF-023：base / bonus / final / rules）",
+        "note": "stats 插槽启用时返回 GM003 同口径的属性快照；未启用返回 null。"
+      },
+      {
+        "name": "setStatsBase",
+        "input": {
+          "patch": "object（base 子集，万分比整数）"
+        },
+        "output": "UnitStats",
+        "note": "仅 stats 插槽启用时可用；覆盖基础属性并同步核心 max_health / max_mana，发 stats_changed。"
+      },
+      {
+        "name": "setStatsBonus",
+        "input": {
+          "patch": "object（bonus 子集，万分比整数）"
+        },
+        "output": "UnitStats",
+        "note": "覆盖加成属性并同步核心上限；发 stats_changed（reason=set_bonus）。"
+      },
+      {
+        "name": "addStatsBonus",
+        "input": {
+          "patch": "object（要累加的 bonus 字段）"
+        },
+        "output": "UnitStats",
+        "note": "累加加成并同步核心上限；发 stats_changed（reason=add_bonus）。"
+      },
+      {
+        "name": "dispatch",
+        "input": {
+          "command": "{type, ...}；支持 damage / heal / setHealth / setMana / earnPoints / losePoints / setPosition / bind / unbind / addBuff / triggerBuff / removeBuff / chooseAction / useAbility / performTurn / registerAbility / enableSlot / disableSlot / bindSlot / unbindSlot / invokeSlot / setStatsBase / setStatsBonus / addStatsBonus"
+        },
+        "output": "{ok:true, ...}（按 type 返回结果）",
+        "note": "无界面指令通道：数值测试/逻辑驱动优先走 dispatch，不依赖界面；未知 type 抛错，非法数字抛 TypeError。"
+      },
+      {
+        "name": "getPanelModel",
+        "input": {},
+        "output": "{unit, stats, slots, abilities, effects, enabled_slots}",
+        "note": "给 UI 模板使用的组合模型，界面层只渲染，不反向承载逻辑。"
+      },
+      {
+        "name": "drainEvents / subscribe",
+        "input": {
+          "cb": "function（subscribe）"
+        },
+        "output": "GitEvent[]（drainEvents 取出并清空事件队列）/ unsubscribe 函数（subscribe）",
+        "note": "事件队列与订阅；单个回调异常被隔离，不影响角色状态。"
+      }
+    ],
+    "events": [
+      {
+        "name": "health_changed",
+        "payload": "{reason:'damage'|'heal'|'set', amount?, health, alive}"
+      },
+      {
+        "name": "mana_changed",
+        "payload": "{mana, max_mana}"
+      },
+      {
+        "name": "score_changed",
+        "payload": "{reason:'earn'|'lose', points, score}"
+      },
+      {
+        "name": "ability_selected",
+        "payload": "{name, args}"
+      },
+      {
+        "name": "ability_used",
+        "payload": "{name, kind:'action'|'sense', args}"
+      },
+      {
+        "name": "buff_added",
+        "payload": "{name, auto, triggerable}"
+      },
+      {
+        "name": "buff_removed",
+        "payload": "{name}"
+      },
+      {
+        "name": "buff_triggered",
+        "payload": "{name, result}"
+      },
+      {
+        "name": "buff_pass_turn",
+        "payload": "{name, result}"
+      },
+      {
+        "name": "turn_performed",
+        "payload": "{turn, results, skipped?}"
+      },
+      {
+        "name": "slot_changed",
+        "payload": "{key, enabled, interface, status}"
+      },
+      {
+        "name": "stats_changed",
+        "payload": "{reason:'set_base'|'set_bonus'|'add_bonus', prev, next}"
+      },
+      {
+        "name": "idle",
+        "payload": "{reason:'bound'}"
+      },
+      {
+        "name": "slot_bound",
+        "payload": "{key, interface, provider, methods}"
+      },
+      {
+        "name": "slot_unbound",
+        "payload": "{key, interface}"
+      },
+      {
+        "name": "slot_invoked",
+        "payload": "{key, interface, method}"
+      }
+    ],
+    "data_model": {
+      "unit": {
+        "name": "string（角色名）",
+        "health": "number（当前生命，0..max_health）",
+        "max_health": "number（最大生命，整数，不低 0）",
+        "mana": "number（当前魔法，0..max_mana，默认 0）",
+        "max_mana": "number（最大魔法，整数，0 表示未启用）",
+        "score": "number（当前得分，整数，可为负）",
+        "enemy": "boolean（玩家角色固定 false）",
+        "bound": "boolean（被束缚时动作技能跳过，Buff 自动效果照常执行）",
+        "alive": "boolean（health > 0 且 position 非 null）",
+        "position": "{x:number,y:number} | null（离场为 null）",
+        "turn_action": "{name:string,args:object} | null（本回合已选动作，每回合最多 1 个）",
+        "abilities": "AvailableSkill[]（统一 Action / Sense / Buff 列表）",
+        "effects": "PlayerBuffState[]（当前 Buff 清单）",
+        "status": "{health, score}"
+      },
+      "buff": {
+        "name": "string（Buff 键名）",
+        "description": "string（说明）",
+        "auto": "boolean（是否每回合自动执行 onTurn/passTurn）",
+        "triggerable": "boolean（是否支持手动 triggerBuff）"
+      },
+      "slots": "SlotState[]（11 个插槽，见 contract.slots；核心 player.unit / player.buff 常开；enabled 为启用开关，bound 为是否已绑定适配器，可用 getSlotBinding 查方法与接线状态）",
+      "stats": "UnitStats（IF-023；仅 stats 插槽启用时可用，口径同 GM003）",
+      "player_input": "PlayerInputState（IF-024 v1.1；movement 插槽参考适配器 GM004_slot_adapters.js / slot_adapters.py 的输出字段）：原 move_x / move_y / aim_x / aim_y / facing / selected / moving / speed / target_position / path / path_index / is_sitting + 跳跃字段 jump_profile / gravity / jump_velocity / max_fall_speed / max_jumps / variable_jump / jump_cut_multiplier / coyote_time / jump_buffer / air_jump_multiplier / jump_held / height / vertical_velocity / jump_phase / is_grounded / jumps_used / jumps_remaining / coyote_timer / jump_buffer_timer / air_time / max_height / last_air_time / last_max_height / last_jump_result"
+    },
+    "storage_targets": [
+      "内存（运行时角色状态、技能表、Buff 表、插槽开关）",
+      "可选 save 插槽接 GM001 save.state：保存时把 snapshot() + stats get() + 已启用插槽保存为 payload，本模块不直接读写存储"
+    ]
+  },
+  "config": [
+    {
+      "key": "template_name",
+      "type": "string",
+      "default": "Player",
+      "desc": "新建玩家角色默认名称"
+    },
+    {
+      "key": "default_max_health",
+      "type": "number",
+      "default": 100,
+      "desc": "默认最大生命，整数，不低 0"
+    },
+    {
+      "key": "default_max_mana",
+      "type": "number",
+      "default": 0,
+      "desc": "默认最大魔法（预留，0 表示未启用）"
+    },
+    {
+      "key": "default_attack",
+      "type": "number",
+      "default": 10,
+      "desc": "默认基础攻击"
+    },
+    {
+      "key": "default_defense",
+      "type": "number",
+      "default": 5,
+      "desc": "默认基础防御"
+    },
+    {
+      "key": "default_crit_rate",
+      "type": "number",
+      "default": 500,
+      "desc": "默认基础暴击率，万分比整数，500 = 5%"
+    },
+    {
+      "key": "default_crit_damage",
+      "type": "number",
+      "default": 15000,
+      "desc": "默认基础暴击伤害倍率，万分比整数，15000 = 150% = 1.5 倍"
+    },
+    {
+      "key": "default_tenacity",
+      "type": "number",
+      "default": 0,
+      "desc": "默认基础韧性，万分比整数，0..10000"
+    },
+    {
+      "key": "default_dodge",
+      "type": "number",
+      "default": 0,
+      "desc": "默认基础闪避，万分比整数，0..10000"
+    },
+    {
+      "key": "default_enabled_slots",
+      "type": "string[]",
+      "default": [
+        "stats"
+      ],
+      "desc": "默认打开的插槽；stats 默认启用并已内置绑定，其余插槽保持关闭，按需 bindSlot(key, adapter) 后 enableSlot(key) 打开接上"
+    },
+    {
+      "key": "percent_denominator",
+      "type": "number",
+      "default": 10000,
+      "desc": "万分比分母，固定 10000（禁止小数口径）"
+    }
+  ],
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（ES Module，浏览器 / Node 通用）",
+      "file": "adapters/GM004_player_core.js",
+      "exports": [
+        "createPlayerCharacter",
+        "DEFAULT_SLOTS",
+        "BASE_DEFAULTS",
+        "BONUS_DEFAULTS",
+        "BP_DENOMINATOR",
+        "RULES",
+        "formatBasisPoints",
+        "formatMultiplier"
+      ],
+      "from_modules": [
+        "M151",
+        "M114"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-19 Node v22 自测 121/121 通过；2026-12-24 版本常量同步 0.2.0（核心逻辑未改，跳跃在 slot adapter）"
+    },
+    {
+      "id": "js-slot-adapters",
+      "lang": "JavaScript（ES Module，浏览器 / Node 通用）",
+      "file": "adapters/GM004_slot_adapters.js",
+      "exports": [
+        "createPlayerInputAdapter"
+      ],
+      "from_modules": [
+        "M114"
+      ],
+      "storage": "内存（IF-024 v1.1 player.input 输入与跳跃状态）",
+      "tested": "2026-12-19 Node v22 自测 121/121 中覆盖原有输入方法；2026-12-24 v1.1 跳跃扩展后 Node 对拍 9/9 通过（预设/弧线/可变跳高/多段跳/土狼/缓冲/输入边沿/GM004 JS 核心 invokeSlot 起跳→tick→落地）"
+    },
+    {
+      "id": "player-panel",
+      "lang": "HTML + CSS + 原生 JS（ES Module 纯渲染层）",
+      "file": "adapters/GM004_player_panel.html",
+      "exports": [],
+      "from_modules": [
+        "M151",
+        "M114"
+      ],
+      "storage": "无（纯渲染层：只读 GM004_player_core.js 的 getPanelModel()/snapshot()，订阅核心事件刷新；无内嵌核心、无独立规则状态）",
+      "tested": "2026-12-19 方向一无头 Edge 验收 49/49（方向三仅同步 IF-024 边界文案为已建，未改布局；标准包界面 file:/ 49/49 已复验）"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM004/standard/python/main.py",
+      "exports": [
+        "PlayerCharacter",
+        "PlayerRuntime",
+        "init",
+        "register",
+        "format_basis_points",
+        "format_multiplier",
+        "compute_final",
+        "demo_run"
+      ],
+      "from_modules": [
+        "M151",
+        "M114"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-24 Python 3.13 unittest 77/77 通过；与 JS 参考核心同场景 18 步对照 0 差异（核心未改，版本号 0.2.0）；CLI demo/run 通过；register 钩子发 module.ready"
+    },
+    {
+      "id": "python-slot-adapters",
+      "lang": "Python 3（纯标准库，IF-024 参考适配器）",
+      "file": "GM004/standard/python/slot_adapters.py",
+      "exports": [
+        "PlayerInputAdapter"
+      ],
+      "from_modules": [
+        "M114"
+      ],
+      "storage": "内存（IF-024 v1.1 player.input 输入与跳跃状态）",
+      "tested": "2026-12-24 Python 3.13 unittest 77/77 通过（原 68 项 + 新增 9 项跳跃：预设/弧线/可变跳高/多段跳/土狼/缓冲/输入边沿/参数校验/槽位调用）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM004/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M151",
+        "M114"
+      ],
+      "storage": "无（纯渲染层：同目录 gm004_core.js 提供经典脚本核心，界面只读 getPanelModel()/snapshot() 并订阅事件）",
+      "tested": "2026-12-19 无头 Edge file:/ 直开验收 49/49 通过（含经典脚本核心加载、11 插槽、movement 接口已建标识、属性、Buff 自动/手动、事件日志、0 控制台报错）"
+    }
+  ],
+  "standard_package": {
+    "path": "GM004",
+    "manifest": "GM004/module.json",
+    "module_id": "generic:player-character",
+    "schema": "gameplug.module/2.0",
+    "version": "1.1.0",
+    "entry": {
+      "logic": "GM004/standard/python/main.py",
+      "ui": "GM004/standard/web/index.html"
+    },
+    "web_core": "GM004/standard/web/gm004_core.js",
+    "tests": "GM004/tests/test_player_character.py",
+    "tested": {
+      "python_unittest": "77/77",
+      "js_selftest": "121/121 + 跳跃对拍 9/9",
+      "js_python_parity": "18 步 0 差异",
+      "manifest_gate": "ModulePackageManager.validate_manifest errors=[]；enrich_item pluggable=true",
+      "web": "2026-12-19 无头 Edge file:/ 49/49（2026-12-24 v1.1 仅扩展 movement 适配器与契约，未改界面）",
+      "jump_adapter_parity": "Node 9/9（Python 与 JS 跳跃场景一致）"
+    },
+    "status": "verified",
+    "platform_catalog": "wired（AssemblyManager._catalog_modules 自动发现 模块包/通用模块/GM*/module.json，目录条目 key=generic:GM004、source=generic、game_name=通用模块、pluggable=true；拼装配方 gm004-player-character.json 已生成并通过 plan/graph_plan 校验）"
+  },
+  "sources": [
+    {
+      "module_id": "olistic/warriorjs/M151",
+      "code": "M151",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "libs/core/src/Warrior.ts",
+      "language": "TypeScript",
+      "storage": "无（Warrior / Unit 内存状态）",
+      "fit": "core",
+      "implemented": [
+        "Warrior",
+        "Warrior.constructor",
+        "Warrior.isWarrior",
+        "Warrior.performTurn",
+        "Warrior.earnPoints",
+        "Warrior.losePoints",
+        "Warrior.getAbilities",
+        "Warrior.getStatus",
+        "Effects / Buff：addEffect / triggerEffect / getEffects"
+      ],
+      "took": "核心玩家角色状态（名字 / 生命 / 可选魔法 / 得分 / 存活 / 位置 / 本回合动作）、统一可用技能列表 getAbilities（Action / Sense / Buff 三类）、Buff 每回合自动 passTurn 与手动 trigger 并存、回合结算和被束缚跳过动作但 Buff 照常执行的规则；标准包 M151 已包含这些能力，GM004 在此基础上把外部能力拆成插槽并保留核心接口常开。"
+    },
+    {
+      "module_id": "ksanadock/microverse/M114",
+      "code": "M114",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/CharacterController.gd",
+      "language": "GDScript",
+      "storage": "无（CharacterBody2D 节点实例变量）",
+      "fit": "reference",
+      "implemented": [
+        "CharacterBody2D 玩家可控角色",
+        "set_selected(is_selected)",
+        "move_to(target_position) 导航路径",
+        "_calculate_avoidance_direction（障碍避让与卡住恢复）",
+        "facing_direction / is_sitting 状态"
+      ],
+      "took": "只作 movement 插槽的参考：玩家选中/控制切换、目标点移动、导航路径与避障输入属于可选的外部能力，不塞进玩家角色核心；IF-024 player.input 已建立，GM004 提供 JS/Python 两个参考输入适配器（GM004_slot_adapters.js、slot_adapters.py），可绑定到 movement 插槽后启用；collision 走 grid.collision 接 M007。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "weapon / damage / status / boon / meta / hud / audio 等插槽目前只登记接口 key 与提供方，尚未标准化为可绑定适配器或标准包；stats（内置 GM003 口径）与 movement（IF-024 参考输入适配器，含通用跳跃）已可绑定，collision 可绑定 M007 Grid 标准包，save 可绑定 GM001 存储对象。",
+    "未限定具体游戏平衡数值、技能动画、表现层和存档格式；这些由接入方或后续标准包决定。",
+    "碰撞体、胶囊体、受击盒、受击判定与无敌帧不在本模板，归通用碰撞 / 战斗模块。",
+    "sources 目前为 1 个 core（M151）+ 1 个 reference（M114）；待更多玩家控制角色实现接入并复验后可升 status=verified。",
+    "GM004_player_panel.html 仍为 ES Module 纯渲染层（file:/ 禁止跨文件导入，本地预览需本地 HTTP 静态服务）；标准包界面 GM004/standard/web/index.html 已改用经典脚本加载同目录 gm004_core.js，file:/ 可双击直开。",
+    "主角跳跃 v1.1 只做通用基础跳跃（三种参数预设 + 可变跳高/多段跳/土狼/缓冲）；平台跳跃的墙跳/蹬墙/抓墙、横版竞速的加速带/斜坡/冲刺、横版RPG 的空中攻击/闪避/浮空等专属分支尚未实装，后续在这些预设与事件上外挂扩展，不重复新建基础跳跃主模块。"
+  ],
+  "created_at": 1797648450176,
+  "updated_at": "2026-12-24 18:32:23"
+}

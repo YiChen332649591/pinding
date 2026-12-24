@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM017 摄像机 · 2D 镜头与视口裁剪演示</title>
+<style>
+  :root {
+    --bg: #080d18;
+    --panel: #0f1728;
+    --panel-2: #131d33;
+    --line: #233250;
+    --line-soft: #1a2740;
+    --text: #e8eefc;
+    --muted: #8ea0c2;
+    --dim: #5f7192;
+    --cyan: #46d9ff;
+    --mint: #4be3b0;
+    --amber: #ffc857;
+    --violet: #b898ff;
+    --rose: #ff7d9a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(1100px 600px at 15% -10%, #15233f 0%, var(--bg) 62%); color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+  body { padding: 18px 22px 26px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { max-width: 1500px; margin: 0 auto; }
+
+  /* top bar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(145deg, #1d3357, #0c1629); border: 1px solid #2d4a77; display: grid; place-items: center; color: var(--cyan); font-size: 22px; box-shadow: 0 0 24px rgba(70,217,255,.14); }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: .4px; font-weight: 650; }
+  .brand .sub { margin-top: 3px; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #0d1525; color: var(--muted); padding: 2px 8px; border-radius: 999px; font-size: 11px; line-height: 18px; white-space: nowrap; }
+  .chip.cyan { color: var(--cyan); border-color: rgba(70,217,255,.35); background: rgba(70,217,255,.07); }
+  .chip.mint { color: var(--mint); border-color: rgba(75,227,176,.35); background: rgba(75,227,176,.07); }
+  .top-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-pill { min-width: 90px; padding: 6px 11px; border: 1px solid var(--line-soft); background: rgba(15,23,40,.85); border-radius: 10px; }
+  .stat-pill .k { font-size: 10px; color: var(--dim); letter-spacing: .7px; text-transform: uppercase; }
+  .stat-pill .v { font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; color: #dce7fb; }
+
+  /* layout */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 358px; gap: 14px; align-items: start; }
+  @media (max-width: 1120px) { .layout { grid-template-columns: 1fr; } }
+
+  .stage-card { background: linear-gradient(180deg, #0f182a, #0b1322); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  .stage-chrome { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 13px; border-bottom: 1px solid var(--line-soft); background: rgba(9,15,27,.75); font-size: 12px; color: var(--muted); }
+  .dots { display: inline-flex; gap: 5px; margin-right: 8px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #2b3d5d; }
+  .dots i:first-child { background: #ff6b6b88; } .dots i:nth-child(2) { background: #ffc85788; } .dots i:nth-child(3) { background: #4be3b088; }
+  .stage-chrome .right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .canvas-wrap { position: relative; background: #07101d; line-height: 0; }
+  canvas#scene { width: 100%; aspect-ratio: 960 / 600; height: auto; display: block; cursor: grab; touch-action: none; }
+  canvas#scene.dragging { cursor: grabbing; }
+
+  .controlbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 11px 13px; border-top: 1px solid var(--line-soft); background: rgba(9,15,27,.7); }
+  .seg { display: inline-flex; background: #091120; border: 1px solid var(--line-soft); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 12px; color: var(--muted); transition: .15s ease; }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: linear-gradient(180deg, #1d3b63, #15304f); color: #dff6ff; box-shadow: inset 0 0 0 1px rgba(70,217,255,.25); }
+  .btn { border: 1px solid var(--line); background: #101b2f; color: #d6e2f7; border-radius: 9px; padding: 7px 11px; font-size: 12px; transition: .15s ease; white-space: nowrap; }
+  .btn:hover { border-color: #3c5d8f; background: #14233c; }
+  .btn.primary { border-color: rgba(70,217,255,.45); background: linear-gradient(180deg, #194469, #123351); color: #e9fbff; }
+  .btn.ghost { background: transparent; }
+  .btn.toggle-on { border-color: rgba(75,227,176,.45); color: #bff7e5; background: rgba(75,227,176,.08); }
+  .btn:active { transform: translateY(1px); }
+  .controlbar .spacer { flex: 1 1 12px; }
+  .zoom-readout { min-width: 48px; text-align: center; font-size: 12px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+
+  /* inspector */
+  .inspector { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: linear-gradient(180deg, #101a2d, #0c1525); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
+  .card h2 { margin: 0 0 10px; font-size: 12px; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .kv .item { background: rgba(8,14,26,.55); border: 1px solid var(--line-soft); border-radius: 9px; padding: 7px 9px; min-width: 0; }
+  .kv .k { font-size: 10px; color: var(--dim); letter-spacing: .4px; }
+  .kv .v { margin-top: 2px; font-size: 12px; color: #dbe7fb; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv .v.mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
+  .kv .wide { grid-column: 1 / -1; }
+  .ids { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+  .id-chip { padding: 3px 8px; border-radius: 7px; font-size: 11px; background: rgba(75,227,176,.09); border: 1px solid rgba(75,227,176,.28); color: #a9f3dc; }
+  .id-chip.culled { background: rgba(255,125,154,.07); border-color: rgba(255,125,154,.24); color: #ffafc0; text-decoration: line-through; text-decoration-color: rgba(255,125,154,.45); }
+  .ids-note { margin-top: 8px; color: var(--dim); font-size: 11px; line-height: 1.5; }
+  .event-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; max-height: 178px; overflow: auto; }
+  .event-list li { display: grid; grid-template-columns: 34px 1fr; gap: 7px; align-items: baseline; font-size: 11.5px; padding: 4px 7px; border-left: 2px solid #2d466f; background: rgba(8,14,26,.42); border-radius: 0 6px 6px 0; color: #c3d2ea; }
+  .event-list li .seq { color: var(--dim); font-family: Consolas, monospace; font-size: 10.5px; }
+  .event-list li .etype { color: var(--cyan); font-family: Consolas, monospace; font-size: 11px; }
+  .event-list li .epayload { color: var(--dim); font-size: 10.5px; display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .event-list .empty { color: var(--dim); font-size: 11.5px; padding: 5px 0; }
+  .jsonbox { margin: 0; padding: 9px 10px; max-height: 170px; overflow: auto; background: #070d18; border: 1px solid var(--line-soft); border-radius: 9px; color: #9fb6d8; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px; line-height: 1.55; white-space: pre; }
+  .footnote { color: var(--dim); font-size: 11px; margin: 12px 2px 0; line-height: 1.7; }
+  .footnote b { color: var(--muted); font-weight: 600; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; } ::-webkit-scrollbar-thumb { background: #243654; border-radius: 99px; } ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>GM017 · 摄像机 <span style="color:var(--dim);font-weight:400;font-size:13px;">2D 镜头与视口裁剪通用模板</span></h1>
+        <div class="sub">
+          <span class="chip cyan">generic:camera-2d</span>
+          <span class="chip mint">v0.1.0 · P0</span>
+          <span class="chip">IF-054 control</span><span class="chip">IF-055 view</span><span class="chip">IF-056 cull</span>
+        </div>
+      </div>
+    </div>
+    <div class="top-stats">
+      <div class="stat-pill"><div class="k">revision</div><div class="v" id="pillRev">0</div></div>
+      <div class="stat-pill"><div class="k">mode</div><div class="v" id="pillMode">follow</div></div>
+      <div class="stat-pill"><div class="k">zoom</div><div class="v" id="pillZoom">1.00×</div></div>
+      <div class="stat-pill"><div class="k">visible / total</div><div class="v" id="pillVisible">0 / 0</div></div>
+      <div class="stat-pill"><div class="k">events pending</div><div class="v" id="pillEvents">0</div></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-card">
+      <div class="stage-chrome">
+        <div><span class="dots"><i></i><i></i><i></i></span>Canvas 视口 960 × 600 · 世界坐标 x→右 / y→下 · 相机中心制</div>
+        <div class="right">
+          <span class="chip cyan">虚线黄：visible_rect</span>
+          <span class="chip mint">虚线青：deadzone</span>
+          <span class="chip" style="color:#c9b6ff;border-color:rgba(184,152,255,.3);">HUD 常显</span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="scene" width="960" height="600" aria-label="GM017 摄像机演示画布"></canvas>
+      </div>
+      <div class="controlbar">
+        <div class="seg" id="modeSeg" role="group" aria-label="镜头模式">
+          <button data-mode="fixed">fixed</button>
+          <button data-mode="follow" class="active">follow</button>
+          <button data-mode="manual">manual</button>
+          <button data-mode="scripted">scripted</button>
+        </div>
+        <button class="btn" id="btnZoomOut" title="缩小">− 缩小</button>
+        <span class="zoom-readout" id="zoomReadout">100%</span>
+        <button class="btn" id="btnZoomIn" title="放大">放大 +</button>
+        <span class="spacer"></span>
+        <button class="btn toggle-on" id="btnAuto">● 目标移动</button>
+        <button class="btn primary" id="btnPlay">⏸ 暂停</button>
+        <button class="btn ghost" id="btnNudge">目标 → 跳转</button>
+        <button class="btn ghost" id="btnReset">↺ 重置</button>
+      </div>
+      <div class="footnote">
+        <b>操作：</b>画布拖拽 = <code>pan_by(screen)</code>；滚轮 = <code>zoom_by(±, smooth)</code>；方向键 = 手动平移。切到 <b>follow</b> 时镜头跟随绿色主角，目标跑出死区才推动镜头；切到 <b>manual / scripted</b> 时自由观察；<b>fixed</b> 不跟随。
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <section class="card">
+        <h2>镜头状态 <span class="chip" id="tagMode">follow</span></h2>
+        <div class="kv">
+          <div class="item"><div class="k">base（逻辑中心）</div><div class="v mono" id="stBase">—</div></div>
+          <div class="item"><div class="k">effective</div><div class="v mono" id="stEff">—</div></div>
+          <div class="item"><div class="k">zoom / target</div><div class="v mono" id="stZoom">—</div></div>
+          <div class="item"><div class="k">bounds_hit</div><div class="v mono" id="stHit">—</div></div>
+          <div class="item wide"><div class="k">visible_rect（世界）</div><div class="v mono" id="stRect">—</div></div>
+          <div class="item"><div class="k">target_id</div><div class="v mono" id="stTarget">—</div></div>
+          <div class="item"><div class="k">tick / cull</div><div class="v mono" id="stCounts">—</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>视口裁剪 <span class="chip mint" id="tagCull">cull_items</span></h2>
+        <div class="ids" id="cullIds"></div>
+        <div class="ids-note" id="cullNote">—</div>
+      </section>
+
+      <section class="card">
+        <h2>事件队列 <span class="chip" id="tagSeq">seq 0</span></h2>
+        <ul class="event-list" id="eventList"><li class="empty">暂无事件，驱动镜头后在此查看</li></ul>
+      </section>
+
+      <section class="card">
+        <h2>CameraView 快照 <span class="chip">get_view()</span></h2>
+        <pre class="jsonbox" id="jsonView">{}</pre>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="gm017_camera_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Core = window.GM017Core;
+  if (!Core) { document.body.innerHTML = "<pre style='color:#ff9;padding:24px'>GM017Core 未加载：请确保 gm017_camera_core.js 与本页同目录。</pre>"; return; }
+
+  var W = 960, H = 600;
+  var WORLD = { x: 0, y: 0, width: 1920, height: 1200 };
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  var BASE_CONFIG = {
+    viewport: { width: W, height: H },
+    position: { x: 900, y: 560 },
+    zoom: 1,
+    zoom_min: 0.5,
+    zoom_max: 3,
+    zoom_smoothing: 8,
+    mode: "follow",
+    follow: {
+      smoothing: 6,
+      deadzone: { width: 180, height: 110, offset_x: 0, offset_y: 0 },
+      offset: { x: 0, y: 0 },
+      teleport_distance: 760
+    },
+    bounds: WORLD,
+    bounds_behavior: "clamp",
+    cull_margin: 40
+  };
+  var cam = Core.createCamera(BASE_CONFIG);
+
+  var hero = { x: 900, y: 560 };
+  var simTime = 0;
+  var playing = true;
+  var autoTarget = true;
+  var lastTime = null;
+  var lastCull = null;
+  var lastDrain = [];
+  var eventLog = [];
+  var eventSeqSeen = 0;
+  var dragging = null;
+  var showCulled = false;
+
+  var STATIC_ITEMS = [
+    { id: "slime_a", label: "史莱姆 A", bounds: { x: 660, y: 620, width: 46, height: 46 }, color: "#4be3b0" },
+    { id: "chest", label: "宝箱", bounds: { x: 1180, y: 470, width: 70, height: 50 }, color: "#ffc857" },
+    { id: "slime_b", label: "史莱姆 B", bounds: { x: 1400, y: 740, width: 50, height: 50 }, color: "#4be3b0" },
+    { id: "npc", label: "村民", bounds: { x: 360, y: 330, width: 56, height: 74 }, color: "#7eb6ff" },
+    { id: "pillar", label: "石柱", bounds: { x: 170, y: 880, width: 84, height: 160 }, color: "#8ea0c2" },
+    { id: "far_ruin", label: "远遗迹", bounds: { x: 1750, y: 1030, width: 120, height: 80 }, color: "#8ea0c2" }
+  ];
+
+  function heroBounds() {
+    return { x: hero.x - 18, y: hero.y - 18, width: 36, height: 36 };
+  }
+  function buildItems() {
+    var out = [{ id: "hero", label: "主角", bounds: heroBounds(), color: "#63f5b5", isHero: true }];
+    STATIC_ITEMS.forEach(function (it) { out.push(it); });
+    out.push({ id: "hud", label: "HUD 常显", bounds: { x: -9999, y: -9999, width: 0, height: 0 }, always_visible: true, color: "#b898ff" });
+    return out;
+  }
+  function cullInputs() {
+    return buildItems().map(function (it) {
+      var o = { id: it.id, bounds: it.bounds };
+      if (it.always_visible) o.always_visible = true;
+      return o;
+    });
+  }
+
+  function updateHero(dt) {
+    // 平滑巡航：围绕世界中心画一条非对称闭合曲线，确保会穿过死区、边界与裁剪边缘
+    hero.x = 900 + 260 * Math.cos(simTime * 0.42) + 120 * Math.sin(simTime * 0.97);
+    hero.y = 560 + 220 * Math.sin(simTime * 0.55) + 80 * Math.cos(simTime * 0.83);
+  }
+
+  function recordEvents() {
+    var ev = cam.drain_events();
+    lastDrain = ev;
+    ev.forEach(function (e) {
+      eventLog.push(e);
+      if (e.seq > eventSeqSeen) eventSeqSeen = e.seq;
+    });
+    if (eventLog.length > 40) eventLog = eventLog.slice(-40);
+    return ev;
+  }
+
+  function runCull() {
+    var res = cam.cull_items(cullInputs());
+    if (res.ok) lastCull = res;
+    return res;
+  }
+
+  function tickSim(dt) {
+    simTime += dt;
+    updateHero(dt);
+    cam.set_target({ target_id: "hero", x: hero.x, y: hero.y });
+    var res = cam.tick(dt);
+    recordEvents();
+    runCull();
+    return res;
+  }
+
+  // ---------- canvas rendering ----------
+  function roundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function worldRectToScreen(r) {
+    var tl = cam.world_to_screen({ x: r.x, y: r.y });
+    var br = cam.world_to_screen({ x: r.x + r.width, y: r.y + r.height });
+    return { x: tl.x, y: tl.y, width: br.x - tl.x, height: br.y - tl.y };
+  }
+  function drawGrid(view) {
+    var vr = view.visible_rect;
+    var step = 120;
+    ctx.save();
+    ctx.lineWidth = 1;
+    var startX = Math.floor(vr.x / step) * step;
+    var endX = Math.ceil((vr.x + vr.width) / step) * step;
+    for (var wx = startX; wx <= endX; wx += step) {
+      var sx = cam.world_to_screen({ x: wx, y: 0 }).x;
+      ctx.strokeStyle = (wx === 0) ? "rgba(86,130,190,.34)" : "rgba(50,78,122,.22)";
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    }
+    var startY = Math.floor(vr.y / step) * step;
+    var endY = Math.ceil((vr.y + vr.height) / step) * step;
+    for (var wy = startY; wy <= endY; wy += step) {
+      var sy = cam.world_to_screen({ x: 0, y: wy }).y;
+      ctx.strokeStyle = (wy === 0) ? "rgba(86,130,190,.34)" : "rgba(50,78,122,.22)";
+      ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawWorldAndZones(view) {
+    // world bounds
+    var wb = worldRectToScreen(WORLD);
+    ctx.save();
+    ctx.fillStyle = "rgba(19,34,60,.42)";
+    ctx.fillRect(wb.x, wb.y, wb.width, wb.height);
+    ctx.strokeStyle = "rgba(104,150,220,.55)";
+    ctx.lineWidth = 2; ctx.setLineDash([10, 7]);
+    ctx.strokeRect(wb.x, wb.y, wb.width, wb.height);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(142,160,194,.72)";
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillText("WORLD 0,0 → 1920×1200", wb.x + 8, wb.y + 16);
+
+    // deadzone
+    var f = BASE_CONFIG.follow;
+    var dzc = { x: view.base.x + f.deadzone.offset_x, y: view.base.y + f.deadzone.offset_y };
+    var dz = worldRectToScreen({ x: dzc.x - f.deadzone.width / 2, y: dzc.y - f.deadzone.height / 2, width: f.deadzone.width, height: f.deadzone.height });
+    ctx.fillStyle = "rgba(70,217,255,.055)";
+    ctx.fillRect(dz.x, dz.y, dz.width, dz.height);
+    ctx.strokeStyle = "rgba(70,217,255,.7)";
+    ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.strokeRect(dz.x, dz.y, dz.width, dz.height);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(70,217,255,.85)";
+    ctx.font = "10.5px Consolas, monospace";
+    ctx.fillText("deadzone " + f.deadzone.width + "×" + f.deadzone.height, dz.x + 5, dz.y - 5);
+
+    // visible rect
+    var vr = worldRectToScreen(view.visible_rect);
+    ctx.strokeStyle = "rgba(255,200,87,.85)";
+    ctx.lineWidth = 1.5; ctx.setLineDash([9, 6]);
+    ctx.strokeRect(vr.x, vr.y, vr.width, vr.height);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,200,87,.9)";
+    ctx.fillText("visible_rect " + view.visible_rect.width.toFixed(0) + "×" + view.visible_rect.height.toFixed(0), vr.x + 8, vr.y + 20);
+
+    // camera center crosshair
+    ctx.strokeStyle = "rgba(232,238,252,.8)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(W / 2 - 10, H / 2); ctx.lineTo(W / 2 + 10, H / 2);
+    ctx.moveTo(W / 2, H / 2 - 10); ctx.lineTo(W / 2, H / 2 + 10); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 17, 0, Math.PI * 2); ctx.strokeStyle = "rgba(232,238,252,.35)"; ctx.stroke();
+    ctx.restore();
+  }
+  function drawItem(it, zoom) {
+    var b = it.bounds;
+    var sp = worldRectToScreen(b);
+    if (it.isHero) {
+      var c = cam.world_to_screen({ x: hero.x, y: hero.y });
+      var r = Math.max(9, 18 * zoom);
+      ctx.save();
+      var grd = ctx.createRadialGradient(c.x, c.y, 1, c.x, c.y, r * 2.6);
+      grd.addColorStop(0, "rgba(99,245,181,.45)"); grd.addColorStop(1, "rgba(99,245,181,0)");
+      ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(c.x, c.y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#63f5b5"; ctx.strokeStyle = "#e9fff7"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#06251c"; ctx.font = "bold " + Math.max(10, Math.round(13 * zoom)) + "px Segoe UI, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("我", c.x, c.y + 1);
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "rgba(190,255,231,.95)"; ctx.font = "11px Consolas, monospace";
+      var label = "hero (" + hero.x.toFixed(0) + "," + hero.y.toFixed(0) + ")";
+      var tw = ctx.measureText(label).width;
+      var lx = c.x + r + 7;
+      if (lx + tw > W - 10) lx = c.x - r - 7 - tw;
+      ctx.fillText(label, Math.max(8, lx), c.y - r - 3);
+      ctx.restore();
+      return;
+    }
+    ctx.save();
+    var pad = Math.max(0, Math.min(8, sp.width * 0.08));
+    roundRect(sp.x, sp.y, sp.width, sp.height, Math.min(10, sp.width * 0.14));
+    ctx.fillStyle = "rgba(15,28,50,.86)";
+    ctx.fill();
+    ctx.strokeStyle = it.color || "#7eb6ff"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = (it.color || "#7eb6ff") + "33"; ctx.fill();
+    ctx.fillStyle = "#e8eefc";
+    ctx.font = "600 " + Math.max(9, Math.min(13, Math.round(12 * zoom))) + "px Segoe UI, sans-serif";
+    ctx.fillText(it.label || it.id, sp.x + Math.min(8, sp.width * 0.12), sp.y + Math.min(sp.height - 7, 18));
+    ctx.fillStyle = "rgba(142,160,194,.8)";
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillText(it.id, sp.x + Math.min(8, sp.width * 0.12), sp.y + Math.min(sp.height - 3, 31));
+    ctx.restore();
+  }
+  function drawCanvas() {
+    var view = cam.get_view();
+    var zoom = view.zoom;
+    // background
+    var grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "#081426"); grad.addColorStop(0.55, "#071120"); grad.addColorStop(1, "#0a0f1c");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    drawGrid(view);
+    drawWorldAndZones(view);
+
+    var visibleSet = {};
+    if (lastCull && lastCull.ok) lastCull.visible_ids.forEach(function (id) { visibleSet[id] = true; });
+    var all = buildItems();
+    // ghost culled items (debug optional)
+    if (showCulled) {
+      all.forEach(function (it) {
+        if (visibleSet[it.id] || it.always_visible) return;
+        var sp = worldRectToScreen(it.bounds);
+        ctx.save(); ctx.strokeStyle = "rgba(255,125,154,.35)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+        ctx.strokeRect(sp.x, sp.y, sp.width, sp.height); ctx.restore();
+      });
+    }
+    all.forEach(function (it) {
+      if (it.always_visible) return;
+      if (visibleSet[it.id] || !lastCull) {
+        if (it.bounds.x < view.visible_rect.x - it.bounds.width && it.bounds.x + it.bounds.width < view.visible_rect.x) return;
+        drawItem(it, zoom);
+      }
+    });
+
+    // screen-fixed HUD marker: demonstrates always_visible
+    ctx.save();
+    roundRect(W - 190, 16, 174, 30, 9);
+    ctx.fillStyle = "rgba(26,22,54,.9)"; ctx.fill();
+    ctx.strokeStyle = "rgba(184,152,255,.65)"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = "#d7c8ff"; ctx.font = "600 11px Segoe UI, sans-serif";
+    ctx.fillText("✦ HUD 常显 · always_visible", W - 180, 35);
+    ctx.restore();
+
+    // bottom-left HUD summary
+    ctx.save();
+    roundRect(14, H - 40, 330, 27, 8);
+    ctx.fillStyle = "rgba(5,11,22,.78)"; ctx.fill();
+    var visCount = lastCull ? lastCull.visible_count : 0;
+    var total = lastCull ? lastCull.total_count : 0;
+    ctx.fillStyle = "rgba(220,232,252,.9)"; ctx.font = "11.5px Consolas, monospace";
+    ctx.fillText("visible " + visCount + " / " + total + "   culled " + (lastCull ? lastCull.culled_count : 0) + "   margin " + (lastCull ? lastCull.margin : 0), 24, H - 22);
+    ctx.restore();
+  }
+
+  // ---------- DOM refresh ----------
+  function fmtPoint(p) { return "(" + p.x.toFixed(1) + ", " + p.y.toFixed(1) + ")"; }
+  function fmtRect(r) { return r.x.toFixed(0) + "," + r.y.toFixed(0) + " · " + r.width.toFixed(0) + "×" + r.height.toFixed(0); }
+  function refreshUi() {
+    var view = cam.get_view();
+    var summary = cam.get_summary();
+    document.getElementById("pillRev").textContent = view.revision;
+    document.getElementById("pillMode").textContent = view.mode;
+    document.getElementById("pillZoom").textContent = view.zoom.toFixed(2) + "×";
+    document.getElementById("pillVisible").textContent = (lastCull ? lastCull.visible_count : 0) + " / " + (lastCull ? lastCull.total_count : 0);
+    document.getElementById("pillEvents").textContent = summary.pending_event_count;
+    document.getElementById("zoomReadout").textContent = Math.round(view.zoom * 100) + "%";
+    document.getElementById("tagMode").textContent = view.mode;
+    document.getElementById("tagSeq").textContent = "seq " + eventSeqSeen;
+    document.getElementById("stBase").textContent = fmtPoint(view.base);
+    document.getElementById("stEff").textContent = fmtPoint(view.effective);
+    document.getElementById("stZoom").textContent = view.zoom.toFixed(2) + " / " + view.target_zoom.toFixed(2);
+    document.getElementById("stHit").textContent = "x:" + (view.bounds_hit.x ? "●" : "○") + " y:" + (view.bounds_hit.y ? "●" : "○");
+    document.getElementById("stRect").textContent = fmtRect(view.visible_rect);
+    document.getElementById("stTarget").textContent = view.target_id === null ? "null" : view.target_id;
+    document.getElementById("stCounts").textContent = summary.tick_count + " / " + summary.cull_count;
+
+    // cull chips
+    var ids = document.getElementById("cullIds");
+    ids.innerHTML = "";
+    var vis = {};
+    if (lastCull && lastCull.ok) lastCull.visible_ids.forEach(function (id) { vis[id] = true; });
+    buildItems().filter(function (it) { return !it.always_visible; }).forEach(function (it) {
+      var span = document.createElement("span");
+      span.className = "id-chip" + (vis[it.id] ? "" : " culled");
+      span.textContent = it.id;
+      ids.appendChild(span);
+    });
+    var hud = document.createElement("span"); hud.className = "id-chip"; hud.style.borderColor = "rgba(184,152,255,.35)"; hud.style.color = "#d7c8ff"; hud.textContent = "hud · 常显";
+    ids.appendChild(hud);
+    document.getElementById("cullNote").textContent = lastCull && lastCull.ok
+      ? "判定矩形 " + fmtRect(lastCull.rect) + "（margin " + lastCull.margin + "）· 划掉的 id 被裁剪 · visible 保持输入顺序"
+      : "等待 cull_items 结果";
+
+    // event list
+    var list = document.getElementById("eventList");
+    list.innerHTML = "";
+    var recent = eventLog.slice(-7).reverse();
+    if (recent.length === 0) {
+      var li0 = document.createElement("li"); li0.className = "empty"; li0.textContent = "暂无事件，驱动镜头后在此查看"; list.appendChild(li0);
+    } else {
+      recent.forEach(function (e) {
+        var li = document.createElement("li");
+        var pay = "";
+        try { pay = JSON.stringify(e.payload); } catch (err) { pay = ""; }
+        li.innerHTML = '<span class="seq">#' + e.seq + '</span><span><span class="etype">' + e.type + '</span><span class="epayload">' + pay.replace(/</g, "&lt;") + '</span></span>';
+        list.appendChild(li);
+      });
+    }
+
+    // json snapshot (compact projection to keep panel legible)
+    var snap = {
+      revision: view.revision, mode: view.mode, base: view.base, effective: view.effective,
+      zoom: view.zoom, target_zoom: view.target_zoom, target_id: view.target_id,
+      visible_rect: view.visible_rect, bounds_hit: view.bounds_hit, zoom_min: 0.5, zoom_max: 3,
+      render: view.render
+    };
+    document.getElementById("jsonView").textContent = JSON.stringify(snap, null, 2);
+
+    // mode buttons
+    Array.prototype.forEach.call(document.querySelectorAll("#modeSeg button"), function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-mode") === view.mode);
+    });
+    document.getElementById("btnAuto").classList.toggle("toggle-on", autoTarget);
+    document.getElementById("btnAuto").textContent = autoTarget ? "● 目标移动" : "○ 目标静止";
+    document.getElementById("btnPlay").textContent = playing ? "⏸ 暂停" : "▶ 播放";
+  }
+
+  function frame(ts) {
+    if (lastTime === null) lastTime = ts;
+    var dt = (ts - lastTime) / 1000;
+    lastTime = ts;
+    if (dt > 0.05) dt = 0.05;
+    if (playing && dt > 0) {
+      if (autoTarget) simTime += dt;
+      updateHero(dt);
+      cam.set_target({ target_id: "hero", x: hero.x, y: hero.y });
+      cam.tick(dt);
+      recordEvents();
+      runCull();
+    }
+    drawCanvas();
+    refreshUi();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- interactions ----------
+  document.getElementById("modeSeg").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-mode]");
+    if (!btn) return;
+    cam.set_mode(btn.getAttribute("data-mode"));
+    recordEvents(); refreshUi();
+  });
+  document.getElementById("btnZoomIn").addEventListener("click", function () {
+    cam.zoom_by(0.2, { smooth: playing });
+    if (!playing) cam.tick(0.05);
+    recordEvents(); runCull(); refreshUi();
+  });
+  document.getElementById("btnZoomOut").addEventListener("click", function () {
+    cam.zoom_by(-0.2, { smooth: playing });
+    if (!playing) cam.tick(0.05);
+    recordEvents(); runCull(); refreshUi();
+  });
+  document.getElementById("btnAuto").addEventListener("click", function () {
+    autoTarget = !autoTarget;
+    if (autoTarget && !playing) { playing = true; lastTime = null; }
+    refreshUi();
+  });
+  document.getElementById("btnPlay").addEventListener("click", function () {
+    playing = !playing;
+    lastTime = null;
+    refreshUi();
+  });
+  document.getElementById("btnNudge").addEventListener("click", function () {
+    simTime += 0.55;
+    updateHero(0);
+    cam.set_target({ target_id: "hero", x: hero.x, y: hero.y });
+    recordEvents(); refreshUi();
+  });
+  document.getElementById("btnReset").addEventListener("click", function () {
+    resetScene();
+  });
+
+  canvas.addEventListener("pointerdown", function (e) {
+    dragging = { x: e.clientX, y: e.clientY, moved: false };
+    canvas.classList.add("dragging");
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    var rect = canvas.getBoundingClientRect();
+    var sx = (e.clientX - dragging.x) * (W / rect.width);
+    var sy = (e.clientY - dragging.y) * (H / rect.height);
+    dragging.x = e.clientX; dragging.y = e.clientY; dragging.moved = true;
+    cam.pan_by(sx, sy, { space: "screen" });
+    recordEvents(); runCull(); refreshUi();
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = null; canvas.classList.remove("dragging");
+    try { if (e && e.pointerId !== undefined) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var delta = e.deltaY < 0 ? 0.14 : -0.14;
+    cam.zoom_by(delta, { smooth: playing });
+    if (!playing) cam.tick(0.05);
+    recordEvents(); runCull(); refreshUi();
+  }, { passive: false });
+  window.addEventListener("keydown", function (e) {
+    var map = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24], a: [-24, 0], d: [24, 0], w: [0, -24], s: [0, 24] };
+    var d = map[e.key] || map[e.key.toLowerCase()];
+    if (!d) return;
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    e.preventDefault();
+    cam.pan_by(d[0], d[1], { space: "screen" });
+    recordEvents(); runCull(); refreshUi();
+  });
+
+  function resetScene() {
+    playing = false;
+    autoTarget = true;
+    lastTime = null;
+    simTime = 0;
+    updateHero(0);
+    cam.reset();
+    cam.set_target({ target_id: "hero", x: hero.x, y: hero.y });
+    eventLog = []; lastDrain = []; eventSeqSeen = 0;
+    recordEvents();
+    runCull();
+    refreshUi();
+    drawCanvas();
+  }
+
+  // ---------- deterministic probe API for headless verification ----------
+  window.__GM017Demo = {
+    version: Core.VERSION,
+    camera: cam,
+    pause: function () { playing = false; lastTime = null; refreshUi(); },
+    play: function () { playing = true; lastTime = null; refreshUi(); },
+    reset: function () { resetScene(); return this.state(); },
+    state: function () {
+      return {
+        view: cam.get_view(),
+        summary: cam.get_summary(),
+        events: Core.clone(lastDrain),
+        eventLog: Core.clone(eventLog),
+        cull: lastCull ? Core.clone(lastCull) : null,
+        playing: playing,
+        autoTarget: autoTarget
+      };
+    },
+    drain: function () { return recordEvents(); },
+    tick: function (dt) {
+      var res = cam.tick(dt);
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    setTarget: function (id, x, y) {
+      var res = cam.set_target(id === null ? null : { target_id: id || "target", x: x, y: y });
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    setMode: function (mode) {
+      var res = cam.set_mode(mode);
+      recordEvents(); refreshUi(); drawCanvas();
+      return res;
+    },
+    setZoom: function (zoom, smooth) {
+      var res = cam.set_zoom(zoom, { smooth: !!smooth });
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    zoomBy: function (delta, smooth) {
+      var res = cam.zoom_by(delta, { smooth: !!smooth });
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    panBy: function (dx, dy, space) {
+      var res = cam.pan_by(dx, dy, { space: space || "world" });
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    setBoundsBehavior: function (b) {
+      var res = cam.set_bounds_behavior(b);
+      recordEvents(); runCull(); refreshUi(); drawCanvas();
+      return res;
+    },
+    cull: function (items, options) {
+      var res = cam.cull_items(items === undefined ? cullInputs() : items, options);
+      if (res.ok) lastCull = res;
+      refreshUi(); drawCanvas();
+      return res;
+    },
+    runCull: function () {
+      var res = runCull(); refreshUi(); drawCanvas(); return res;
+    },
+    items: function () { return Core.clone(buildItems()); },
+    _render: function () { drawCanvas(); refreshUi(); }
+  };
+
+  // initial scene + loop
+  updateHero(0);
+  cam.set_target({ target_id: "hero", x: hero.x, y: hero.y });
+  recordEvents();
+  runCull();
+  drawCanvas();
+  refreshUi();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

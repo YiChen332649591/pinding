@@ -1,0 +1,393 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:save-core",
+  "code": "GM001",
+  "name": "GM001 本地存档系统",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "存档进度",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "pilot",
+  "provides": [
+    "save.state"
+  ],
+  "requires": [],
+  "summary": "把游戏进度序列化成 JSON 存到本地存储、下次启动读回。覆盖单存档 / 多存档槽 / 中途快照三种用法；缺档或损坏回默认值不崩，写失败返回失败不抛异常。",
+  "when_to_use": [
+    "单机 / 本地优先的游戏要存局外进度、设置、最高分、解锁、局内快照",
+    "需要一个不依赖后端的本地 JSON 存档底座（Web localStorage、Godot user:/、Node 文件、IndexedDB 均可适配）",
+    "要先保住「坏了也能进游戏」的容错口径"
+  ],
+  "when_not_to_use": [
+    "纯服务端账号 / 对局记录持久化（如 mage 的数据库实体 M245，属于服务端数据库模块）",
+    "云存档同步（greed-island 的 D1 / SQLite 服务端存储 M288/M289 不在本通用模块范围内）"
+  ],
+  "contract": {
+    "interface": "save.state",
+    "interface_fields_ref": "game-registry/interfaces.json IF-013（version / meta / best_score / updated_at）",
+    "operations": [
+      {
+        "name": "load",
+        "input": {
+          "slot": "string?（单存档模式可省；多槽模式必填）"
+        },
+        "output": {
+          "ok": "boolean",
+          "data": "object（失败时给默认值副本）",
+          "error": "string?（not_found / corrupt / read_failed）"
+        },
+        "note": "没有存档 → ok=false + error=not_found + 默认值；JSON 解析失败或不是对象 → ok=false + error=corrupt + 默认值；不抛异常。"
+      },
+      {
+        "name": "save",
+        "input": {
+          "data": "object",
+          "slot": "string?"
+        },
+        "output": {
+          "ok": "boolean",
+          "error": "string?（invalid_data / not_serializable / write_failed）"
+        },
+        "note": "补 version（若 data 里没有 version/v）与 updated_at（若没有）后整体 JSON.stringify 写入；写失败（隐私模式 / 容量不足）返回 ok=false，不抛异常。"
+      },
+      {
+        "name": "clear",
+        "input": {
+          "slot": "string?"
+        },
+        "output": {
+          "ok": "boolean",
+          "error": "string?"
+        },
+        "note": "删除该存档（多槽模式删指定槽）。"
+      },
+      {
+        "name": "listSlots",
+        "input": {},
+        "output": {
+          "ok": "boolean",
+          "slots": "[{ slot, saved_at, version, bytes }]",
+          "error": "string?"
+        },
+        "note": "列出存档；单存档模式返回 0 或 1 条（slot=\"default\"），多槽模式返回全部。"
+      }
+    ],
+    "events": [
+      {
+        "name": "save_completed",
+        "payload": {
+          "ok": "boolean",
+          "slot": "string?",
+          "error": "string?"
+        }
+      },
+      {
+        "name": "load_completed",
+        "payload": {
+          "ok": "boolean",
+          "slot": "string?",
+          "error": "string?"
+        }
+      }
+    ],
+    "data_model": {
+      "envelope": {
+        "version": "number — 存档版本号（迁移用）；部分实现写作 v",
+        "updated_at": "number — 更新时间毫秒戳；部分实现写作 timestamp/t",
+        "payload": "object — 游戏自定义字段（如 gold / meta / unlocked / best / runs / settings；Microverse 的 characters / rooms / global_state）"
+      },
+      "rules": [
+        "存档必须是 JSON 可序列化的普通对象，最外层带版本号",
+        "读档必须容错：缺档 / JSON 损坏 / 字段类型不对 → 回默认值或 ok=false，不抛异常（暗潮：按无存档继续；Microverse：返回 false + 提示）",
+        "读出来的字段逐个清洗，不直接信任存档内容（暗潮：gold 取整且 ≥0、meta 只收有限数、unlocked 去重并校验武器 id、settings 合并后兜底合法武器）",
+        "写入失败（隐私模式 / 容量不足）只报失败，不打断游戏（暗潮 writeSave 返回 false，UI toast；Microverse 发 save_completed(false, 原因)）",
+        "中途快照单独一个键 / 槽，写坏了不影响主存档（暗潮 RUN_KEY = saveKey + '_run'）",
+        "游戏逻辑拆成 collect() / apply(data) 两层：打包场景状态与按存档还原（Microverse collect_game_data / apply_game_data）"
+      ]
+    },
+    "storage_targets": [
+      "Web：localStorage（主存档）+ 独立键中途快照",
+      "Godot：user:/saves/<name>.json（多槽）",
+      "Node：玩家目录下 .profile + 代码文件",
+      "浏览器数据库 / 多后端：IndexedDB、SQLite、Cloudflare D1（重实现，见 greed-island M281）"
+    ]
+  },
+  "config": [
+    {
+      "key": "key",
+      "type": "string",
+      "default": "game_save",
+      "desc": "存档键 / 文件名 / 目录前缀"
+    },
+    {
+      "key": "slot_mode",
+      "type": "enum(single|multi)",
+      "default": "single",
+      "desc": "单存档，或按名字分多存档槽"
+    },
+    {
+      "key": "version",
+      "type": "number",
+      "default": 1,
+      "desc": "当前存档版本号（写入时补进存档）"
+    },
+    {
+      "key": "autosave_name",
+      "type": "string",
+      "default": "autosave",
+      "desc": "多槽模式缺省自动存档名（参考 Microverse 的 autosave_<时间>）"
+    },
+    {
+      "key": "snapshot_key",
+      "type": "string",
+      "default": "<key>_run",
+      "desc": "中途快照独立键（可选，参考暗潮 RUN_KEY）"
+    }
+  ],
+  "adapters": [
+    {
+      "id": "web-localstorage",
+      "lang": "JavaScript（ES Module，浏览器）",
+      "file": "adapters/GM001_web-localstorage.js",
+      "exports": [
+        "createSaveStore"
+      ],
+      "from_modules": [
+        "M008",
+        "M049"
+      ],
+      "storage": "localStorage",
+      "tested": "2026-12-18 Node v22 假 storage 自测通过（load / save / clear / listSlots / 损坏与写失败容错）"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM001/standard/python/main.py",
+      "exports": [
+        "SaveStore",
+        "MemoryStorage",
+        "JsonFileStorage",
+        "create_save_store",
+        "demo",
+        "run_commands",
+        "main"
+      ],
+      "from_modules": [
+        "M008",
+        "M049",
+        "M119",
+        "M196",
+        "M281"
+      ],
+      "storage": "存储后端可替换：MemoryStorage（内存）/ JsonFileStorage（本地 JSON 文件）；纯标准库，无界面依赖",
+      "tested": "2026-12-19 Python 3.13 unittest 20/20 通过；CLI demo/run 可用"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM001/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M008",
+        "M049",
+        "M119",
+        "M196",
+        "M281"
+      ],
+      "storage": "localStorage + 内存兜底（file:/ / 隐私模式下也可操作）",
+      "tested": "2026-12-19 无头 Edge file:/ 验收 3/3（保存/读取/删除、非法 JSON 提示、事件日志；0 控制台报错）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M008",
+      "code": "M008",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/core/save.js",
+      "language": "JavaScript（浏览器）",
+      "storage": "localStorage，键 CONFIG.saveKey",
+      "fit": "core",
+      "implemented": [
+        "loadSave()",
+        "writeSave(s)",
+        "loadRunSnap()",
+        "writeRunSnap(snap)",
+        "clearRunSnap()"
+      ],
+      "took": "单存档读写与容错口径；中途快照独立键 saveKey+'_run'；写失败返回 false 由 UI toast"
+    },
+    {
+      "module_id": "local:暗潮试炼/M049",
+      "code": "M049",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/core/save.js",
+      "language": "JavaScript（浏览器）",
+      "storage": "localStorage，键 CONFIG.saveKey",
+      "fit": "core",
+      "implemented": [
+        "loadSave()",
+        "writeSave(s)",
+        "loadRunSnap()",
+        "writeRunSnap(snap)",
+        "clearRunSnap()"
+      ],
+      "took": "与 G001/M008 的 save.js 逐字节相同（2220 字节），证明这一套口径可原样复用"
+    },
+    {
+      "module_id": "ksanadock/microverse/M119",
+      "code": "M119",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/GameSaveManager.gd",
+      "language": "GDScript（Godot）",
+      "storage": "user://saves/<name>.json",
+      "fit": "core",
+      "implemented": [
+        "save_game(save_name=\"\")",
+        "load_game(save_name)",
+        "collect_game_data()",
+        "apply_game_data(data)",
+        "get_save_files()",
+        "delete_save(save_name)",
+        "get_save_info(save_name)",
+        "signal save_completed",
+        "signal load_completed"
+      ],
+      "took": "多存档槽（缺省 autosave_<时间>）、成功/失败信号、collect/apply 两层拆分、三类失败提示（不存在/空文件/JSON 损坏）"
+    },
+    {
+      "module_id": "olistic/warriorjs/M196",
+      "code": "M196",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "apps/cli/src/Profile.ts",
+      "language": "TypeScript（Node）",
+      "storage": "玩家目录下 .profile 文件（同目录还放 Player.js/ts 与 README.md）",
+      "fit": "reference",
+      "implemented": [
+        "Profile.load(dir, towers)",
+        "Profile.isProfileDirectory(dir)",
+        "Profile.read(path)",
+        "Profile.decode(text)",
+        "profile.save()",
+        "profile.encode()"
+      ],
+      "took": "入口校验（.profile + Player.js/ts 同时在才算存档）、损坏抛 GameError（missing warrior name / 找不到 tower）、进度与分数统一进档案对象"
+    },
+    {
+      "module_id": "ender-wiggin2019/greed-island/M281",
+      "code": "M281",
+      "game_code": "G018",
+      "game": "greed-island",
+      "rel": "src/storage",
+      "language": "JavaScript（浏览器 / Node / Cloudflare Worker）",
+      "storage": "IndexedDB（local-game-api.js）+ SQLite（M288）+ D1（M289），封存 save-archive.js、记忆卡 memory-code.js",
+      "fit": "heavy",
+      "implemented": [
+        "gameApi()",
+        "exportLocalMemoryCard()",
+        "importLocalMemoryCard(raw)",
+        "undoLocalImport()",
+        "captureCurrentArchive()",
+        "loadArchiveIntoCurrentSave(archive)",
+        "localStorageHealth()",
+        "requestPersistentStorage()",
+        "quickValidate()"
+      ],
+      "took": "存档封存与导入导出、撤销导入、存档健康检查、持久化空间申请；属于重实现，不直接照搬进通用模板"
+    },
+    {
+      "module_id": "local:ember-route/M1421",
+      "code": "M1421",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/game/save.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/game/save.ts",
+      "fit": "core",
+      "implemented": [
+        "保存进度、语言/音效/减少动画设置与最佳成绩到 localStorage。"
+      ],
+      "took": "本地存档与设置中的 localStorage 进度/设置/最佳成绩读写口径并入 GM001 save.state；设置部分由 GM014 订阅消费。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1468",
+      "code": "M1468",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/game/save.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/game/save.ts",
+      "fit": "core",
+      "implemented": [
+        "保存季节进度、设置与最佳成绩到 localStorage。"
+      ],
+      "took": "季节进度、设置与最佳成绩的 localStorage 读写并入 GM001 save.state。"
+    },
+    {
+      "module_id": "local:circuit-craftsman/M1488",
+      "code": "M1488",
+      "game_code": "G064",
+      "game": "circuit-craftsman",
+      "rel": "src/game/save.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/circuit-craftsman/src/game/save.ts",
+      "fit": "core",
+      "implemented": [
+        "保存关卡进度、未完成局面、语言、声音和减少动画设置。"
+      ],
+      "took": "关卡进度、未完成局面、语言/声音/减少动画设置的 localStorage 读写并入 GM001 save.state；未完成局面的恢复由 GM045 负责。"
+    }
+  ],
+  "consumers": [
+    {
+      "module_id": "ksanadock/microverse/M139",
+      "why": "存读档界面（存档槽列表 + 保存/加载操作）"
+    },
+    {
+      "module_id": "ksanadock/microverse/M140",
+      "why": "存读档界面管理"
+    },
+    {
+      "module_id": "ender-wiggin2019/greed-island/M300",
+      "why": "运营后台 SaveInspector 存档检查"
+    }
+  ],
+  "excluded": [
+    {
+      "module_id": "magefree/mage/M245",
+      "reason": "服务端数据库实体（Java EntityManager，用户 / 对局记录持久化），不是本地存档，不挂本通用模块"
+    }
+  ],
+  "gaps": [
+    "多语言参考实现只有 Web localStorage 一份模板；Godot / Node / IndexedDB 适配尚未写成模板",
+    "跨游戏的字段清洗规则各写各的（暗潮逐字段清洗，Microverse 直接 JSON.parse）；通用层的字段 schema 校验还没定",
+    "50 类矩阵没有单独的「存档」列，只在表尾「当前库初步可复用」里挂通用模块号"
+  ],
+  "created_at": 1797609715441,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM001",
+    "manifest": "GM001/module.json",
+    "module_id": "generic:save-core",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM001/standard/python/main.py",
+      "ui": "GM001/standard/web/index.html"
+    },
+    "tests": "GM001/tests/test_save_store.py",
+    "tested": {
+      "python_unittest": "20/20",
+      "manifest_gate": "ModulePackageManager.validate_manifest errors=[]；enrich_item pluggable=true、readonly=true",
+      "web": "无头 Edge file:/ 3/3（保存/读取/删除、非法 JSON 提示、事件日志；0 控制台报错）"
+    },
+    "status": "verified",
+    "platform_catalog": "wired（AssemblyManager._catalog_modules 自动发现 模块包/通用模块/GM*/module.json，目录条目 key=generic:GM001、source=generic、game_name=通用模块、pluggable=true、readonly=true）"
+  }
+}

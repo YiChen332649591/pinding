@@ -1,0 +1,254 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:muzzle-sync",
+  "code": "GM056",
+  "name": "GM056 枪口锚点与投射物同步",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "武器弹道",
+    "战斗射击",
+    "渲染表现"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "combat.muzzle"
+  ],
+  "requires": [],
+  "summary": "2D 俯视角下「握把 → 枪口 → 子弹头」的唯一几何来源：muzzle_world / get_view / fire 共用同一枪口点，内置手枪/步枪/霰弹枪/双管机炮/法杖模板，支持自定义武器、后坐力回缩与火光状态、贴脸截取、多枪管交替、霰弹扇形和光束起点对齐。",
+  "when_to_use": [
+    "2D 俯视角射击 / 弹幕游戏里武器画在手上、子弹从枪口出膛，需要两边对齐时",
+    "开火后坐力让枪身回缩、火光要画在枪口上，或贴脸目标时子弹不能从目标背后出生时",
+    "多枪管 / 霰弹 / 法杖光束需要统一从一个锚点出发时"
+  ],
+  "when_not_to_use": [
+    "不负责命中判定与碰撞：归 GM022 combat.hit",
+    "不负责伤害结算、冷却与弹药管理：归 GM007 combat.damage 与武器系统",
+    "不做逐帧动作动画与图集切帧：归 GM018 actor.art / GM026",
+    "不适用于 3D 第一人称视图模型：归 GM048 fps.combat"
+  ],
+  "contract": {
+    "interface": "combat.muzzle",
+    "interface_fields_ref": [
+      "IF-100"
+    ],
+    "core_capabilities": [
+      "握把→枪口→子弹头唯一几何来源：muzzle_world / get_view / fire 同读一份枪口坐标，朝左自动上下翻转（cos(angle) < -1e-12 才翻，正上/正下不误翻）",
+      "内置手枪/步枪/霰弹枪/双管机炮/法杖 5 套武器模板，支持 register_weapon 登记自定义手位、多枪口、枪管偏角与后坐力",
+      "开火后坐力回缩与枪口火光状态：get_view 给出 recoil_px、当前枪口与 rest_muzzle，tick(dt) 衰减并发出 flash_ended",
+      "贴脸截取 near_clamp：枪口越过贴脸目标身前时，子弹出生点沿弹道截到目标身前 clearance 处，同时保留 bullet.muzzle 原枪口",
+      "多枪管交替出膛、霰弹扇形多弹丸共用枪口、beam 光束/火焰起点与枪口一致",
+      "配置校验失败返回 {ok:false, reason} 且零副作用；snapshot 可 JSON 序列化，drain_events 按批返回事件"
+    ],
+    "states": [
+      "flash（开火火光计时：{t, duration, color}，tick 递减归零清空）",
+      "actor.aim_angle（瞄准角：set_aim / fire turn:true 更新）"
+    ],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "register_weapon"
+      },
+      {
+        "name": "get_weapon"
+      },
+      {
+        "name": "list_weapons"
+      },
+      {
+        "name": "remove_weapon"
+      },
+      {
+        "name": "set_actor"
+      },
+      {
+        "name": "move_actor"
+      },
+      {
+        "name": "set_facing"
+      },
+      {
+        "name": "set_aim"
+      },
+      {
+        "name": "equip"
+      },
+      {
+        "name": "muzzle_world"
+      },
+      {
+        "name": "fire"
+      },
+      {
+        "name": "beam"
+      },
+      {
+        "name": "tick"
+      },
+      {
+        "name": "get_view"
+      },
+      {
+        "name": "snapshot"
+      },
+      {
+        "name": "reset"
+      },
+      {
+        "name": "drain_events"
+      }
+    ],
+    "events": [
+      {
+        "name": "weapon_registered"
+      },
+      {
+        "name": "weapon_removed"
+      },
+      {
+        "name": "actor_set"
+      },
+      {
+        "name": "aim_changed"
+      },
+      {
+        "name": "equip"
+      },
+      {
+        "name": "flash_started"
+      },
+      {
+        "name": "fire"
+      },
+      {
+        "name": "flash_ended"
+      }
+    ],
+    "data_model": {
+      "state": "内存状态对象；JSON 可序列化，不依赖 DOM 与外部存储",
+      "actor": "{id, x, y, facing(±1), aim_angle, weapon_id, flash}",
+      "weapon": "{id, name, hand:{x,y}, muzzles:[{x,y,angle_deg}], flip_y_left, recoil, flash_duration, flash_color, pellets, spread_deg, bullet_speed, bullet_radius}",
+      "bullet": "{index, barrel, x, y, angle, angle_deg, vx, vy, clamped, muzzle}",
+      "view": "{actor_id, weapon_id, hand, angle, flip_y, recoil_px, muzzle, rest_muzzle, flash, barrels}"
+    }
+  },
+  "config": {
+    "defaults": {
+      "flash_duration": 0.07,
+      "bullet_radius": 4,
+      "near_clamp_clearance": 4
+    },
+    "units": {
+      "hand / muzzles / recoil / bullet_radius": "像素（px）",
+      "angle": "弧度（rad）／angle_deg: 度（°）",
+      "dt / flash.t / flash_duration": "秒（s）",
+      "bullet_speed": "px/s"
+    },
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM056/standard/web/gm056_muzzle_sync_core.js",
+      "exports": [
+        "MuzzleSync",
+        "createMuzzleSync",
+        "defaultWeapons"
+      ],
+      "from_modules": [
+        "local:暗潮地牢/M036",
+        "local:暗潮试炼/M077"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Node v22 单测 30/30 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM056/standard/python/main.py",
+      "exports": [
+        "MuzzleSync",
+        "create_muzzle_sync",
+        "default_weapons"
+      ],
+      "from_modules": [
+        "local:暗潮地牢/M036",
+        "local:暗潮试炼/M077"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Python 3.13 unittest 30/30 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM056/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "local:暗潮地牢/M036",
+        "local:暗潮试炼/M077"
+      ],
+      "storage": "无（纯演示页，内存状态）",
+      "tested": "2026-12-23 无头 Edge 探针 20/20 断言通过、0 控制台报错"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M036",
+      "code": "M036",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/render/weaponArt.js",
+      "language": "JavaScript / HTML",
+      "storage": "game-library/暗潮地牢/game1-master/src/render/weaponArt.js",
+      "fit": "reference",
+      "implemented": [
+        "参考武器外观绘制的 TIP 枪口长度表与枪口火光锚点（drawWeaponFx 画在枪口偏移处）：把每把武器的手位、枪口局部坐标、枪管偏角收进同一张 muzzles[] 表，渲染与出膛共用一份几何。"
+      ],
+      "took": "从 G001 拆出「武器外观绘制」，本轮作为 GM056 的参考来源归并。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M077",
+      "code": "M077",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/render/weaponArt.js",
+      "language": "JavaScript / HTML",
+      "storage": "game-library/暗潮试炼/src/render/weaponArt.js",
+      "fit": "reference",
+      "implemented": [
+        "参考同源的武器外观绘制与握把/枪口锚点组织方式，验证手位镜像翻转与枪口偏移在不同游戏里可复用为同一套数据表。"
+      ],
+      "took": "从 G002 拆出「武器外观绘制」，本轮作为 GM056 的参考来源归并。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "只维护枪口几何与开火表现状态，不含精灵图手位/枪口的自动识别；hand 与 muzzles[] 由接入方按自己的美术模型提供。",
+    "不含命中判定、伤害、冷却、弹药与输入映射：分别归 GM022 / GM007 / 武器系统 / 输入层。",
+    "不做抛物线、追踪弹转向、反弹与 3D 第一人称（分别归投射物运动层与 GM048）。"
+  ],
+  "created_at": 1798029719285,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM056",
+    "manifest": "GM056/module.json",
+    "module_id": "generic:muzzle-sync",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM056/standard/python/main.py",
+      "ui": "GM056/standard/web/index.html"
+    },
+    "tests": "GM056/tests/test_muzzle_sync.py",
+    "tested": {
+      "python_unittest": "30/30",
+      "node_js_core": "30/30",
+      "manifest_gate": "ModulePackageManager.validate_manifest(GM056) errors=[]"
+    },
+    "status": "verified"
+  }
+}

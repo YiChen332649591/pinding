@@ -1,0 +1,49 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:i18n-text",
+  "name": "GM028 中英文文案表",
+  "version": "1.1.0",
+  "description": "GM028 中英文文案表 v2.0 标准包 1.1.0：提供 i18n.text 接口（registerText / registerBatch / getText / t / setLanguage / toggleLanguage / restoreLanguage / persistLanguage / onChange / bindDom / applyDom / mountSwitcher / exportTexts），覆盖游戏内中英双语文案表、运行中切换并即时刷新 DOM、语言记忆持久化、缺失回退与占位符替换；含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "数据配置",
+    "UI交互"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM028",
+    "module_code": "GM028",
+    "rel": "通用模块/GM028",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "i18n.text"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm028_i18n_text_core.js",
+    "standard/web/index.html",
+    "tests/test_i18n_text.py",
+    "tests/test_i18n_text_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

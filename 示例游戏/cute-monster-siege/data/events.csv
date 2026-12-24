@@ -1,0 +1,8 @@
+﻿id,source_id,name,kind,weight,spawn_from_sec,max_per_run,lifetime_sec,summary,source_file,备注
+G001:event:merchant,merchant,旅行商人,event,26,55,9,50,w=26 · from=55s · max=9 · life=50s,src/game/events.js,随机事件「旅行商人」：触发权重 26，最早第 55 秒出现，每局最多 9 次，出现后持续 50 秒。
+G001:event:affixShop,affixShop,词条商人,event,22,90,8,50,w=22 · from=90s · max=8 · life=50s,src/game/events.js,随机事件「词条商人」：触发权重 22，最早第 90 秒出现，每局最多 8 次，出现后持续 50 秒。
+G001:event:goblin,goblin,宝箱怪,event,13,40,6,16,w=13 · from=40s · max=6 · life=16s,src/game/events.js,随机事件「宝箱怪」：触发权重 13，最早第 40 秒出现，每局最多 6 次，出现后持续 16 秒。
+G001:event:altar,altar,战意祭坛,event,11,70,5,40,w=11 · from=70s · max=5 · life=40s,src/game/events.js,随机事件「战意祭坛」：触发权重 11，最早第 70 秒出现，每局最多 5 次，出现后持续 40 秒。
+G001:event:chaos,chaos,混沌商人,event,12,150,4,45,w=12 · from=150s · max=4 · life=45s,src/game/events.js,随机事件「混沌商人」：触发权重 12，最早第 150 秒出现，每局最多 4 次，出现后持续 45 秒。
+G001:event:wizard,wizard,秘法试炼,event,8,170,2,45,w=8 · from=170s · max=2 · life=45s,src/game/events.js,随机事件「秘法试炼」：触发权重 8，最早第 170 秒出现，每局最多 2 次，出现后持续 45 秒。
+G001:event:meteor,meteor,陨星坠落,event,7,200,2,120,w=7 · from=200s · max=2 · life=120s,src/game/events.js,随机事件「陨星坠落」：触发权重 7，最早第 200 秒出现，每局最多 2 次，出现后持续 120 秒。

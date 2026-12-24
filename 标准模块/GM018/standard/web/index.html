@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM018 角色美术表现 · 角色与怪物素材绑定及帧动画演示</title>
+<style>
+  :root {
+    --bg: #080d18;
+    --panel: #0f1728;
+    --panel-2: #131d33;
+    --line: #233250;
+    --line-soft: #1a2740;
+    --text: #e8eefc;
+    --muted: #8ea0c2;
+    --dim: #5f7192;
+    --cyan: #46d9ff;
+    --mint: #4be3b0;
+    --amber: #ffc857;
+    --violet: #b898ff;
+    --rose: #ff7d9a;
+    --red: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(1100px 620px at 15% -10%, #15233f 0%, var(--bg) 62%); color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+  body { padding: 18px 22px 26px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .42; }
+  .app { max-width: 1500px; margin: 0 auto; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(145deg, #1d3357, #0c1629); border: 1px solid #2d4a77; display: grid; place-items: center; color: var(--cyan); font-size: 21px; box-shadow: 0 0 24px rgba(70,217,255,.14); }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: .4px; font-weight: 650; }
+  .brand .sub { margin-top: 4px; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: #0d1525; color: var(--muted); padding: 2px 8px; border-radius: 999px; font-size: 11px; line-height: 18px; white-space: nowrap; }
+  .chip.cyan { color: var(--cyan); border-color: rgba(70,217,255,.35); background: rgba(70,217,255,.07); }
+  .chip.mint { color: var(--mint); border-color: rgba(75,227,176,.35); background: rgba(75,227,176,.07); }
+  .chip.amber { color: var(--amber); border-color: rgba(255,200,87,.35); background: rgba(255,200,87,.07); }
+  .chip.rose { color: #ffafc0; border-color: rgba(255,125,154,.32); background: rgba(255,125,154,.07); }
+  .top-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-pill { min-width: 88px; padding: 6px 11px; border: 1px solid var(--line-soft); background: rgba(15,23,40,.85); border-radius: 10px; }
+  .stat-pill .k { font-size: 10px; color: var(--dim); letter-spacing: .7px; text-transform: uppercase; }
+  .stat-pill .v { font-size: 13px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; color: #dce7fb; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 14px; align-items: start; }
+  @media (max-width: 1120px) { .layout { grid-template-columns: 1fr; } }
+
+  .stage-card { background: linear-gradient(180deg, #0f182a, #0b1322); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  .stage-chrome { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 13px; border-bottom: 1px solid var(--line-soft); background: rgba(9,15,27,.75); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .dots { display: inline-flex; gap: 5px; margin-right: 8px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #2b3d5d; }
+  .dots i:first-child { background: #ff6b6b88; } .dots i:nth-child(2) { background: #ffc85788; } .dots i:nth-child(3) { background: #4be3b088; }
+  .stage-chrome .right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .canvas-wrap { position: relative; background: #07101d; line-height: 0; }
+  canvas#scene { width: 100%; aspect-ratio: 960 / 600; height: auto; display: block; cursor: pointer; touch-action: manipulation; }
+  canvas#scene:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+
+  .controlbar { display: flex; flex-direction: column; gap: 9px; padding: 11px 13px; border-top: 1px solid var(--line-soft); background: rgba(9,15,27,.7); }
+  .control-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row-label { font-size: 11px; color: var(--dim); min-width: 54px; letter-spacing: .4px; }
+  .seg { display: inline-flex; background: #091120; border: 1px solid var(--line-soft); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 12px; color: var(--muted); transition: .15s ease; white-space: nowrap; }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: linear-gradient(180deg, #1d3b63, #15304f); color: #dff6ff; box-shadow: inset 0 0 0 1px rgba(70,217,255,.25); }
+  .btn { border: 1px solid var(--line); background: #101b2f; color: #d6e2f7; border-radius: 9px; padding: 7px 11px; font-size: 12px; transition: .15s ease; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: #3c5d8f; background: #14233c; }
+  .btn.primary { border-color: rgba(70,217,255,.45); background: linear-gradient(180deg, #194469, #123351); color: #e9fbff; }
+  .btn.danger { border-color: rgba(255,125,154,.4); color: #ffc4d1; background: rgba(255,125,154,.08); }
+  .btn.toggle-on { border-color: rgba(75,227,176,.45); color: #bff7e5; background: rgba(75,227,176,.08); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .control-row .spacer { flex: 1 1 8px; }
+  .action-msg { margin-left: auto; font-size: 11.5px; color: var(--muted); font-family: "Cascadia Code", Consolas, monospace; min-height: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .action-msg.ok { color: var(--mint); } .action-msg.err { color: #ff9fb3; } .action-msg.warn { color: var(--amber); }
+  .footnote { color: var(--dim); font-size: 11px; padding: 10px 14px 12px; line-height: 1.7; border-top: 1px dashed var(--line-soft); background: rgba(7,12,22,.35); }
+  .footnote b { color: var(--muted); font-weight: 600; }
+  .footnote code { color: #a8c3e8; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px; }
+
+  .inspector { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: linear-gradient(180deg, #101a2d, #0c1525); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); min-width: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .kv .item { background: rgba(8,14,26,.55); border: 1px solid var(--line-soft); border-radius: 9px; padding: 7px 9px; min-width: 0; }
+  .kv .k { font-size: 10px; color: var(--dim); letter-spacing: .4px; }
+  .kv .v { margin-top: 2px; font-size: 12px; color: #dbe7fb; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kv .v.mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 11.5px; }
+  .kv .v.ok { color: var(--mint); } .kv .v.warn { color: var(--amber); } .kv .v.err { color: #ffafc0; }
+  .kv .wide { grid-column: 1 / -1; }
+  .actor-list { display: flex; flex-direction: column; gap: 6px; }
+  .actor-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line-soft); background: rgba(8,14,26,.42); border-radius: 9px; padding: 7px 9px; cursor: pointer; transition: .15s ease; text-align: left; width: 100%; }
+  .actor-row:hover { border-color: #34527e; background: rgba(17,29,49,.75); }
+  .actor-row.selected { border-color: rgba(70,217,255,.5); background: rgba(70,217,255,.07); }
+  .actor-row .name { font-size: 12px; color: #dfe9fb; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .actor-row .meta { margin-top: 2px; font-size: 10.5px; color: var(--dim); font-family: Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actor-row .badge { font-size: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; color: var(--muted); white-space: nowrap; }
+  .actor-row .badge.live { color: var(--mint); border-color: rgba(75,227,176,.32); }
+  .actor-row .badge.fallback { color: var(--amber); border-color: rgba(255,200,87,.32); }
+  .actor-row .badge.dead { color: #ffafc0; border-color: rgba(255,125,154,.32); }
+  .event-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow: auto; }
+  .event-list li { display: grid; grid-template-columns: 38px 1fr; gap: 7px; align-items: baseline; font-size: 11.5px; padding: 4px 7px; border-left: 2px solid #2d466f; background: rgba(8,14,26,.42); border-radius: 0 6px 6px 0; color: #c3d2ea; }
+  .event-list li .seq { color: var(--dim); font-family: Consolas, monospace; font-size: 10.5px; }
+  .event-list li .etype { color: var(--cyan); font-family: Consolas, monospace; font-size: 11px; }
+  .event-list li .epayload { color: var(--dim); font-size: 10.5px; display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .event-list .empty { color: var(--dim); font-size: 11.5px; padding: 5px 0; display: block; background: transparent; border: 0; }
+  .jsonbox { margin: 0; padding: 9px 10px; max-height: 220px; overflow: auto; background: #070d18; border: 1px solid var(--line-soft); border-radius: 9px; color: #9fb6d8; font-family: "Cascadia Code", Consolas, monospace; font-size: 10.5px; line-height: 1.55; white-space: pre; }
+  .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .mini-stat { border: 1px solid var(--line-soft); background: rgba(8,14,26,.42); border-radius: 8px; padding: 6px 8px; }
+  .mini-stat .k { font-size: 9.5px; color: var(--dim); letter-spacing: .4px; }
+  .mini-stat .v { font-size: 12px; color: #dce7fb; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; } ::-webkit-scrollbar-thumb { background: #243654; border-radius: 99px; } ::-webkit-scrollbar-track { background: transparent; }
+  @media (max-width: 560px) {
+    body { padding: 12px 10px 20px; }
+    .brand h1 { font-size: 17px; }
+    .kv { grid-template-columns: 1fr; }
+    .row-label { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>GM018 · 角色美术表现 <span style="color:var(--dim);font-weight:400;font-size:13px;">角色与怪物素材绑定及帧动画通用模板</span></h1>
+        <div class="sub">
+          <span class="chip cyan">generic:actor-art</span>
+          <span class="chip mint">v0.1.0 · P0</span>
+          <span class="chip">IF-057 actor.art</span>
+          <span class="chip">IF-058 actor.art.view</span>
+          <span class="chip amber">Canvas 宿主绘制参考</span>
+        </div>
+      </div>
+    </div>
+    <div class="top-stats">
+      <div class="stat-pill"><div class="k">revision</div><div class="v" id="pillRev">0</div></div>
+      <div class="stat-pill"><div class="k">bound actors</div><div class="v" id="pillBound">0</div></div>
+      <div class="stat-pill"><div class="k">playing</div><div class="v" id="pillPlaying">0</div></div>
+      <div class="stat-pill"><div class="k">events pending</div><div class="v" id="pillEvents">0</div></div>
+      <div class="stat-pill"><div class="k">素材加载</div><div class="v" id="pillImages">0 / 3</div></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-card">
+      <div class="stage-chrome">
+        <div><span class="dots"><i></i><i></i><i></i></span>Canvas 960 × 600 · 世界坐标 x→右 / y→下 · 宿主按 DrawItem 绘制</div>
+        <div class="right">
+          <span class="chip cyan">剑士真实精灵表</span>
+          <span class="chip">骷髅 / 精英真实贴图</span>
+          <span class="chip amber">占位 / 缺素材回退</span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="scene" width="960" height="600" tabindex="0" aria-label="GM018 角色美术表现演示画布"></canvas>
+      </div>
+      <div class="controlbar">
+        <div class="control-row">
+          <span class="row-label">当前角色</span>
+          <div class="seg" id="actorSeg" role="group" aria-label="选择角色">
+            <button data-actor="hero" class="active">剑士 hero</button>
+            <button data-actor="skeleton">骷髅 skeleton</button>
+            <button data-actor="elite">精英骷髅 elite</button>
+            <button data-actor="placeholder">占位 P</button>
+            <button data-actor="broken">缺素材兜底</button>
+          </div>
+        </div>
+        <div class="control-row">
+          <span class="row-label">状态切换</span>
+          <div class="seg" id="stateSeg" role="group" aria-label="状态切换">
+            <button data-state="idle">idle 待机</button>
+            <button data-state="attack">attack 攻击</button>
+            <button data-state="hit">hit 受击</button>
+            <button data-state="dead">dead 倒地</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn danger" id="btnFlash">✦ 受击闪白</button>
+          <button class="btn" id="btnFlip">⇋ 水平翻转</button>
+          <button class="btn" id="btnRevive">↺ 强制复活</button>
+        </div>
+        <div class="control-row">
+          <span class="row-label">全局运行</span>
+          <button class="btn primary" id="btnPause">⏸ 暂停全部</button>
+          <button class="btn" id="btnSpeed">速度 1.0×</button>
+          <button class="btn ghost" id="btnReset">⟲ 重置全部</button>
+          <span class="action-msg" id="actionMsg">就绪：点击按钮切换状态，或点画布中的角色选中</span>
+        </div>
+      </div>
+      <div class="footnote">
+        <b>操作：</b>选角色 → 切 <code>idle / attack / hit / dead</code>；剑士 <b>attack</b> 为 6 帧真实动画（第 4 帧发 <code>attack_hit_frame</code>），<b>hit</b> 为 4 帧受击，<b>dead</b> 停在末帧；<b>dead</b> 后非强制切换会被 <code>actor_dead</code> 拦截，可用「强制复活」或「重置全部」。<b>攻速/受击/倒地</b> 均走 GM018 状态机，<code>transition_rejected</code> 等失败结果会显示在操作提示与事件流里。
+      </div>
+    </section>
+
+    <aside class="inspector">
+      <section class="card">
+        <h2>选中角色状态 <span class="chip cyan" id="tagMode">GM018 view</span></h2>
+        <div class="kv">
+          <div class="item"><div class="k">actor_id</div><div class="v mono" id="stActor">—</div></div>
+          <div class="item"><div class="k">appearance_id</div><div class="v mono" id="stAppearance">—</div></div>
+          <div class="item"><div class="k">state / clip</div><div class="v mono" id="stState">—</div></div>
+          <div class="item"><div class="k">frame / elapsed</div><div class="v mono" id="stFrame">—</div></div>
+          <div class="item"><div class="k">paused / speed</div><div class="v mono" id="stPaused">—</div></div>
+          <div class="item"><div class="k">flash</div><div class="v mono" id="stFlash">—</div></div>
+          <div class="item"><div class="k">fallback_reason</div><div class="v mono" id="stFallback">—</div></div>
+          <div class="item"><div class="k">loop / finished</div><div class="v mono" id="stLoop">—</div></div>
+          <div class="item wide"><div class="k">draw rect（source → dest / offset）</div><div class="v mono" id="stRect">—</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>角色绑定列表 <span class="chip" id="tagActors">0 actors</span></h2>
+        <div class="actor-list" id="actorList"></div>
+      </section>
+
+      <section class="card">
+        <h2>事件流 <span class="chip" id="tagSeq">seq 0</span></h2>
+        <ul class="event-list" id="eventList"><li class="empty">暂无事件</li></ul>
+      </section>
+
+      <section class="card">
+        <h2>DrawItem 快照 <span class="chip">get_draw_list()</span></h2>
+        <pre class="jsonbox" id="drawJson">—</pre>
+      </section>
+
+      <section class="card">
+        <h2>模块摘要 <span class="chip mint">summary</span></h2>
+        <div class="mini-stats" id="summaryGrid"></div>
+        <pre class="jsonbox" id="summaryJson" style="margin-top:8px;max-height:150px;">—</pre>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="gm018_actor_art_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.GM018Core;
+  if (!C) { document.getElementById("actionMsg").textContent = "核心脚本加载失败"; return; }
+
+  var BASE = "../../../../../../素材库/开源UI/superpowers-asset-packs/";
+  var IMAGE_SOURCES = {
+    hero_sheet: BASE + "rpg-battle-system/char/warrior2/sprite-sheet-183-123.png",
+    skeleton_png: BASE + "medieval-fantasy/monsters/skeleton.png",
+    king_skeleton_png: BASE + "medieval-fantasy/monsters/king skeleton.png"
+  };
+  var HOST_SIMULATED_MISSING = { missing_sheet: true };
+  var IMAGE_STATUS = {};   // asset_id -> loading | loaded | error | simulated_missing
+  var IMAGES = {};
+
+  function loadImages() {
+    Object.keys(IMAGE_SOURCES).forEach(function (id) {
+      IMAGE_STATUS[id] = "loading";
+      var img = new Image();
+      img.onload = function () {
+        IMAGE_STATUS[id] = "loaded"; IMAGES[id] = img;
+        try { renderCanvas(performance.now()); refreshPanels(); } catch (e) { window.__GM018Demo.errorCount += 1; }
+      };
+      img.onerror = function () { IMAGE_STATUS[id] = "error"; IMAGES[id] = null; };
+      img.src = IMAGE_SOURCES[id];
+      IMAGES[id] = img;
+    });
+    IMAGE_STATUS.missing_sheet = "simulated_missing";
+  }
+  loadImages();
+
+  var ACTOR_CONFIG = {
+    hero: {
+      name: "剑士", x: 230, y: 500, appearance_id: "hero_swordsman",
+      kind: "player", title: "hero_swordsman"
+    },
+    skeleton: {
+      name: "骷髅兵", x: 458, y: 392, appearance_id: "skeleton",
+      kind: "enemy", title: "skeleton"
+    },
+    elite: {
+      name: "精英骷髅", x: 690, y: 412, appearance_id: "skeleton_elite",
+      kind: "enemy", title: "skeleton_elite"
+    },
+    placeholder: {
+      name: "占位 P", x: 128, y: 232, appearance_id: null,
+      placeholder: { shape: "circle", radius: 18, fill: "#2b7de9", stroke: "#a9d4ff", label: "P", label_color: "#ffffff", opacity: 1 },
+      title: "placeholder_binding"
+    },
+    broken: {
+      name: "缺素材兜底", x: 832, y: 520, appearance_id: "broken_hero",
+      kind: "enemy", title: "missing_asset"
+    }
+  };
+  var ACTOR_ORDER = ["hero", "skeleton", "elite", "placeholder", "broken"];
+  var BASE_STATE_PRIORITY = { idle: 0, attack: 20, hit: 30, dead: 100 };
+
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var off = document.createElement("canvas");
+  var octx = off.getContext("2d");
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(960 * DPR);
+  canvas.height = Math.round(600 * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  off.width = 420; off.height = 320;
+
+  var art = null;
+  var selectedActor = "hero";
+  var pausedAll = false;
+  var speedIndex = 0;
+  var SPEEDS = [1, 0.5, 2, 0.25];
+  var eventLog = [];
+  var eventSeq = 0;
+  var framesRendered = 0;
+  var renderCount = 0;
+  var hostFallbackCount = 0;
+  var lastAction = "init";
+  var lastActionResult = "ok";
+  var tickCountAtStart = 0;
+
+  function eventSummary(ev) {
+    var p = ev.payload || {};
+    if (ev.type === "actor_bound") return "appearance=" + (p.appearance_id || "null(placeholder)") + " rebound=" + p.rebound;
+    if (ev.type === "actor_unbound") return "appearance=" + p.appearance_id;
+    if (ev.type === "state_changed") return (p.from_state || "null") + " → " + p.to_state + " (" + p.reason + ")";
+    if (ev.type === "clip_started") return "state=" + p.state + " clip=" + p.clip_id + (p.restart ? " restart" : "");
+    if (ev.type === "frame_event") return "frame " + p.frame_index + " · " + p.name + " " + JSON.stringify(p.payload || {});
+    if (ev.type === "clip_finished") return "loop_mode=" + p.loop_mode + " next=" + p.next_state;
+    if (ev.type === "clip_looped") return "loop_count=" + p.loop_count;
+    return JSON.stringify(p);
+  }
+  function collectEvents() {
+    if (!art) return;
+    var evs = art.drain_events();
+    if (!evs.length) return;
+    evs.forEach(function (ev) {
+      eventSeq += 1;
+      eventLog.unshift({ seq: eventSeq, type: ev.type, actor_id: ev.actor_id, summary: eventSummary(ev), revision: ev.revision });
+    });
+    if (eventLog.length > 60) eventLog.length = 60;
+  }
+
+  function buildArt() {
+    var a = C.createActorArt({ max_events: 512 });
+    a.register_asset({ id: "hero_sheet", src: IMAGE_SOURCES.hero_sheet, width: 1092, height: 615, tags: ["player", "cc0"] });
+    a.register_asset({ id: "skeleton_png", src: IMAGE_SOURCES.skeleton_png, width: 13, height: 11, tags: ["enemy", "cc0"] });
+    a.register_asset({ id: "king_skeleton_png", src: IMAGE_SOURCES.king_skeleton_png, width: 32, height: 25, tags: ["enemy", "elite", "cc0"] });
+    a.register_asset({ id: "missing_sheet", src: "assets/not_found_hero.png", width: 182, height: 123, tags: ["host-missing-demo"] });
+
+    function frame(x, y) { return { x: x, y: y, width: 182, height: 123 }; }
+    a.register_appearance({
+      id: "hero_swordsman", name: "剑士（warrior2 精灵表）", kind: "player",
+      draw_size: { width: 146, height: 98 }, anchor: { x: 0.5, y: 0.95 },
+      fallback: { shape: "circle", radius: 18, fill: "#2b7de9", stroke: "#a9d4ff", label: "P", label_color: "#ffffff", opacity: 1 },
+      clips: {
+        idle: {
+          asset_id: "hero_sheet",
+          grid: { frame_width: 182, frame_height: 123, columns: 6, rows: 5, start: 0, count: 6 },
+          fps: 8, loop_mode: "loop", priority: 0, interruptible: true
+        },
+        attack: {
+          asset_id: "hero_sheet",
+          grid: { frame_width: 182, frame_height: 123, columns: 6, rows: 5, start: 6, count: 6 },
+          fps: 12, loop_mode: "once_return", next_state: "idle", priority: 20, interruptible: false,
+          events: [{ frame: 3, name: "attack_hit_frame", payload: { power: 1, source: "gm018_demo" } }]
+        },
+        hit: {
+          asset_id: "hero_sheet",
+          frames: [frame(546, 369), frame(728, 369), frame(910, 369), frame(0, 492)],
+          fps: 10, loop_mode: "once_return", next_state: "idle", priority: 30, interruptible: true,
+          events: [{ frame: 0, name: "hit_impact", payload: { flash: true } }]
+        },
+        dead: {
+          asset_id: "hero_sheet",
+          frames: [frame(728, 369), frame(910, 369), frame(0, 492)],
+          fps: 6, loop_mode: "once_hold", priority: 100, interruptible: false
+        }
+      },
+      states: {
+        idle: { clip_id: "idle", priority: 0, interruptible: true },
+        attack: { clip_id: "attack", priority: 20, interruptible: false },
+        hit: { clip_id: "hit", priority: 30, interruptible: true },
+        dead: { clip_id: "dead", priority: 100, interruptible: false, loop_mode: "once_hold" }
+      }
+    });
+
+    function singleMonster(id, name, assetId, drawW, drawH, fallback) {
+      a.register_appearance({
+        id: id, name: name, kind: "enemy",
+        draw_size: { width: drawW, height: drawH }, anchor: { x: 0.5, y: 0.95 },
+        fallback: fallback,
+        clips: {
+          idle: { asset_id: assetId, single: true, fps: 4, loop_mode: "loop", priority: 0, interruptible: true },
+          attack: { asset_id: assetId, single: true, fps: 3, loop_mode: "once_return", next_state: "idle", priority: 20, interruptible: false },
+          hit: { asset_id: assetId, single: true, fps: 7, loop_mode: "once_return", next_state: "idle", priority: 30, interruptible: true },
+          dead: { asset_id: assetId, single: true, fps: 2, loop_mode: "once_hold", priority: 100, interruptible: false }
+        },
+        states: {
+          idle: { clip_id: "idle", priority: 0, interruptible: true },
+          attack: { clip_id: "attack", priority: 20, interruptible: false },
+          hit: { clip_id: "hit", priority: 30, interruptible: true },
+          dead: { clip_id: "dead", priority: 100, interruptible: false, loop_mode: "once_hold" }
+        }
+      });
+    }
+    singleMonster("skeleton", "骷髅兵（skeleton.png）", "skeleton_png", 65, 55,
+      { shape: "circle", radius: 15, fill: "#a63a3a", stroke: "#ffb3b3", label: "E", label_color: "#ffffff", opacity: 1 });
+    singleMonster("skeleton_elite", "精英骷髅（king skeleton.png）", "king_skeleton_png", 96, 75,
+      { shape: "circle", radius: 20, fill: "#8a1f1f", stroke: "#ffd166", label: "E", label_color: "#ffffff", opacity: 1 });
+
+    a.register_appearance({
+      id: "broken_hero", name: "缺素材兜底（宿主加载失败）", kind: "enemy",
+      draw_size: { width: 110, height: 74 }, anchor: { x: 0.5, y: 0.95 },
+      fallback: { shape: "circle", radius: 20, fill: "#a63a3a", stroke: "#ffb3b3", label: "!", label_color: "#ffffff", opacity: 1 },
+      clips: {
+        idle: { asset_id: "missing_sheet", single: true, fps: 4, loop_mode: "loop", priority: 0, interruptible: true },
+        attack: { asset_id: "missing_sheet", single: true, fps: 3, loop_mode: "once_return", next_state: "idle", priority: 20, interruptible: false },
+        hit: { asset_id: "missing_sheet", single: true, fps: 7, loop_mode: "once_return", next_state: "idle", priority: 30, interruptible: true },
+        dead: { asset_id: "missing_sheet", single: true, fps: 2, loop_mode: "once_hold", priority: 100, interruptible: false }
+      },
+      states: {
+        idle: { clip_id: "idle", priority: 0, interruptible: true },
+        attack: { clip_id: "attack", priority: 20, interruptible: false },
+        hit: { clip_id: "hit", priority: 30, interruptible: true },
+        dead: { clip_id: "dead", priority: 100, interruptible: false, loop_mode: "once_hold" }
+      }
+    });
+
+    ACTOR_ORDER.forEach(function (id) {
+      var cfg = ACTOR_CONFIG[id];
+      if (cfg.appearance_id === null) {
+        a.bind_actor({ actor_id: id, appearance_id: null, placeholder: cfg.placeholder });
+      } else {
+        a.bind_actor({ actor_id: id, appearance_id: cfg.appearance_id, initialState: "idle" });
+      }
+    });
+    return a;
+  }
+
+  function rebuild(resetLog) {
+    art = buildArt();
+    collectEvents();
+    if (resetLog) { eventLog = []; eventSeq = 0; }
+    pausedAll = false;
+    speedIndex = 0;
+    ACTOR_ORDER.forEach(function (id) {
+      art.set_speed(id, 1);
+    });
+    tickCountAtStart = art.tick_count;
+    updateButtons();
+  }
+
+  function syncProbe() {
+    var D = window.__GM018Demo;
+    if (!D) return;
+    D.art = art;
+    D.selectedActor = selectedActor;
+    D.pausedAll = pausedAll;
+    D.speed = SPEEDS[speedIndex];
+    D.framesRendered = framesRendered;
+    D.renderCount = renderCount;
+    D.hostFallbackCount = hostFallbackCount;
+    D.lastAction = lastAction;
+    D.lastActionResult = lastActionResult;
+    D.eventLog = eventLog;
+    D.imageStatus = IMAGE_STATUS;
+  }
+
+  function actOf(id) { return art.get_actor(id); }
+  function isPlaceholderActor(id) { var a = actOf(id); return !!(a && a.is_placeholder); }
+
+  function setAction(msg, kind) {
+    lastAction = msg;
+    lastActionResult = kind || "ok";
+    var el = document.getElementById("actionMsg");
+    el.textContent = msg;
+    el.className = "action-msg " + (kind || "ok");
+  }
+
+  function selectActor(id) {
+    if (!ACTOR_CONFIG[id]) return;
+    selectedActor = id;
+    updateButtons();
+    refreshPanels();
+  }
+
+  function applyState(state) {
+    var id = selectedActor;
+    if (isPlaceholderActor(id)) { setAction("拒绝 unknown_state：占位绑定没有状态机（placeholder）", "err"); return; }
+    var r = art.set_state(id, state);
+    if (r.ok) {
+      if (r.changed === false) setAction(id + " 已在 " + state + "（同状态 no-op；restart:true 才重播）", "warn");
+      else if (state === "dead") setAction(id + " → dead（终态 once_hold；非 force 不可切离）", "ok");
+      else setAction(id + " → " + state + (state === "attack" ? "（不可打断，priority 20）" : ""), "ok");
+    } else {
+      setAction("拒绝 " + r.error + "：" + state + (r.error === "transition_rejected" ? " 优先级不足且当前片段不可打断" : r.error === "actor_dead" ? " dead 为终态，请用强制复活" : ""), "err");
+    }
+    collectEvents();
+    updateButtons();
+    refreshPanels();
+  }
+
+  function triggerFlash() {
+    var id = selectedActor;
+    var r = art.trigger_flash(id, { color: "#ff5a5a", alpha: 0.9, duration: 0.28 });
+    if (r.ok) setAction(id + " trigger_flash：0.28s 线性衰减（不乘 speed）", "ok");
+    else setAction("拒绝 " + r.error, "err");
+    refreshPanels();
+  }
+  function toggleFlip() {
+    var id = selectedActor;
+    var a = actOf(id);
+    var r = art.set_transform(id, { flip_x: !a.flip_x });
+    if (r.ok) setAction(id + " flip_x = " + String(!a.flip_x), "ok");
+    refreshPanels();
+  }
+  function forceRevive() {
+    var id = selectedActor;
+    if (isPlaceholderActor(id)) { setAction("占位绑定无状态机：强制复活不适用", "warn"); return; }
+    var r = art.set_state(id, "idle", { force: true, restart: true });
+    if (r.ok) setAction(id + " 强制复活 → idle（force:true restart:true）", "ok");
+    else setAction("拒绝 " + r.error, "err");
+    collectEvents(); updateButtons(); refreshPanels();
+  }
+  function togglePause() {
+    pausedAll = !pausedAll;
+    ACTOR_ORDER.forEach(function (id) {
+      if (pausedAll) art.pause_actor(id); else art.resume_actor(id);
+    });
+    setAction(pausedAll ? "已暂停全部：片段与闪白计时冻结（paused=true）" : "已恢复全部：继续 tick(dt)", pausedAll ? "warn" : "ok");
+    updateButtons(); refreshPanels();
+  }
+  function cycleSpeed() {
+    speedIndex = (speedIndex + 1) % SPEEDS.length;
+    var sp = SPEEDS[speedIndex];
+    ACTOR_ORDER.forEach(function (id) {
+      if (!isPlaceholderActor(id)) art.set_speed(id, sp);
+    });
+    art.set_speed("placeholder", sp);
+    setAction("全部角色 speed = " + sp + "×（同状态 no-op 不改变 speed）", "ok");
+    updateButtons(); refreshPanels();
+  }
+  function resetAll() {
+    eventLog = [];
+    eventSeq = 0;
+    selectedActor = "hero";
+    rebuild(true);
+    setAction("已重置全部：重新登记资产 / 外观 / 绑定", "ok");
+    refreshPanels();
+  }
+
+  function updateButtons() {
+    if (!art) return;
+    var segs = document.querySelectorAll("#actorSeg button");
+    segs.forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-actor") === selectedActor); });
+    var cur = actOf(selectedActor);
+    var ph = !!(cur && cur.is_placeholder);
+    document.querySelectorAll("#stateSeg button").forEach(function (b) {
+      var st = b.getAttribute("data-state");
+      b.classList.toggle("active", !ph && cur && cur.state === st);
+      b.disabled = ph;
+    });
+    var btnPause = document.getElementById("btnPause");
+    btnPause.textContent = pausedAll ? "▶ 继续全部" : "⏸ 暂停全部";
+    btnPause.classList.toggle("toggle-on", pausedAll);
+    document.getElementById("btnSpeed").textContent = "速度 " + SPEEDS[speedIndex].toFixed(speedIndex === 3 ? 2 : 1) + "×";
+    document.getElementById("btnRevive").disabled = ph;
+  }
+
+  function parseColor(c, alphaFallback) {
+    if (typeof c === "string") {
+      return c;
+    }
+    if (c && typeof c === "object" && typeof c.r === "number") {
+      return "rgba(" + Math.round(c.r) + "," + Math.round(c.g || 0) + "," + Math.round(c.b || 0) + "," + alphaFallback + ")";
+    }
+    return "rgba(255,255,255," + alphaFallback + ")";
+  }
+  function hexToRgba(hex, alpha) {
+    if (typeof hex !== "string" || hex.charAt(0) !== "#") return parseColor(hex, alpha);
+    var h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h.slice(0, 6), 16);
+    if (isNaN(n)) return "rgba(255,255,255," + alpha + ")";
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+  }
+
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBackground(time) {
+    ctx.clearRect(0, 0, 960, 600);
+    var g = ctx.createLinearGradient(0, 0, 0, 600);
+    g.addColorStop(0, "#0a1324"); g.addColorStop(0.45, "#111a2b"); g.addColorStop(1, "#0a111e");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 600);
+
+    // 远景拱门 / 石柱剪影（宿主装饰，不归 GM018）
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = "#0d1628";
+    for (var i = 0; i < 6; i++) {
+      var px = 30 + i * 185;
+      ctx.fillRect(px, 74, 44, 118);
+      ctx.beginPath(); ctx.arc(px + 22, 74, 22, Math.PI, 0); ctx.fill();
+    }
+    ctx.fillStyle = "#0a1222";
+    ctx.beginPath(); ctx.moveTo(0, 190); ctx.lineTo(960, 190); ctx.lineTo(960, 220); ctx.lineTo(0, 220); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 火把光晕
+    var flick = 0.82 + Math.sin(time / 180) * 0.08 + Math.sin(time / 67) * 0.04;
+    [86, 874].forEach(function (tx) {
+      var rg = ctx.createRadialGradient(tx, 142, 2, tx, 142, 120);
+      rg.addColorStop(0, "rgba(255,183,86," + (0.30 * flick) + ")");
+      rg.addColorStop(1, "rgba(255,183,86,0)");
+      ctx.fillStyle = rg; ctx.fillRect(tx - 125, 20, 250, 250);
+      ctx.fillStyle = "rgba(255,206,124," + (0.85 * flick) + ")";
+      ctx.beginPath(); ctx.ellipse(tx, 140, 5, 10, 0, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 地板
+    var fg = ctx.createLinearGradient(0, 190, 0, 600);
+    fg.addColorStop(0, "#141d2d"); fg.addColorStop(0.5, "#192334"); fg.addColorStop(1, "#0d1522");
+    ctx.fillStyle = fg; ctx.fillRect(0, 190, 960, 410);
+
+    // 透视地砖
+    ctx.save();
+    ctx.strokeStyle = "rgba(86,116,165,.20)"; ctx.lineWidth = 1;
+    var vpX = 480, vpY = 190;
+    for (var bx = -180; bx <= 1140; bx += 95) {
+      ctx.beginPath(); ctx.moveTo(vpX + (bx - vpX) * 0.12, 196); ctx.lineTo(bx, 600); ctx.stroke();
+    }
+    for (var j = 1; j <= 8; j++) {
+      var yy = 196 + Math.pow(j / 8, 1.7) * 404;
+      ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(960, yy); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 六个石台
+    var pads = [
+      { x: 230, y: 500, rx: 98, ry: 26 },
+      { x: 458, y: 392, rx: 58, ry: 17 },
+      { x: 690, y: 412, rx: 78, ry: 21 },
+      { x: 128, y: 232, rx: 46, ry: 16 },
+      { x: 832, y: 520, rx: 60, ry: 18 }
+    ];
+    pads.forEach(function (p) {
+      var pg = ctx.createRadialGradient(p.x, p.y - 4, 4, p.x, p.y, p.rx);
+      pg.addColorStop(0, "rgba(72,104,152,.34)"); pg.addColorStop(1, "rgba(22,34,54,.05)");
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(110,150,210,.25)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+  }
+
+  function fallbackStyleFor(item) {
+    if (item.fallback) return item.fallback;
+    if (item.appearance_id && art) {
+      var app = art.get_appearance(item.appearance_id);
+      if (app && app.fallback) return app.fallback;
+    }
+    return null;
+  }
+
+  function drawFallbackItem(item, actor, reasonText, hostFallback) {
+    var st = fallbackStyleFor(item) || { shape: "circle", radius: 12, fill: "#8a94a6", stroke: null, label: "", label_color: "#fff", opacity: 1 };
+    var cx = actor.x, cy = actor.y;
+    ctx.save();
+    ctx.globalAlpha *= (item.opacity == null ? 1 : item.opacity);
+    if (st.shape === "rect") {
+      var w = st.width || 22, h = st.height || 22;
+      drawRoundRect(cx - w / 2, cy - h / 2, w, h, 4);
+    } else {
+      var r = st.radius || 11;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = st.fill || "#8a94a6"; ctx.fill();
+    if (st.stroke) { ctx.strokeStyle = st.stroke; ctx.lineWidth = 2; ctx.stroke(); }
+    if (item.flash) {
+      ctx.save(); ctx.globalAlpha *= item.flash.strength;
+      ctx.fillStyle = hexToRgba(item.flash.color, 1); ctx.fill();
+      ctx.restore();
+    }
+    var label = st.label == null ? "" : String(st.label);
+    if (label) {
+      var rad = st.shape === "rect" ? Math.min(st.height || 22, 28) : (st.radius || 11);
+      ctx.fillStyle = st.label_color || "#ffffff";
+      ctx.font = "700 " + Math.max(12, Math.round(rad * 0.95)) + "px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, cx, cy + 1);
+    }
+    ctx.restore();
+
+    // 宿主绘制诊断角标
+    ctx.save();
+    ctx.font = "600 10px Consolas, monospace";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var tag = hostFallback ? "缺素材回退" : "占位绑定";
+    var tw = ctx.measureText(tag).width + 14;
+    var ty = cy + (st.radius || st.height / 2 || 16) + 18;
+    ctx.fillStyle = hostFallback ? "rgba(120,40,40,.8)" : "rgba(28,58,96,.82)";
+    drawRoundRect(cx - tw / 2, ty - 9, tw, 18, 9); ctx.fill();
+    ctx.fillStyle = hostFallback ? "#ffd0d0" : "#c9e7ff";
+    ctx.fillText(tag, cx, ty);
+    ctx.restore();
+  }
+
+  function drawSpriteItem(item, actor, img) {
+    var rect = item.source_rect, size = item.dest_size;
+    var dx = actor.x + item.offset.x, dy = actor.y + item.offset.y;
+    var w = size.width, h = size.height;
+    ctx.save();
+    ctx.globalAlpha *= item.opacity;
+    ctx.translate(dx + w / 2, dy + h / 2);
+    ctx.scale(item.flip_x ? -1 : 1, item.flip_y ? -1 : 1);
+    var pixelArt = item.asset_id === "skeleton_png" || item.asset_id === "king_skeleton_png";
+    ctx.imageSmoothingEnabled = !pixelArt;
+    if (!item.tint && !item.flash) {
+      ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height, -w / 2, -h / 2, w, h);
+    } else {
+      var ow = Math.max(1, Math.round(w)), oh = Math.max(1, Math.round(h));
+      if (off.width < ow || off.height < oh) { off.width = Math.max(off.width, ow); off.height = Math.max(off.height, oh); }
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+      octx.globalAlpha = 1;
+      octx.globalCompositeOperation = "source-over";
+      octx.clearRect(0, 0, ow, oh);
+      octx.imageSmoothingEnabled = !pixelArt;
+      octx.drawImage(img, rect.x, rect.y, rect.width, rect.height, 0, 0, ow, oh);
+      if (item.tint) {
+        octx.globalCompositeOperation = "source-atop";
+        octx.fillStyle = parseColor(item.tint, 0.5);
+        octx.fillRect(0, 0, ow, oh);
+      }
+      if (item.flash) {
+        octx.globalCompositeOperation = "source-atop";
+        octx.fillStyle = hexToRgba(item.flash.color, item.flash.alpha);
+        octx.fillRect(0, 0, ow, oh);
+      }
+      octx.globalCompositeOperation = "source-over";
+      ctx.drawImage(off, 0, 0, ow, oh, -w / 2, -h / 2, w, h);
+    }
+    ctx.restore();
+  }
+
+  function actorDiagnostic(item) {
+    if (!item) return "";
+    if (item.fallback_reason) return item.fallback_reason;
+    if (item.asset_id) {
+      var st = IMAGE_STATUS[item.asset_id];
+      if (st && st !== "loaded") return st === "loading" ? "素材加载中" : "缺素材回退";
+    }
+    return "";
+  }
+
+  function renderCanvas(time) {
+    drawBackground(time);
+    if (!art) return;
+    var items = art.get_draw_list();
+    var byId = {};
+    items.forEach(function (it) { byId[it.actor_id] = it; });
+    // 宿主按世界 y 做层排序（GM018 不排序）
+    var drawOrder = ACTOR_ORDER.slice().sort(function (a, b) { return ACTOR_CONFIG[a].y - ACTOR_CONFIG[b].y; });
+    hostFallbackCount = 0;
+
+    drawOrder.forEach(function (id) {
+      var actorCfg = ACTOR_CONFIG[id];
+      var item = byId[id];
+      if (!item) return;
+      var ax = actorCfg.x, ay = actorCfg.y;
+
+      // 选中光圈
+      if (id === selectedActor) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(70,217,255,.9)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        if (item.offset && item.offset.x === 0 && item.dest_size === null) {
+          var rr = (item.fallback && item.fallback.radius ? item.fallback.radius : 20) + 10;
+          ctx.ellipse(ax, ay, rr, rr, 0, 0, Math.PI * 2);
+        } else if (item.source_rect) {
+          var w = item.dest_size.width, h = item.dest_size.height;
+          ctx.ellipse(ax, ay + 2, Math.max(34, w * 0.34), 12, 0, 0, Math.PI * 2);
+        } else {
+          ctx.ellipse(ax, ay + 4, 34, 12, 0, 0, Math.PI * 2);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+
+      var img = item.asset_id ? IMAGES[item.asset_id] : null;
+      var imgOk = !!(img && img.complete && img.naturalWidth > 0 && IMAGE_STATUS[item.asset_id] === "loaded");
+      var hostFallback = false;
+      if (item.visible) {
+        if (item.fallback || item.fallback_reason) {
+          drawFallbackItem(item, { x: ax, y: ay }, item.fallback_reason, false);
+        } else if (!imgOk) {
+          hostFallback = true;
+          hostFallbackCount += 1;
+          drawFallbackItem(item, { x: ax, y: ay }, "missing_asset", true);
+        } else {
+          drawSpriteItem(item, { x: ax, y: ay }, img);
+        }
+      }
+
+      // 宿主名牌 / 状态标签（不归 GM018）
+      var label = actorCfg.name;
+      var sub;
+      if (item.fallback_reason) sub = item.fallback_reason;
+      else if (hostFallback) sub = "missing_asset";
+      else if (item.state) sub = item.state + " · " + (item.frame_index + 1) + "帧";
+      else sub = "placeholder";
+      var topY = (item.dest_size ? ay + item.offset.y : ay - ((item.fallback && item.fallback.radius) || 20)) - 26;
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.font = "600 12px 'Segoe UI', 'Microsoft YaHei', sans-serif";
+      var labelW = Math.max(ctx.measureText(label).width, 46) + 18;
+      ctx.fillStyle = id === selectedActor ? "rgba(20,52,82,.86)" : "rgba(9,16,30,.72)";
+      drawRoundRect(ax - labelW / 2, topY - 20, labelW, 34, 8); ctx.fill();
+      ctx.strokeStyle = id === selectedActor ? "rgba(70,217,255,.45)" : "rgba(50,74,112,.55)";
+      ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = "#e6f0ff"; ctx.textBaseline = "middle";
+      ctx.fillText(label, ax, topY - 10);
+      ctx.font = "10px Consolas, monospace";
+      ctx.fillStyle = hostFallback ? "#ffb1b1" : (item.fallback_reason ? "#ffd27d" : "#8fb6df");
+      ctx.fillText(sub, ax, topY + 4);
+      ctx.restore();
+    });
+    renderCount += 1;
+  }
+
+  function frame(ts) {
+    var last = frame.lastTs || ts;
+    var dt = Math.min(Math.max((ts - last) / 1000, 0), 0.1);
+    frame.lastTs = ts;
+    if (art) {
+      art.tick(dt);
+      collectEvents();
+    }
+    try {
+      renderCanvas(ts);
+    } catch (e) {
+      window.__GM018Demo.errorCount += 1;
+      setAction("渲染异常：" + (e && e.message || e), "err");
+    }
+    framesRendered += 1;
+    if (!frame.lastPanel || ts - frame.lastPanel > 120) {
+      frame.lastPanel = ts;
+      refreshPanels();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; });
+  }
+
+  function refreshPanels() {
+    if (!art) return;
+    var view = art.get_view();
+    var sum = art.get_summary();
+    var items = art.get_draw_list();
+    var item = null;
+    for (var i = 0; i < items.length; i++) if (items[i].actor_id === selectedActor) { item = items[i]; break; }
+    var actorView = null;
+    for (var j = 0; j < view.actors.length; j++) if (view.actors[j].actor_id === selectedActor) { actorView = view.actors[j]; break; }
+    var cfg = ACTOR_CONFIG[selectedActor];
+
+    document.getElementById("pillRev").textContent = String(view.revision);
+    document.getElementById("pillBound").textContent = String(sum.bound_actors);
+    document.getElementById("pillPlaying").textContent = String(sum.playing_actors);
+    document.getElementById("pillEvents").textContent = String(sum.pending_event_count);
+    var loadedCount = Object.keys(IMAGE_SOURCES).filter(function (id) { return IMAGE_STATUS[id] === "loaded"; }).length;
+    document.getElementById("pillImages").textContent = loadedCount + " / " + Object.keys(IMAGE_SOURCES).length;
+
+    document.getElementById("stActor").textContent = selectedActor;
+    document.getElementById("stAppearance").textContent = (item && item.appearance_id) || "null（占位）";
+    document.getElementById("stState").textContent = item ? ((item.state || "—") + " / " + (item.clip_id || "—")) : "—";
+    document.getElementById("stFrame").textContent = actorView && actorView.frame_index != null && item && item.source_rect
+      ? (actorView.frame_index + " / elapsed " + actorView.frame_elapsed.toFixed(3) + "s")
+      : (item && item.fallback_reason ? item.fallback_reason : "—");
+    document.getElementById("stPaused").textContent = actorView ? (String(actorView.paused) + " / " + actorView.speed + "×") : "—";
+    document.getElementById("stFlash").textContent = actorView && actorView.flash
+      ? (actorView.flash.color + " α=" + actorView.flash.alpha.toFixed(2) + " s=" + actorView.flash.strength.toFixed(2))
+      : "无";
+    var diag = actorDiagnostic(item);
+    var fbEl = document.getElementById("stFallback");
+    fbEl.textContent = (item && item.fallback_reason) || (diag ? "宿主：" + diag : "无");
+    fbEl.className = "v mono" + (diag ? " warn" : "");
+    document.getElementById("stLoop").textContent = actorView ? ("loop " + actorView.loop_count + " / finished " + String(actorView.finished)) : "—";
+    var rectEl = document.getElementById("stRect");
+    if (item && item.source_rect && item.dest_size) {
+      rectEl.textContent = "src(" + [item.source_rect.x, item.source_rect.y, item.source_rect.width, item.source_rect.height].join(",") + ") → dest " + item.dest_size.width + "×" + item.dest_size.height + " · offset(" + item.offset.x.toFixed(1) + "," + item.offset.y.toFixed(1) + ")";
+    } else {
+      rectEl.textContent = item ? ("fallback " + (item.fallback ? item.fallback.shape : "—") + " · offset(0,0)") : "—";
+    }
+
+    // 角色绑定列表
+    document.getElementById("tagActors").textContent = sum.bound_actors + " actors";
+    var listEl = document.getElementById("actorList");
+    var html = "";
+    ACTOR_ORDER.forEach(function (id) {
+      var av = null, it = null;
+      for (var k = 0; k < view.actors.length; k++) if (view.actors[k].actor_id === id) { av = view.actors[k]; break; }
+      for (var m = 0; m < items.length; m++) if (items[m].actor_id === id) { it = items[m]; break; }
+      if (!av) return;
+      var d = actorDiagnostic(it);
+      var badge, badgeCls;
+      if (av.is_placeholder) { badge = "placeholder"; badgeCls = "fallback"; }
+      else if (d) { badge = d; badgeCls = d === "加载中" || d === "素材加载中" ? "fallback" : "fallback"; }
+      else if (av.state === "dead") { badge = "dead"; badgeCls = "dead"; }
+      else { badge = av.state || "—"; badgeCls = "live"; }
+      var meta = id + " · " + (it && it.appearance_id ? it.appearance_id : "null") + " · " + (av.state || "—") + (it && it.source_rect ? (" · f" + av.frame_index + "/" + (it.clip_id || "")) : "");
+      html += '<button type="button" class="actor-row' + (id === selectedActor ? " selected" : "") + '" data-select="' + id + '">'
+        + '<div><div class="name">' + esc(ACTOR_CONFIG[id].name) + ' <span style="color:var(--dim);font-weight:400;font-family:Consolas,monospace;font-size:10px;">' + id + '</span></div>'
+        + '<div class="meta">' + esc(meta) + '</div></div>'
+        + '<span class="badge ' + badgeCls + '">' + esc(badge) + '</span></button>';
+    });
+    listEl.innerHTML = html || '<div style="color:var(--dim);font-size:11px;">暂无角色</div>';
+    listEl.querySelectorAll("[data-select]").forEach(function (btn) {
+      btn.addEventListener("click", function () { selectActor(btn.getAttribute("data-select")); });
+    });
+
+    // 事件流
+    document.getElementById("tagSeq").textContent = "seq " + eventSeq;
+    var evEl = document.getElementById("eventList");
+    if (!eventLog.length) {
+      evEl.innerHTML = '<li class="empty">暂无事件，切换状态 / 攻击 / 受击后在此查看</li>';
+    } else {
+      evEl.innerHTML = eventLog.slice(0, 24).map(function (e) {
+        return '<li><span class="seq">#' + e.seq + '</span><div><span class="etype">' + esc(e.type) + '</span> <span style="color:var(--muted);">' + esc(e.actor_id || "") + '</span><span class="epayload">' + esc(e.summary) + '</span></div></li>';
+      }).join("");
+    }
+
+    document.getElementById("drawJson").textContent = item ? JSON.stringify(item, null, 2) : "—";
+    var grid = document.getElementById("summaryGrid");
+    var stats = [
+      ["assets", sum.registered_assets], ["appearances", sum.registered_appearances], ["bound", sum.bound_actors],
+      ["placeholder", sum.placeholder_actors], ["playing", sum.playing_actors], ["paused", sum.paused_actors],
+      ["finished", sum.finished_actors], ["dropped", sum.dropped_events], ["revision", sum.revision]
+    ];
+    grid.innerHTML = stats.map(function (kv) { return '<div class="mini-stat"><div class="k">' + kv[0] + '</div><div class="v">' + kv[1] + '</div></div>'; }).join("");
+    document.getElementById("summaryJson").textContent = JSON.stringify(sum, null, 2);
+    document.getElementById("tagMode").textContent = "tick " + art.tick_count + " · rev " + view.revision;
+    syncProbe();
+  }
+
+  // 交互绑定
+  document.querySelectorAll("#actorSeg button").forEach(function (b) {
+    b.addEventListener("click", function () { selectActor(b.getAttribute("data-actor")); });
+  });
+  document.querySelectorAll("#stateSeg button").forEach(function (b) {
+    b.addEventListener("click", function () { applyState(b.getAttribute("data-state")); });
+  });
+  document.getElementById("btnFlash").addEventListener("click", triggerFlash);
+  document.getElementById("btnFlip").addEventListener("click", toggleFlip);
+  document.getElementById("btnRevive").addEventListener("click", forceRevive);
+  document.getElementById("btnPause").addEventListener("click", togglePause);
+  document.getElementById("btnSpeed").addEventListener("click", cycleSpeed);
+  document.getElementById("btnReset").addEventListener("click", resetAll);
+
+  canvas.addEventListener("click", function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var wx = (ev.clientX - rect.left) / rect.width * 960;
+    var wy = (ev.clientY - rect.top) / rect.height * 600;
+    var best = null, bestDist = 1e9;
+    ACTOR_ORDER.forEach(function (id) {
+      var c = ACTOR_CONFIG[id];
+      var dx = wx - c.x, dy = wy - (c.y - 28);
+      var d = Math.sqrt(dx * dx + dy * dy * 0.55);
+      if (d < bestDist) { bestDist = d; best = id; }
+    });
+    if (best && bestDist < 95) {
+      selectActor(best);
+      setAction("画布选中：" + best + "（" + ACTOR_CONFIG[best].name + "）", "ok");
+    }
+  });
+  canvas.addEventListener("keydown", function (ev) {
+    var idx = ACTOR_ORDER.indexOf(selectedActor);
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      idx = (idx + (ev.key === "ArrowRight" ? 1 : -1) + ACTOR_ORDER.length) % ACTOR_ORDER.length;
+      selectActor(ACTOR_ORDER[idx]);
+    }
+  });
+
+  window.__GM018Demo = {
+    ready: true,
+    errorCount: 0,
+    selectedActor: selectedActor,
+    pausedAll: pausedAll,
+    speed: 1,
+    framesRendered: framesRendered,
+    renderCount: renderCount,
+    hostFallbackCount: hostFallbackCount,
+    lastAction: lastAction,
+    lastActionResult: lastActionResult,
+    imageStatus: IMAGE_STATUS,
+    eventLog: eventLog,
+    core: C,
+    art: art,
+    actors: ACTOR_ORDER,
+    actorPositions: ACTOR_CONFIG,
+    // 方法给无头验收与人工调试
+    getArt: function () { return art; },
+    getSelectedActor: function () { return selectedActor; },
+    getDrawList: function () { return art.get_draw_list(); },
+    getSelectedDraw: function () { return art.get_draw_list().filter(function (x) { return x.actor_id === selectedActor; })[0]; },
+    getView: function () { return art.get_view(); },
+    getSummary: function () { return art.get_summary(); },
+    selectActor: selectActor,
+    applyState: applyState,
+    triggerFlash: triggerFlash,
+    toggleFlip: toggleFlip,
+    forceRevive: forceRevive,
+    togglePause: togglePause,
+    cycleSpeed: cycleSpeed,
+    resetAll: resetAll,
+    step: function (dt) {
+      var r = art.tick(dt || 0);
+      collectEvents();
+      renderCanvas(performance.now());
+      refreshPanels();
+      return r;
+    },
+    renderNow: function () { renderCanvas(performance.now()); refreshPanels(); },
+    loadedImageCount: function () { return Object.keys(IMAGE_SOURCES).filter(function (id) { return IMAGE_STATUS[id] === "loaded"; }).length; },
+    status: function () {
+      return {
+        ready: true, selectedActor: selectedActor, pausedAll: pausedAll, speed: SPEEDS[speedIndex],
+        framesRendered: framesRendered, renderCount: renderCount, hostFallbackCount: hostFallbackCount,
+        lastAction: lastAction, lastActionResult: lastActionResult, imageStatus: Object.assign({}, IMAGE_STATUS),
+        loadedImages: this.loadedImageCount(), errorCount: this.errorCount, eventCount: eventLog.length
+      };
+    }
+  };
+
+  rebuild(true);
+  frame.lastTs = 0;
+  refreshPanels();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

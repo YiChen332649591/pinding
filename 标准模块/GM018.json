@@ -1,0 +1,327 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:actor-art",
+  "code": "GM018",
+  "name": "GM018 角色美术表现",
+  "category": "表现",
+  "role": "表现",
+  "tags": [
+    "渲染表现",
+    "玩家角色",
+    "怪物"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "actor.art",
+    "actor.art.view"
+  ],
+  "requires": [],
+  "summary": "角色与怪物美术表现通用模板（P0，纯数据内核）：用 AssetDef（元数据 + 不透明 src）描述素材，用 AppearanceDef（单图 / 网格精灵表 / 显式帧列表 + 状态映射 + 优先级 / interruptible + 兜底样式）描述外观，用 bind_actor / rebind_actor / unbind_actor 绑定实体；set_state 走优先级状态机（dead 终态、force、同状态 no-op/restart、play_clip 不改 state），tick(dt) 确定性推进 loop / once_return / once_hold 与 frame_event / clip_looped / clip_finished / state_changed / clip_started 事件流；支持 pause / speed / scale / flip / opacity / tint / 受击闪白（独立于 speed 线性衰减）与 trigger_flash 覆盖；get_draw_list 输出只读 DrawItem（source_rect / dest_size / offset / anchor / flip / opacity / tint / flash / fallback / fallback_reason），完成锚点偏移、目标尺寸与四类兜底（placeholder_binding / missing_state / missing_clip / missing_asset）；get_view 输出 ActorArtView（gameplug.actor_art_view/1.0），get_summary 输出诊断摘要，7 类事件队列与 revision；Python / JS 双核同口径，附原生 Canvas 演示页（真实本地 CC0 素材）。不加载 / 不解码图片、不创建 Canvas / DOM、不排序 / 不插值 / 不裁剪、不做命中 / 伤害 / 逻辑动作状态机 / 输入 / 存档 / 联机；P1 多图层 / 方向集 / 过渡混合 / 肖像 / 素材不可用标记不实现。",
+  "when_to_use": [
+    "2D 玩家角色、怪物、NPC 需要从代码画的圆形占位升级为贴图 / 精灵表帧动画，但希望表现层与战斗 / 移动 / 场景逻辑解耦",
+    "同一张精灵表需要按 idle / attack / hit / dead 等状态切片段，并希望状态切换有优先级、不可打断窗口、dead 终态与 force 规则",
+    "需要由宿主传入每帧 dt、确定性推进帧动画（loop / once_return / once_hold），并在指定帧触发 frame_event（命中特效 / 音效 / 飘字提示）",
+    "需要统一的 DrawItem 描述（source_rect / dest_size / offset / anchor / flip / opacity / tint / flash）给 Canvas / 引擎 / GM009 entities 层直接绘制，不把渲染器公式散落在宿主",
+    "需要受击闪白、翻转、缩放、透明度、染色与暂停 / 倍速，且暂停时闪白同样冻结、闪白计时不受 speed 影响",
+    "旧原型只有蓝圆 P / 红圆 E 占位：需要 appearance_id=null 占位绑定、缺素材 / 缺状态 / 缺片段兜底，不黑屏不抛异常",
+    "需要 Python 后端仿真与 JS 前端同口径：同一登记 / 状态切换 / dt 序列得到一致 DrawItem 与事件流（容差 1e-9）"
+  ],
+  "when_not_to_use": [
+    "图片加载 / 解码 / 缓存 / 跨域、Canvas / WebGL / SVG 实际绘制、纹理与 Shader、PSD / 骨骼动画：归宿主 / Web 绘制适配层 / 引擎",
+    "层排序、纵深视差、实体坐标插值、事件 cue、视口裁剪、镜头：归 GM009 场景表现 / GM017 摄像机 / 宿主；宿主按实体 y 排序并把坐标加到 DrawItem.offset",
+    "逻辑动作状态机（跳跃 / 落地 / 闪避 / 输入缓冲 / 取消窗口 / 无敌窗口）：归 GM021；GM018 只做表现层 clip 状态与优先级",
+    "命中判定、弹道、伤害结算、AI 警戒追击、巡逻：分别归 GM022 / GM006 / GM007 / GM005 / GM020；GM018 只发 frame_event 表现提示，不改任何数值",
+    "背包 / 装备 / 技能 / 存档 / 设置 / 输入 / 面板 / 音频：由对应模块与宿主负责",
+    "多图层装备武器覆盖、8 方向片段集、crossfade 过渡混合、portrait 头像、mark_asset_unavailable / flash_started：P1 范围，当前未提供",
+    "把核心当资源管理器：核心只保存 AssetDef.src 字符串与元数据，不读文件、不发网络请求、不判断 src 合法性 / 可访问性"
+  ],
+  "contract": {
+    "interface": "actor.art / actor.art.view 由 GM018 提供，requires=[]；核心不依赖 GM001–GM017；宿主负责素材加载 / 绘制 / 输入 / 逻辑状态决策，每帧调用 tick / get_draw_list / drain_events",
+    "interface_fields_ref": "game-registry/interfaces.json IF-057、IF-058",
+    "core_capabilities": [
+      "构造与配置：create_actor_art(config?) 严格校验 6 个顶层字段（schema / default_state / max_events / max_actors / max_registered / strict_unknown_fields）；非法配置抛 ActorArtError(code=invalid_config, field)；运行时失败返回 {ok:false,error,field?,...} 且零副作用",
+      "素材与外观登记：register_asset / register_appearance 输入深拷贝保存；AssetDef id/src 非空、kind=image、width/height 可空或有限正数、meta JSON 兼容；AppearanceDef clips 支持 dict / list、至少 1 个 clip、states 非空且引用已登记 clip；未知字段 strict 时拒绝；重复登记 duplicate_asset / duplicate_appearance；上限 max_registered；取消登记受引用保护（asset_in_use / appearance_in_use）",
+      "帧源归一化：single 整图一帧（支持显式 frame_width/height 成对）；grid 支持 columns/rows/start/count/margin/spacing/order=row_major|column_major 并计算帧矩形；frames 显式列表逐帧可覆盖 duration；fps 默认 8；每帧 duration>0；帧矩形必须落在素材宽高内否则 frame_out_of_bounds；每帧有效时长 duration ?? 1/fps",
+      "状态映射与绑定：StateBinding 含 clip_id / priority 0–100 / interruptible / loop_mode / next_state / restart_on_enter；dead 强制 priority=100 / interruptible=false / loop_mode=once_hold；bind_actor 支持真实外观与 appearance_id=null 占位绑定（placeholder 样式或默认圆）；rebind_actor 重置运行态；unbind_actor 发 actor_unbound",
+      "优先级状态机：set_state 校验 actor → options → 占位(unknown_state) → state；同状态默认 no-op（changed=false，忽略 speed），restart:true 从第 0 帧重播；目标优先级低于当前且当前 interruptible=false 且未 finished 且非 force 返回 transition_rejected；force=true 可强切；dead 终态非 force 切离 / dead 同状态 restart 返回 actor_dead；play_clip 只切片段不改 state 且受 dead 保护；成功切换重置 frame_index/frame_elapsed/elapsed/loop_count/finished 并可选更新 speed",
+      "tick 与事件：dt 非负有限（非法 invalid_dt 零副作用），dt=0 no-op 但 tick_count+1；paused 冻结片段与闪白；dt_eff=dt*speed；loop 回第 0 帧 loop_count+1 并发 clip_looped 后发 frame_event(0)；once_return 发 clip_finished → state_changed(reason=auto_return) → clip_started 并继续处理剩余时间；once_hold 停末帧 finished=true 并发 clip_finished；跨多帧顺序发事件，frame_event payload 深拷贝；事件队列 max_events 丢最旧并计 dropped_events",
+      "修饰与闪白：set_transform 支持 scale>0 / flip_x / flip_y / opacity 0–1 / tint（字符串或 JSON 对象）全量校验后原子局部更新；trigger_flash{color,alpha,duration} 后一次覆盖前一次并重置计时，DrawItem.flash.alpha=alpha*strength，strength=max(0,1-elapsed/duration)，闪白按真实 dt 线性衰减且不发事件；pause_actor / resume_actor / set_speed(>=0)",
+      "DrawItem 与兜底：get_draw_list 按绑定插入顺序输出；正常路径 dest_size=base*scale（base=draw_size ?? source_rect）、offset=-dest_size*anchor、rotation=0；占位 binding 发射 fallback 样式，fallback 优先按 placeholder_binding → missing_state → missing_clip → missing_asset，兜底 source_rect/dest_size=null、offset={0,0}、仍返回 actor_id/state，永不抛异常；opacity=0 时 visible=false",
+      "视图、摘要、隔离与双核：get_view 输出 gameplug.actor_art_view/1.0（schema/module_id/version/revision/actors/summary），get_summary 输出注册 / 绑定 / 占位 / 播放 / 暂停 / finished / state_counts / dropped_events / pending_event_count / revision / tick_count；所有公开输出与输入深拷贝隔离；24 个失败码；Python 纯标准库与 JS UMD 同口径，JS 提供 snake_case 与 camelCase 双入口；reset_runtime 清运行态保留登记，reset 全清",
+      "演示宿主：standard/web/index.html 原生 Canvas 深色演示页，file:/ 直开、无外部 CDN；加载本地 CC0 warrior2 精灵表与 skeleton / king skeleton 贴图，展示 5 个角色（真实帧动画、静态贴图、占位 P、宿主机模拟缺素材回退）、状态切换 / 受击闪白 / 翻转 / 强制复活 / 暂停 / 速度 / 重置、事件流与 DrawItem JSON，提供 __GM018Demo 探针"
+    ],
+    "states": [
+      {
+        "name": "loop",
+        "note": "末帧播完回第 0 帧并 loop_count+1，永不 finished；发 clip_looped 与第 0 帧事件"
+      },
+      {
+        "name": "once_return",
+        "note": "末帧播完 finished=true，发 clip_finished 后自动切到 next_state ?? default_state 并继续处理剩余时间"
+      },
+      {
+        "name": "once_hold",
+        "note": "末帧播完 finished=true 停在末帧，后续 tick 不再推进，直到 restart/force/play_clip/rebind/reset"
+      },
+      {
+        "name": "dead",
+        "note": "特殊状态：强制 priority=100 / interruptible=false / loop_mode=once_hold；非 force 切离或 restart 返回 actor_dead"
+      },
+      {
+        "name": "placeholder_binding",
+        "note": "appearance_id=null 的绑定：只发 actor_bound{placeholder:true}，无状态机，set_state→unknown_state，play_clip→unknown_clip；DrawItem 走 fallback 样式"
+      }
+    ],
+    "slots": [
+      {
+        "name": "actor.art",
+        "note": "登记 / 绑定 / 状态机 / tick / 修饰 / 闪白 / 重置 / 视图查询"
+      },
+      {
+        "name": "actor.art.view",
+        "note": "只读 DrawItem / ActorArtView / ActorArtSummary / 事件队列"
+      }
+    ],
+    "operations": [
+      "create_actor_art(config?) / reset() / reset_runtime()",
+      "register_asset / get_asset / list_assets / unregister_asset",
+      "register_appearance / get_appearance / list_appearances / unregister_appearance",
+      "bind_actor / rebind_actor / unbind_actor / list_actors / get_actor / get_actor_view",
+      "set_state / play_clip / tick / tick_actor",
+      "pause_actor / resume_actor / set_speed / set_transform / trigger_flash / clear_flash",
+      "get_draw_list / get_summary / get_view / get_event_count / drain_events"
+    ],
+    "events": [
+      "actor_bound",
+      "actor_unbound",
+      "state_changed",
+      "clip_started",
+      "frame_event",
+      "clip_looped",
+      "clip_finished"
+    ],
+    "event_envelope": "{seq,type,revision,actor_id,payload}；seq 从 1 单调递增；revision 为事件发生后的模块 revision；payload 深拷贝；失败无事件；drain_events 清空队列；reset/reset_runtime 重置 seq",
+    "data_model": {
+      "art_config_schema": "gameplug.actor_art_config/1.0",
+      "appearance_schema": "gameplug.actor_appearance/1.0",
+      "actor_art_view_schema": "gameplug.actor_art_view/1.0",
+      "appearance_kinds": [
+        "player",
+        "enemy",
+        "npc",
+        "other"
+      ],
+      "loop_modes": [
+        "loop",
+        "once_return",
+        "once_hold"
+      ],
+      "style_shapes": [
+        "circle",
+        "rect"
+      ],
+      "default_config": {
+        "schema": "gameplug.actor_art_config/1.0",
+        "default_state": "idle",
+        "max_events": 256,
+        "max_actors": 1024,
+        "max_registered": 512,
+        "strict_unknown_fields": true
+      },
+      "draw_formula": "base_w = draw_size?.width ?? source_rect.width；base_h 同理；dest_size = base * actor.scale；offset.x = -dest_size.width * anchor.x；offset.y = -dest_size.height * anchor.y；宿主左上角 = (actor.x + offset.x, actor.y + offset.y)；rotation 固定 0；flip 在目标矩形内绕中心镜像",
+      "flash_formula": "trigger_flash 后 strength = max(0, 1 - elapsed/duration)，DrawItem.flash.alpha = flash.alpha * strength；未暂停 actor 每次 tick 按真实 dt 累加 elapsed（不乘 speed），到期 flash=null",
+      "fallback_priority": "placeholder_binding → missing_state → missing_clip → missing_asset；兜底项 source_rect/dest_size=null、offset={0,0}、仍返回 actor_id/state，visible 由 opacity 决定",
+      "defaults_units": "dt 秒；fps 帧/秒；frame duration 秒；draw_size / source_rect / dest_size / offset 为像素；anchor 归一化 0–1；priority 0–100 整数；flash alpha 0–1；tint 为 CSS 字符串或 JSON 对象；opacity 0–1"
+    },
+    "storage_targets": [
+      "内存（assets / appearances / actors / events / revision / tick_count / dropped_events）；不持久化，不写 localStorage / 存档 / 网络",
+      "入参在登记 / 绑定时深拷贝，核心不持有外部对象引用；所有 get_* / list_* / drain_events / get_view / get_draw_list 返回深拷贝"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "config": {
+        "schema": "gameplug.actor_art_config/1.0",
+        "default_state": "idle",
+        "max_events": 256,
+        "max_actors": 1024,
+        "max_registered": 512,
+        "strict_unknown_fields": true
+      },
+      "clip_fps": 8,
+      "loop_mode": "loop",
+      "priority": 0,
+      "dead_priority": 100,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "style": {
+        "shape": "circle",
+        "radius": 11,
+        "width": 22,
+        "height": 22,
+        "fill": "#8a94a6",
+        "stroke": null,
+        "label": null,
+        "label_color": "#ffffff",
+        "opacity": 1
+      },
+      "flash": {
+        "color": "#ffffff",
+        "alpha": 0.8,
+        "duration": 0.08
+      }
+    },
+    "units": "dt 秒；fps 帧/秒；尺寸像素；anchor 0–1；priority 0–100；opacity/alpha 0–1",
+    "dependency": "requires=[]（核心不依赖 GM001–GM017）；宿主负责素材加载 / Canvas 绘制 / 逻辑状态决策 / 每帧 tick / drain_events；GM009 继续管 8 层 / 纵深 / 插值 / cue，GM017 管镜头裁剪，GM007 管伤害结算"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM018/standard/python/main.py",
+      "exports": [
+        "ActorArt",
+        "ActorArtError",
+        "create_actor_art",
+        "demo_run",
+        "main",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "ART_CONFIG_SCHEMA",
+        "APPEARANCE_SCHEMA",
+        "ACTOR_ART_VIEW_SCHEMA",
+        "APPEARANCE_KINDS",
+        "LOOP_MODES",
+        "STYLE_SHAPES",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "DEFAULT_STYLE",
+        "DEFAULT_ANCHOR"
+      ],
+      "from_modules": [
+        "M108"
+      ],
+      "storage": "内存对象；不落盘",
+      "tested": "2026-12-20 Python unittest 38/38 通过（配置 / 素材 / 外观 / 帧源 / 状态机 / tick / 事件 / 修饰 / 闪白 / 兜底 / 隔离 / 重置 / demo_run）；CLI --demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM018/standard/web/gm018_actor_art_core.js",
+      "exports": [
+        "ActorArt",
+        "ActorArtError",
+        "createActorArt",
+        "create_actor_art",
+        "demoRun",
+        "demo_run",
+        "clone",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "ART_CONFIG_SCHEMA",
+        "APPEARANCE_SCHEMA",
+        "ACTOR_ART_VIEW_SCHEMA",
+        "APPEARANCE_KINDS",
+        "LOOP_MODES",
+        "STYLE_SHAPES",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "DEFAULT_STYLE",
+        "DEFAULT_ANCHOR",
+        "DEFAULT_CLIP_FPS",
+        "DEFAULT_LOOP_MODE",
+        "DEFAULT_PRIORITY"
+      ],
+      "from_modules": [
+        "M108"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 双入口；不依赖 DOM，仅在浏览器挂载 window.GM018Core",
+      "tested": "2026-12-20 Node 自测 33/33 通过（含 camelCase 别名、深拷贝、失败矩阵、兜底）；node tests/test_actor_art_core.js --parity 与 Python demo_run 对拍 1/1 通过（容差 1e-9）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM018/standard/web/index.html",
+      "exports": [
+        "__GM018Demo"
+      ],
+      "from_modules": [
+        "M108"
+      ],
+      "storage": "演示宿主内存状态（自己的 actor art 实例 + 5 个演示角色 + 加载后的 Image 对象 + 事件日志 + 选中态）；无 localStorage / 网络请求 / 外部 CDN",
+      "tested": "2026-12-20 无头 Edge verify.py 五组探针共 56 项断言全过、0 控制台报错（冒烟16、完整交互25、闪白4、骷髅5、移动端6）；真实 CDP 浏览器 14/14 通过（1440×1300 与 390×844 移动端模拟、真实鼠标点击、实时 rAF、0 JS 异常）；截图目检桌面 idle/attack/skeleton/dead/闪白与移动端布局正常"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "ksanadock/microverse/M108",
+      "code": "M108",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "scene/characters",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/scene/characters（Alice、Grace、Jack、Joe、Lea、Monica、Stephen、Tom 8 个预设角色的场景节点与立绘）",
+      "fit": "reference",
+      "implemented": [
+        "参考其「角色 ID → 立绘 / 场景预设」的集中配置组织方式，抽象为 AppearanceDef（外观 ID + 素材绑定 + 帧片段 + 状态映射 + 兜底样式）与 bind_actor，宿主用 actor_id 绑定外观",
+        "参考其预设角色按种类集中管理立绘资源的做法，把素材元数据（AssetDef）与外观配置（AppearanceDef）拆开登记，支持多个外观复用同一素材；不吸收场景节点 / 立绘文件本身"
+      ],
+      "took": "只读借鉴其角色外观预设的配置组织方式，不复制 GDScript 源码或场景文件，不照搬 Godot 节点 API；纯数据帧动画状态机、帧源归一化、优先级与 dead 终态、事件帧、受击闪白、DrawItem 公式、四类兜底、双核与 Canvas 演示页为本包自研。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不加载 / 不解码图片、不缓存、不创建 Canvas / DOM / WebGL、不执行 drawImage：由宿主 / Web 绘制适配层负责",
+    "不做层排序 / 纵深视差 / 实体坐标插值 / 事件 cue / 遮挡：归 GM009 场景表现；宿主按 DrawItem 与实体坐标自行排序绘制",
+    "不做视口裁剪 / 镜头 / 缩放投影：归 GM017 摄像机；宿主可把 DrawItem 的 offset + dest_size + 实体坐标合成 AABB 传给 cull_items",
+    "不做命中判定 / 弹道 / 伤害结算 / 逻辑动作状态机 / AI 警戒追击：分别归 GM022 / GM006 / GM007 / GM021 / GM005 / GM020",
+    "不做多图层 / 装备武器覆盖 / 8 方向片段集 / crossfade 过渡混合 / portrait 头像 / mark_asset_unavailable / flash_started：P1 范围",
+    "不做 input 映射 / 碰撞 / 寻路 / 存档 / 设置 / 面板 / 音频 / 联机 / 持久化",
+    "不检测素材是否加载成功：宿主加载失败时用 get_appearance(...).fallback 或改占位绑定；演示页的 missing_sheet 为宿主机模拟回退，核心 DrawItem 仍是正常帧",
+    "原游戏源码与原模块不改；GM001–GM017 与未登记 GM019–GM022 标准包保持只读不改；M108 只作配置组织参考，不误挂其他 M 模块"
+  ],
+  "created_at": 1797763455785,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM018",
+    "manifest": "GM018/module.json",
+    "module_id": "generic:actor-art",
+    "schema": "gameplug.module/2.0",
+    "version": "0.1.0",
+    "entry": {
+      "logic": "GM018/standard/python/main.py",
+      "ui": "GM018/standard/web/index.html"
+    },
+    "tests": [
+      "GM018/tests/test_actor_art_core.py",
+      "GM018/tests/test_actor_art_core.js"
+    ],
+    "tested": {
+      "python_unittest": "38/38",
+      "js_core": "Node 33/33 + --parity 1/1（与 Python demo_run 容差 1e-9）",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest 返回 errors=[]，manifest_id=generic:actor-art，files=7",
+      "web": "2026-12-20 无头 Edge file:/ 验收：冒烟16/16、完整交互25/25、闪白4/4、骷髅5/5、移动端6/6；真实 CDP 浏览器14/14（真实鼠标点击+实时rAF+390移动端模拟），0控制台报错；截图目检正常",
+      "generic_validator": "通过：validate_generic_modules.py 通用模块 18 个、回挂 48 条、0 问题",
+      "modules_validator": "通过：validate_modules.py 7 项目 303 模块、字段/编号/角色/标签/路径全部正常"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules 找到 generic:GM018，pluggable=true、readonly=true、tags=[渲染表现,玩家角色,怪物]、provides=[actor.art,actor.art.view]、requires=[]、package_errors=[]、package_ui_exists=true；graph_plan 与 beginner plan 均 valid=true、errors=0、warnings=0、nodes=1、params=3",
+    "recipe": "game-registry/assembly-recipes/gm018-actor-art.json"
+  }
+}

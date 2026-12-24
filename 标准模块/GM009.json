@@ -1,0 +1,502 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:scene-render-2d",
+  "code": "GM009",
+  "name": "GM009 场景表现",
+  "category": "表现",
+  "role": "表现",
+  "tags": [
+    "渲染表现",
+    "场景关卡"
+  ],
+  "version": "0.2.0",
+  "status": "pilot",
+  "provides": [
+    "scene.render2d"
+  ],
+  "requires": [
+    "scene.view"
+  ],
+  "summary": "2D 场景只读表现层通用模板：只消费 GM008 的 scene.view 快照与场景事件，把 SceneViewState 归一化为纯数据 SceneRenderState（几何 / 网格 / 障碍格 / 区域 / 巡逻路线线段 / 出生点·传送门·交互点标记 / 实体显示位置 / 事件 cue / 横版 2D 纵深 depth / 统计 / 预留 / 选项）。负责固定 8 层绘制顺序（floor → grid → areas → patrol_routes → markers → obstacles → entities → cues）、同场景实体显示坐标线性插值（默认 0.18s）、5 类事件反馈 cue 与衰减、横版 2D 纵深 P1（可配置四层 far/mid/near/foreground 视差、大气透视 tint/contrast/opacity、大小与细节 scale/detail_level、按 draw_z + 屏幕矩形重叠的前后遮挡 occluded_by；默认关闭保持兼容）、只读快照输出；不碰寻路 / 视线 / 物理 / 碰撞判定 / 伤害 / 正式摄像机（视口裁剪/缩放/跟随/平滑）/ 光照 / 迷雾 / 动画状态机 / HUD / 音效 / 3D，不回写场景运行时，不直接驱动 GM008。提供 scene.render2d；不绑定插槽也能独立运行。",
+  "when_to_use": [
+    "需要一个只读的 2D 场景表现层：把 scene.view 快照变成可绘制的几何、网格、障碍、区域、路线线段、标记、实体 token 和事件 cue",
+    "需要统一图层顺序：floor → grid → areas → patrol_routes → markers → obstacles → entities → cues",
+    "需要表现层的实体平滑移动：同场景视图更新时从当前显示坐标线性插值到新目标坐标（默认 0.18s），场景切换 / 新实体立即就位",
+    "需要把场景事件转成表现反馈：撞障碍、进入区域、触发 trigger、传送到达、交互请求各有 cue，其它事件只记计数",
+    "需要横版 2D 纵深：按相机偏移做 far/mid/near/foreground 多层视差（远慢近快）、大气透视（越远越淡偏蓝对比低）、大小与细节（越远越小细节少）、前后遮挡（前景 draw_z 更高且屏幕矩形重叠时标记 occluded_by）",
+    "需要给任意前端（SVG / Canvas / 其它）提供纯数据渲染模型：get_render_state() 输出独立深拷贝的 SceneRenderState（含 depth 块）",
+    "需要先接 GM008 两个示例场景 dungeon_corridor / branch_room 跑通最小 2D 演示，后续再替换或扩展为正式渲染器"
+  ],
+  "when_not_to_use": [
+    "游戏逻辑 / 规则判定：移动是否可走、区域触发、传送是否成功、交互是否在范围内都由 GM008 scene.runtime 决定；本模块不调用任何写接口，不改场景状态",
+    "寻路 A* / 流场 / 视线遮挡 / 物理碰撞 / 伤害计算：不在本模块，留在 GM008 预留接口或未来专用模块",
+    "3D 场景 / 正式摄像机（视口裁剪/缩放/跟随/平滑）/ 光照 / 迷雾 / 粒子 / 动画状态机 / HUD / 音效 / 资源加载：纵深只做横版 2D 四层平面纵深与相机偏移输入，不做真 3D 或正式摄像机；其余后置",
+    "直接作为地图编辑器 / 关卡生成器：GM009 不定义场景、不生成关卡，只消费 SceneViewState",
+    "直接拿通用模块定义 GM009.json 参与拼装：定义层只定型契约；参与拼装走同目录 v2.0 标准包 GM009/（过 manifest 门禁后由平台目录自动发现，key=generic:GM009）"
+  ],
+  "contract": {
+    "interface": "scene.render2d（需要 scene.view 只读输入；无外部插槽依赖，核心不绑定任何插槽也能独立运行）",
+    "interface_fields_ref": "game-registry/interfaces.json IF-036（scene.render2d / SceneRenderState）",
+    "core_capabilities": [
+      "normalize_view_state(raw)：深拷贝入参并补齐缺省数组 / 字段，非对象视图报错；不修改调用方传入的 SceneViewState",
+      "normalize_options(options)：归一化 interpolation_seconds（默认 0.18，>=0）、cue_ttl_seconds（默认 0.6，>0）、show_grid / show_routes / show_labels（默认 true）",
+      "normalize_depth_config(config) / normalizeDepthConfig：归一化横版 2D 纵深配置；non-object 报错；null / 无参 / enabled 缺省视为 {enabled:true}；disabled 返回关闭态并忽略 layers / occluders；layers 缺省用四层预设 side_scroll（far/mid/near/foreground）；校验层 id 唯一、role 合法、depth 0..1、scale>0、tint #rrggbb、tint_alpha/opacity/detail_level 0..1、contrast 0..2、occludes 布尔；层缺省按 depth 推导 role/parallax_x/parallax_y/scale/tint_alpha/contrast/detail_level/opacity/occludes；occluder 校验 {id,name,layer_id,x,y,width,height,base_y}，id 唯一、x/y/width/height 必填有限、width/height>=0，layer_id 缺省取首个 occludes=true 层或最后一层，base_y 缺省 y+height，name 缺省 id",
+      "SceneRenderer2D / create_scene_renderer(view?, options?)：持有当前 SceneViewState、实体显示坐标、插值进度、活动 cues、事件计数、选项与纵深配置；只读不改 view 入参",
+      "configure_depth(config?) / configureDepth / set_depth_config / setDepthConfig：开启或更新纵深配置（无参 / null 等价 {enabled:true}）；depth_config / depthConfig 只读返回当前归一化配置；reset() 保留 options 与 depth 配置",
+      "set_view_state(view, options?)：场景 id 变化时清空实体插值与 cues 并立即就位；同场景已存在实体从当前 display_x / display_y 向新目标线性插值；新实体立即就位；interpolation_seconds=0 立即就位",
+      "tick(delta)：delta 必须为非负有限数字（否则报错）；推进插值（elapsed / interpolation_seconds）与 cue 衰减（remaining -= delta，progress = 1 - remaining / duration，归零移除）；返回 get_render_state()",
+      "handle_event(event)：校验 {type, payload?}；5 类事件产生 cue：movement_blocked（shape ring）、zone 的 area_entered（shape rect）、trigger_fired（shape rect）、portal_used（优先在当前新场景匹配目标出生点，否则旧传送门）、interact_requested（shape ring）；entity_moved 仅靠插值表现，其余合法事件只记计数；非法 / 未知事件返回 {ok:false, reason} 不记计数；返回 {ok, type, cue}",
+      "get_render_state()：输出 gameplug.scene_render2d/1.0 的 SceneRenderState：schema / module_id / version / ready / source / scene / grid / layers / blocked_tiles / areas / spawn_points / portals / interactables / patrol_routes / entities / cues / depth / stats / reserved / options；所有快照深拷贝独立；空状态也含 depth 块与三个 depth 计数 0",
+      "固定图层顺序：LAYER_ORDER = floor / grid / areas / patrol_routes / markers / obstacles / entities / cues；layers 数组按此顺序输出（纵深不改变 8 层顺序）",
+      "实体 token 字段：id / name / x / y / tx / ty / tags / areas / from_x / from_y / target_x / target_y / display_x / display_y / progress / interpolating / color_key；纵深开启时追加 layer_id / depth / draw_z / screen_x / screen_y / occluded_by[]；color_key 按 tags 映射 player / enemy（含 monster）/ entity",
+      "横版 2D 纵深 P1：相机 set_camera({x,y}) / setCamera 支持部分更新（null/undefined 保持原值，非对象报错，非有限数字报错）；层 offset_x = -camera.x*parallax_x、offset_y = -camera.y*parallax_y、draw_z_base = order*1000、screen_width_px/height_px = 场景像素*scale、detail_reduced = detail_level<0.999；occluder 计算 layer_order / draw_z = layer.draw_z_base + base_y / screen_x/y / screen_width/height；depth.occlusion 按 (draw_z, kind, id) 升序输出 draw_order，occluder.draw_z > entity.draw_z 且屏幕矩形与实体 24×32 包围盒严格相交时记 occluded_pairs 与 entity.occluded_by，occluded_entity_ids 去重排序",
+      "巡逻路线转换：patrol_routes 保留 points 并折成 segments[{x1, y1, x2, y2}] 供表现层连线；循环路线由 loop 标记并补首尾闭合线段",
+      "事件计数与摘要：get_event_counts() 返回 12 种事件计数；get_summary() 返回 {ready, scene_id, scene_name, stats, active_cue_kinds, depth_enabled, depth_layer_count}；demoRun 开启默认纵深并返回 depth_enabled/depth_layer_count/depth_occluded_entity_count；reset() 清空视图 / 插值 / cues / 计数（保留 options 与 depth 配置）",
+      "预留与不做：reserved 保留 pathfinding=reserved / line_of_sight=reserved / third_dimension=not_in_scope；不做规则 / 碰撞判定 / 伤害 / 正式摄像机（视口裁剪/缩放/跟随/平滑）/ 光照 / 迷雾 / 粒子 / 动画状态机 / HUD / 音效 / 资源加载 / 3D"
+    ],
+    "states": [
+      {
+        "name": "no_view",
+        "note": "创建时未传 view：ready=false，empty SceneRenderState（scene=null / 空数组 / stats 零计数）"
+      },
+      {
+        "name": "ready",
+        "note": "已 set_view_state：输出当前场景几何、对象、实体显示位置与活动 cues"
+      },
+      {
+        "name": "interpolating",
+        "note": "同场景已有实体从当前显示坐标向新目标坐标线性插值（progress 0→1，interpolating=true）；完成或 tick 到位后 false"
+      },
+      {
+        "name": "scene_changed",
+        "note": "set_view_state 检测到 scene_id 变化：清空实体插值与 cues，新场景实体立即就位"
+      },
+      {
+        "name": "cue_active",
+        "note": "事件触发 cue 进入活动列表并按 cue_ttl_seconds 衰减；remaining 归零移除；场景切换清空"
+      },
+      {
+        "name": "depth_disabled",
+        "note": "默认态：depth.enabled=false，其余 depth 数组为空 / 计数 0；实体不带 layer_id/depth/draw_z/screen_x/screen_y/occluded_by，旧字段与旧行为不变"
+      },
+      {
+        "name": "depth_enabled",
+        "note": "configure_depth 启用后：按相机与四层预设输出视差偏移、大气/大小细节参数、occluders 屏幕几何、draw_order 与 occlusion 配对；实体追加纵深字段；关闭后恢复 depth_disabled"
+      }
+    ],
+    "slots": [],
+    "operations": [
+      {
+        "name": "normalize_view_state",
+        "input": "raw: SceneViewState",
+        "output": "归一化深拷贝 SceneViewState",
+        "note": "非对象报错；不修改入参"
+      },
+      {
+        "name": "normalize_options",
+        "input": "options?: {interpolation_seconds?, cue_ttl_seconds?, show_grid?, show_routes?, show_labels?}",
+        "output": "归一化 options",
+        "note": "interpolation_seconds >= 0；cue_ttl_seconds > 0；布尔项缺省 true"
+      },
+      {
+        "name": "normalize_depth_config / normalizeDepthConfig",
+        "input": "config?: {enabled?, preset?, camera?{x?,y?}, entity_layer_id?, entity_width?, entity_height?, layers?, occluders?}",
+        "output": "归一化 DepthConfig",
+        "note": "无参 / null 等价 {enabled:true}；默认 side_scroll 四层；enabled=false 忽略 layers/occluders 返回关闭态；非法字段抛错"
+      },
+      {
+        "name": "SceneRenderer2D / create_scene_renderer",
+        "input": "view?: SceneViewState, options?",
+        "output": "SceneRenderer2D 实例",
+        "note": "Python 与 JS 同口径；JS 方法同时提供 snake_case 与 camelCase"
+      },
+      {
+        "name": "set_view_state / setViewState",
+        "input": "view: SceneViewState, options?",
+        "output": "SceneRenderState",
+        "note": "同场景已有实体线性插值；场景切换 / 新实体 / interpolate=0 立即就位；场景切换清空 cues"
+      },
+      {
+        "name": "tick",
+        "input": "delta: number（秒，>=0 有限）",
+        "output": "SceneRenderState",
+        "note": "推进插值与 cue 衰减；非法 delta 报错"
+      },
+      {
+        "name": "handle_event / handleEvent",
+        "input": "event: {type: string, payload?: object}",
+        "output": "{ok: true, type, cue} 或 {ok: false, reason}",
+        "note": "5 类事件产生 cue；非法 / 未知事件返回 ok=false 且不记计数；其它合法事件记入 event_count / event_counts；无表现 cue 的合法事件 cue=null"
+      },
+      {
+        "name": "get_render_state / getRenderState",
+        "input": "无",
+        "output": "SceneRenderState（深拷贝）",
+        "note": "schema gameplug.scene_render2d/1.0；ready / source / scene / grid / layers / blocked_tiles / areas / spawn_points / portals / interactables / patrol_routes / entities / cues / depth / stats / reserved / options"
+      },
+      {
+        "name": "configure_depth / configureDepth / set_depth_config / setDepthConfig",
+        "input": "config?: DepthConfig（无参 / null 等价 {enabled:true}）",
+        "output": "SceneRenderState",
+        "note": "更新并归一化纵深配置；depth_config / depthConfig 只读；不影响 GM008 或 options"
+      },
+      {
+        "name": "set_camera / setCamera",
+        "input": "camera: {x?, y?}",
+        "output": "SceneRenderState",
+        "note": "部分更新相机偏移；null / undefined 保持原值；非对象抛 TypeError，非有限数字抛错；仅供视差与遮挡计算，不是正式摄像机"
+      },
+      {
+        "name": "reset",
+        "input": "无",
+        "output": "空 SceneRenderState",
+        "note": "清空 view / 实体 / cues / 事件计数；保留 options 与 depth 配置（相机保持当前值）"
+      },
+      {
+        "name": "get_event_counts / get_summary / set_options",
+        "input": "无 / 无 / options",
+        "output": "EventCounts / Summary{ready,scene_id,scene_name,stats,active_cue_kinds,depth_enabled,depth_layer_count} / SceneRenderState",
+        "note": "只读统计与选项更新"
+      }
+    ],
+    "events": [
+      "scene_created",
+      "scene_loaded",
+      "scene_reset",
+      "entity_added",
+      "entity_removed",
+      "entity_moved",
+      "movement_blocked",
+      "area_entered",
+      "area_exited",
+      "trigger_fired",
+      "portal_used",
+      "interact_requested"
+    ],
+    "data_model": {
+      "SceneRenderState": "schema, module_id, version, ready, source{provider,system_id,view_version,scene_id,tick}, scene{id,name,width,height,tile_size,width_px,height_px,tick}, grid{width,height,tile_size,width_px,height_px,vertical_lines[],horizontal_lines[]}, layers[], blocked_tiles[{tx,ty,x,y,width,height}], areas[{id,name,kind,x,y,width,height,once,fired,style_key,center_x,center_y}], spawn_points[], portals[], interactables[], patrol_routes[{id,name,loop,points,segments[{x1,y1,x2,y2}]}], entities[{id,name,x,y,tx,ty,tags,areas,from_x,from_y,target_x,target_y,display_x,display_y,progress,interpolating,color_key,(纵深开启追加)layer_id,depth,draw_z,screen_x,screen_y,occluded_by[]}], cues[{id,kind,label,x,y,radius,shape,rect,target_id,color_key,remaining,duration,progress}], depth{enabled,preset,camera{x,y},entity_layer_id,entity_width,entity_height,layers[],occluders[],occlusion{enabled,foreground_layer_ids,draw_order,occluded_pairs,occluded_entity_ids},stats{layer_count,foreground_layer_count,occluder_count,occluded_entity_count}}, stats{blocked_tile_count,area_count,spawn_count,portal_count,interactable_count,patrol_route_count,entity_count,interpolating_entity_count,active_cue_count,event_count,last_event_type,depth_layer_count,depth_occluder_count,depth_occluded_entity_count}, reserved{pathfinding,line_of_sight,third_dimension}, options{interpolation_seconds,cue_ttl_seconds,show_grid,show_routes,show_labels}",
+      "SceneRenderEntity": "id, name, x, y, tx, ty, tags[], areas[], from_x, from_y, target_x, target_y, display_x, display_y, progress, interpolating, color_key；纵深开启追加 layer_id, depth, draw_z, screen_x, screen_y, occluded_by[]",
+      "SceneRenderCue": "id, kind(movement_blocked/area_entered/trigger_fired/portal_used/interact_requested), label, x, y, radius, shape(ring/rect), rect(矩形 cue 才有), remaining, duration, progress, color_key, target_id",
+      "SceneRenderDepth": "enabled, preset(side_scroll), camera{x,y}, entity_layer_id, entity_width(24), entity_height(32), layers[{id,name,role,order,depth,parallax_x,parallax_y,scale,tint,tint_alpha,contrast,detail_level,opacity,occludes,draw_z_base,offset_x,offset_y,screen_width_px,screen_height_px,detail_reduced}], occluders[{id,name,layer_id,layer_order,x,y,width,height,base_y,draw_z,screen_x,screen_y,screen_width,screen_height}], occlusion{enabled,foreground_layer_ids[],draw_order[{kind,id,draw_z}],occluded_pairs[{entity_id,occluder_id}],occluded_entity_ids[]}, stats{layer_count,foreground_layer_count,occluder_count,occluded_entity_count}",
+      "SceneRenderOptions": "interpolation_seconds(默认 0.18), cue_ttl_seconds(默认 0.6), show_grid(默认 true), show_routes(默认 true), show_labels(默认 true)；depth 独立于 options，默认关闭",
+      "DepthFactors": "视差 offset_x=-camera.x*parallax_x / offset_y=-camera.y*parallax_y；大气 tint+tint_alpha+contrast+opacity；大小细节 scale+detail_level+detail_reduced；遮挡 draw_z=layer.draw_z_base+y + 屏幕矩形相交；缺省推导 parallax_x=0.25+1.2*depth、parallax_y=0.15+0.95*depth、scale=0.7+0.3*depth、tint_alpha=0.4*(1-depth)、contrast=0.55+0.45*depth、detail_level=0.35+0.65*depth、opacity=0.8+0.2*depth；role 阈值 <=0.25 far / <=0.55 mid / <=0.85 near / 其余 foreground",
+      "CueMapping": "movement_blocked→阻挡点 ring(danger)；zone area_entered→区域矩形高亮 rect(accent)；trigger_fired→触发区矩形高亮 rect(gold)；portal_used→优先新场景目标出生点 ring(violet)，否则旧传送门；interact_requested→交互点 ring(green)；entity_moved 仅插值；其余合法事件只记计数"
+    },
+    "storage_targets": "内存（当前只读视图快照 + 实体显示坐标 / 插值进度 + 活动 cues + 事件计数 + 选项 + 纵深配置）；不写文件，不持久化，不回写 GM008 场景运行时"
+  },
+  "config": {
+    "defaults": {
+      "interpolation_seconds": 0.18,
+      "cue_ttl_seconds": 0.6,
+      "show_grid": true,
+      "show_routes": true,
+      "show_labels": true,
+      "depth_enabled_default": false,
+      "depth_preset": "side_scroll",
+      "depth_roles": [
+        "far",
+        "mid",
+        "near",
+        "foreground"
+      ],
+      "depth_entity_layer_default": "near",
+      "depth_entity_width": 24,
+      "depth_entity_height": 32,
+      "depth_layers_default": [
+        {
+          "id": "far",
+          "name": "远景",
+          "role": "far",
+          "depth": 0.1,
+          "parallax_x": 0.25,
+          "parallax_y": 0.15,
+          "scale": 0.7,
+          "tint": "#7fa8d9",
+          "tint_alpha": 0.35,
+          "contrast": 0.55,
+          "detail_level": 0.35,
+          "opacity": 0.85,
+          "occludes": false
+        },
+        {
+          "id": "mid",
+          "name": "中景",
+          "role": "mid",
+          "depth": 0.4,
+          "parallax_x": 0.6,
+          "parallax_y": 0.45,
+          "scale": 0.88,
+          "tint": "#8fb3d9",
+          "tint_alpha": 0.18,
+          "contrast": 0.78,
+          "detail_level": 0.7,
+          "opacity": 0.95,
+          "occludes": false
+        },
+        {
+          "id": "near",
+          "name": "近景",
+          "role": "near",
+          "depth": 0.75,
+          "parallax_x": 1,
+          "parallax_y": 1,
+          "scale": 1,
+          "tint": "#ffffff",
+          "tint_alpha": 0,
+          "contrast": 1,
+          "detail_level": 1,
+          "opacity": 1,
+          "occludes": false
+        },
+        {
+          "id": "foreground",
+          "name": "前景",
+          "role": "foreground",
+          "depth": 1,
+          "parallax_x": 1.45,
+          "parallax_y": 1.15,
+          "scale": 1.15,
+          "tint": "#ffffff",
+          "tint_alpha": 0,
+          "contrast": 1,
+          "detail_level": 1,
+          "opacity": 1,
+          "occludes": true
+        }
+      ],
+      "layer_order": [
+        "floor",
+        "grid",
+        "areas",
+        "patrol_routes",
+        "markers",
+        "obstacles",
+        "entities",
+        "cues"
+      ],
+      "reserved": {
+        "pathfinding": "reserved",
+        "line_of_sight": "reserved",
+        "third_dimension": "not_in_scope"
+      }
+    },
+    "units": "坐标 / 半径 / 宽高用像素（number，可为浮点）；tile_size 像素 / 格；时间用秒（float，interpolation_seconds / cue_ttl_seconds / remaining / duration）；schema 版本 gameplug.scene_render2d/1.0；字段统一 snake_case；JS 核心方法与 Python 同名并同时提供 camelCase 别名"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM009/standard/python/main.py",
+      "exports": [
+        "SceneRenderer2D",
+        "create_scene_renderer",
+        "normalize_view_state",
+        "normalize_depth_config",
+        "normalize_options",
+        "demo_run",
+        "main",
+        "DEFAULT_DEMO_VIEW",
+        "DEPTH_PRESET",
+        "DEPTH_ROLES",
+        "DEFAULT_DEPTH_LAYERS",
+        "DEFAULT_ENTITY_WIDTH",
+        "DEFAULT_ENTITY_HEIGHT",
+        "RULES",
+        "LAYER_ORDER",
+        "EVENT_TYPES"
+      ],
+      "from_modules": [
+        "M033",
+        "M034",
+        "M074",
+        "M075"
+      ],
+      "storage": "内存（只读视图快照 + 实体显示坐标 / cues / 计数 / 纵深配置）；纯标准库，无界面依赖",
+      "tested": "2026-12-20 Python 3.13 unittest 37/37 通过（含与 GM008 真实 Python 运行时联调 2 项、纵深 P1 8 项）；py_compile 通过；CLI --demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM009/standard/web/gm009_scene_render_core.js",
+      "exports": [
+        "SceneRenderer2D",
+        "createSceneRenderer",
+        "normalizeViewState",
+        "normalizeDepthConfig",
+        "normalize_depth_config",
+        "normalizeOptions",
+        "demoRun",
+        "DEFAULT_DEMO_VIEW",
+        "DEFAULT_INTERPOLATION_SECONDS",
+        "DEFAULT_CUE_TTL_SECONDS",
+        "DEFAULT_ENTITY_WIDTH",
+        "DEFAULT_ENTITY_HEIGHT",
+        "DEFAULT_DEPTH_LAYERS",
+        "DEPTH_PRESET",
+        "DEPTH_ROLES",
+        "DEPTH_LAYER_SPAN",
+        "LAYER_ORDER",
+        "EVENT_TYPES",
+        "OPTION_KEYS",
+        "RULES"
+      ],
+      "from_modules": [
+        "M033",
+        "M034",
+        "M074",
+        "M075"
+      ],
+      "storage": "内存（与 Python 核心同口径，供界面与 Node 直接调用）",
+      "tested": "2026-12-20 Node v22 核心自测 37/37 通过（含与 GM008 JS 核心联调 2 项、纵深 P1 8 项）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM009/standard/web/index.html",
+      "exports": [
+        "__GM009Demo"
+      ],
+      "from_modules": [
+        "M033",
+        "M034",
+        "M074",
+        "M075"
+      ],
+      "storage": "内存（GM008 scene.runtime 只读演示源 + GM009 表现渲染器；无同级 GM008 核心时用内置快照降级）",
+      "tested": "2026-12-20 无头 Edge file:/ 验收：真实 GM008 演示源主流程探针 48/48（纵深/视差/遮挡/关闭恢复/切场景/重置全部通过）、降级快照探针 11/11，均 0 控制台报错；截图目检正常"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:暗潮地牢/M033",
+      "code": "M033",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/render/background.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮地牢/game1-master/src/render/background.js（地牢背景、装饰和场景层绘制）",
+      "fit": "reference",
+      "implemented": [
+        "场景背景与场景元素分层绘制的职责划分",
+        "背景 / 装饰 / 场景层作为独立表现层，不混入游戏规则",
+        "固定绘制层次（地面、网格、装饰、标记等从底到顶）的组织思路"
+      ],
+      "took": "只取分层绘制与固定层次思路，收口成 GM009 的固定 8 层 LAYER_ORDER 与只读 SceneRenderState；不复制原绘制代码。"
+    },
+    {
+      "module_id": "local:暗潮地牢/M034",
+      "code": "M034",
+      "game_code": "G001",
+      "game": "暗潮地牢",
+      "rel": "src/render/renderer.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮地牢/game1-master/src/render/renderer.js（实体、特效、弹道和画面的统一绘制）",
+      "fit": "core",
+      "implemented": [
+        "统一渲染入口：把各类对象整理成可绘制的表现数据再交给具体绘制层",
+        "实体 token 与临时视觉反馈（特效 / 提示）分层处理的思路",
+        "渲染器只消费状态快照、不直接改游戏数据的只读边界"
+      ],
+      "took": "把统一渲染入口收口为 GM009 的 SceneRenderer2D：输入只读 SceneViewState 与事件，输出纯数据 SceneRenderState；实体显示坐标插值与事件 cue 为 GM009 自研，不搬运原渲染实现。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M074",
+      "code": "M074",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/render/background.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮试炼/src/render/background.js（与暗潮地牢 M033 同套背景渲染的跨游戏参考实现）",
+      "fit": "reference",
+      "implemented": [
+        "同一套 2D 场景表现层在多游戏复用的可行性",
+        "场景层绘制与场景数据解耦的参考"
+      ],
+      "took": "作为跨游戏复用依据与参考实现，不复制代码；GM009 的 2D 表现能力直接写成独立标准包核心。"
+    },
+    {
+      "module_id": "local:暗潮试炼/M075",
+      "code": "M075",
+      "game_code": "G002",
+      "game": "暗潮试炼",
+      "rel": "src/render/renderer.js",
+      "language": "JavaScript",
+      "storage": "game-library/暗潮试炼/src/render/renderer.js（与暗潮地牢 M034 同套 Canvas 渲染器的跨游戏参考实现）",
+      "fit": "core",
+      "implemented": [
+        "统一绘制入口在多游戏复用的可行性",
+        "实体 / 场景反馈统一在表现层组织的参考"
+      ],
+      "took": "作为跨游戏复用依据与参考实现，不复制代码；GM009 的 JS 核心与 Python 核心同口径自研。"
+    },
+    {
+      "module_id": "local:ember-route/M1422",
+      "code": "M1422",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/stage.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/stage.ts",
+      "fit": "reference",
+      "implemented": [
+        "战场画面、角色/敌人立绘、伤害数字、蒸汽与火光特效绘制。"
+      ],
+      "took": "战场画面、角色/敌人立绘、伤害数字、蒸汽与火光特效的 2D 分层绘制思路并入 GM009 scene.render2d 的表现层参考。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1469",
+      "code": "M1469",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/stage.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/stage.ts",
+      "fit": "reference",
+      "implemented": [
+        "港湾水面、沙洲、拖船/渡轮、拖绳、浪花与提示的 Phaser 绘制及输入。"
+      ],
+      "took": "港湾水面、沙洲、拖船/渡轮、拖绳、浪花与提示的 2D 绘制及输入并入 GM009 scene.render2d 的表现层参考。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "只做 2D 矩形网格最小渲染模型：圆形 / 多边形房间、非网格地形、多层地图、斜视角等未实现",
+    "固定 8 层图层顺序但只是数据层声明与 SVG 演示：纵深 P1 只提供横版 2D far/mid/near/foreground 四层数据与最小 SVG 演示，不含正式 Camera / 视口裁剪 / 缩放 / 跟随 / 平滑 / 镜头边界限制，镜头归后续模块",
+    "插值只做线性位移：不含缓动曲线 / 朝向 / 行走动画 / 骨骼动画状态机 / 角色帧动画",
+    "cue 只有 5 类最小表现：movement_blocked / zone area_entered / trigger_fired / portal_used / interact_requested；不含伤害飘字 / 技能预警 / 粒子 / 音效 / 震屏",
+    "不含光照 / 迷雾 / 视野阴影 / 视野裁剪；纵深遮挡只做前后层按 draw_z + 屏幕矩形相交标记 occluded_by，不做像素级遮挡剔除 / 逐帧遮挡贴图；演示页视差背景带与前景树 / 灌木为 SVG 最小占位绘制，不含背景资源加载 / 图块拼接 / 自动布景",
+    "不含资源加载 / 贴图 / 精灵图集管理 / 主题皮肤系统；演示页仅为暗色主题 SVG 最小渲染",
+    "不含 HUD / 菜单 / 小地图 / 文本本地化；演示界面只是验收壳",
+    "不做规则：移动合法性 / 区域触发 / 传送 / 交互判定全部留在 GM008 scene.runtime；GM009 不调用写接口、不改 SceneViewState",
+    "无同级 GM008 核心时演示界面用内置快照降级预览，不等价于实时运行时；接入方应把 GM008 get_view_state 与事件持续喂给本模块",
+    "无网络同步 / 多人表现 / 回放序列化：当前为单机本地表现层；存档 / 回放由外部按需消费 SceneRenderState 或 SceneViewState"
+  ],
+  "created_at": 1797672935446,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM009",
+    "manifest": "GM009/module.json",
+    "module_id": "generic:scene-render-2d",
+    "schema": "gameplug.module/2.0",
+    "version": "0.2.0",
+    "entry": {
+      "logic": "GM009/standard/python/main.py",
+      "ui": "GM009/standard/web/index.html"
+    },
+    "tests": [
+      "GM009/tests/test_scene_render.py",
+      "GM009/tests/test_scene_render_core.js"
+    ],
+    "tested": {
+      "python_unittest": "37/37",
+      "js_core": "Node v22 自测 37/37",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest(GM009) errors=[]（2026-12-20）",
+      "web": "2026-12-20 无头 Edge file:/ 验收：真实 GM008 演示源主流程探针 48/48、降级快照探针 11/11，0 控制台报错；截图目检正常",
+      "generic_validator": "通过：通用模块 13 个 / 来源回挂 41 条；索引、定义、来源回挂、适配文件、接口 key 全部正常（2026-12-20）",
+      "modules_validator": "通过：7 项目 / 303 模块，字段、编号、角色/标签、路径全部正常（2026-12-20）"
+    },
+    "status": "verified",
+    "platform_catalog": "已验证（2026-12-20）：AssemblyManager._catalog_modules() 自动发现 generic:GM009，pluggable=true、readonly=true、package_ui_path=游戏登记汇总/模块包/通用模块/GM009/standard/web/index.html；配方 gm009-scene-render-2d.json graph_plan 预演 valid=true / errors=0"
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:asset-registry",
+  "code": "GM026",
+  "name": "GM026 美术资源登记与加载",
+  "category": "表现",
+  "role": "表现",
+  "tags": [
+    "渲染表现",
+    "数据配置"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "asset.registry"
+  ],
+  "requires": [],
+  "summary": "统一登记并加载项目的美术资源：按资源键登记背景、角色、敌人、卡牌、零件、图标、字体等贴图，向渲染与界面层提供只读资源清单和按需加载入口；资源加载失败不阻断主流程，缺失资源走默认占位。",
+  "when_to_use": [
+    "项目需要集中登记图片/字体/图标等美术资源，避免散落在各场景脚本里硬编码路径时",
+    "需要给素材管理、皮肤替换或资源预加载提供统一资源键清单时"
+  ],
+  "when_not_to_use": [
+    "不负责具体绘制、动画帧播放或场景搭建：绘制归 GM009/GM018/GM019 或专用渲染模块",
+    "不做资源压缩、格式转换、CDN 分发或权限管理"
+  ],
+  "contract": {
+    "interface": "asset.registry",
+    "interface_fields_ref": [
+      "IF-070"
+    ],
+    "core_capabilities": [
+      "registerAsset / getAsset / listAssets / hasAsset / loadManifest",
+      "资源键 → 路径/元数据登记",
+      "按需加载与缺失占位兜底"
+    ],
+    "states": [],
+    "slots": [],
+    "status": "complete",
+    "operations": [
+      {
+        "name": "get_asset"
+      },
+      {
+        "name": "has_asset"
+      },
+      {
+        "name": "list_assets"
+      },
+      {
+        "name": "load_manifest"
+      },
+      {
+        "name": "register_asset"
+      },
+      {
+        "name": "resolve"
+      }
+    ],
+    "events": [],
+    "data_model": {
+      "state": "内存状态对象；JSON 可序列化，不依赖 DOM 与外部存储"
+    }
+  },
+  "config": {
+    "defaults": {},
+    "units": {},
+    "dependency": []
+  },
+  "adapters": [
+    {
+      "id": "js-core",
+      "lang": "JavaScript（浏览器 / Node 通用经典脚本，UMD）",
+      "file": "GM026/standard/web/gm026_asset_registry_core.js",
+      "exports": [
+        "AssetRegistry"
+      ],
+      "from_modules": [
+        "local:ember-route/M1424",
+        "local:tidal-workshop/M1471",
+        "local:circuit-craftsman/M1492"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Node v22 单测 8/8 通过"
+    },
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM026/standard/python/main.py",
+      "exports": [
+        "AssetRegistry"
+      ],
+      "from_modules": [
+        "local:ember-route/M1424",
+        "local:tidal-workshop/M1471",
+        "local:circuit-craftsman/M1492"
+      ],
+      "storage": "内存（无外部存储依赖）",
+      "tested": "2026-12-23 Python 3.13 unittest 8/8 通过"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM026/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "local:ember-route/M1424",
+        "local:tidal-workshop/M1471",
+        "local:circuit-craftsman/M1492"
+      ],
+      "storage": "无（纯演示页，内存状态）",
+      "tested": "2026-12-23 静态页面与核心脚本加载检查通过"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "local:ember-route/M1424",
+      "code": "M1424",
+      "game_code": "G061",
+      "game": "ember-route",
+      "rel": "src/art.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/ember-route/src/art.ts",
+      "fit": "core",
+      "implemented": [
+        "登记并加载背景、角色、敌人、卡牌和 UI 图标贴图资源。"
+      ],
+      "took": "从 G061 拆出「美术资源绑定」，本轮作为 GM026 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:tidal-workshop/M1471",
+      "code": "M1471",
+      "game_code": "G063",
+      "game": "tidal-workshop",
+      "rel": "src/art.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/tidal-workshop/src/art.ts",
+      "fit": "reference",
+      "implemented": [
+        "登记并加载港湾、拖船、漂流物、图标与字体贴图资源。"
+      ],
+      "took": "从 G063 拆出「美术资源绑定」，本轮作为 GM026 的 pilot 来源归并。"
+    },
+    {
+      "module_id": "local:circuit-craftsman/M1492",
+      "code": "M1492",
+      "game_code": "G064",
+      "game": "circuit-craftsman",
+      "rel": "src/art.ts",
+      "language": "TypeScript / HTML / CSS",
+      "storage": "game-library/circuit-craftsman/src/art.ts",
+      "fit": "reference",
+      "implemented": [
+        "登记并加载工作台、零件、灯泡、星级与界面图标资源。"
+      ],
+      "took": "从 G064 拆出「美术资源绑定」，本轮作为 GM026 的 pilot 来源归并。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不含实际图片/字体文件与预加载网络队列；缺失资源返回占位描述，不发起真实请求。"
+  ],
+  "created_at": 1797980006149,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM026",
+    "manifest": "GM026/module.json",
+    "module_id": "generic:asset-registry",
+    "schema": "gameplug.module/2.0",
+    "version": "1.0.0",
+    "entry": {
+      "logic": "GM026/standard/python/main.py",
+      "ui": "GM026/standard/web/index.html"
+    },
+    "tests": "GM026/tests/test_asset_registry.py",
+    "tested": {
+      "python_unittest": "8/8",
+      "node_js_core": "8/8",
+      "manifest_gate": "ModulePackageManager.validate_manifest(GM026) errors=[]"
+    },
+    "status": "verified"
+  }
+}

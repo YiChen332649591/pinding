@@ -1,0 +1,52 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:enemy-character",
+  "name": "GM005 敌人角色",
+  "version": "1.0.0",
+  "description": "所有敌人 / 怪物角色的通用标准模板 GM005：把「定义、实例、AI 意图、技能、事件、渲染视图」拆开——定义进 monster.catalog（4 个内置示例：史莱姆 / 骷髅兵 / 洞窟蝙蝠 / 训练木桩），运行时实例提供 enemy.unit，AI 状态机固定 idle / patrol / chase / attack / stunned / dead 并输出 intent（默认无碰撞直线位移兜底，可关 auto_move 只取意图），技能统一走 getAbilities() / getAvailableSkills()，受击 / 死亡 / 掉落只发事件，渲染层只读 getViewState()；属性、网格碰撞、状态效果、掉落表、音效 5 个插槽按需 bindSlot + enableSlot 接上，核心不绑定也能完成找目标、追击、攻击、受击、死亡、发掉落事件。",
+  "origin": "plugin",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM005",
+    "module_code": "GM005",
+    "rel": "通用模块/GM005",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "monster.catalog",
+      "monster.ai",
+      "enemy.unit",
+      "enemy.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "enemy_id": "slime",
+    "level": 1,
+    "seed": 0,
+    "auto_move": true
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm005_enemy_core.js",
+    "tests/test_enemy_character.py"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

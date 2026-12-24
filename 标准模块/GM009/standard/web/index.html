@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM009 标准包界面 · 场景表现（2D 场景渲染）</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121926; --panel-2: #172132; --line: #25324a;
+    --text: #e7edf7; --muted: #8da0bc; --accent: #62d6ff; --accent-2: #9d7bff;
+    --gold: #ffb35c; --green: #64e0a3; --danger: #ff7a8a; --violet: #b9a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%);
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; padding: 24px;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  code { background: #0d1522; border: 1px solid #23314a; border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 11.5px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--accent); background: #101a2a; white-space: nowrap; }
+  .pill.violet { color: var(--violet); border-color: #3c3366; }
+  .pill.gold { color: var(--gold); border-color: #6b4b22; }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr); gap: 14px; align-items: start; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+  .section-head span { font-size: 11px; color: var(--muted); }
+  .canvas-shell {
+    border: 1px solid #213049; border-radius: 12px; padding: 12px;
+    background:
+      radial-gradient(420px 240px at 20% 20%, rgba(98,214,255,.07), transparent 70%),
+      radial-gradient(420px 260px at 82% 84%, rgba(157,123,255,.08), transparent 70%),
+      #0c1523;
+  }
+  #render-svg { display: block; width: 100%; height: auto; border-radius: 8px; user-select: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .legend .item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #48628a; }
+  .sw.entity { border-radius: 50%; background: #315f78; border-color: #9fe7ff; }
+  .sw.enemy { border-radius: 50%; background: #6b3340; border-color: #ff9a9a; }
+  .sw.spawn { transform: rotate(45deg) scale(.78); background: #23364f; border-color: #7fa9d8; }
+  .sw.portal { border-radius: 50%; background: transparent; border-color: var(--accent-2); border-width: 2px; }
+  .sw.zone { background: rgba(98,214,255,.14); border-color: rgba(98,214,255,.7); border-style: dashed; }
+  .sw.trigger { background: rgba(255,179,92,.16); border-color: var(--gold); border-style: dashed; }
+  .sw.interact { transform: rotate(45deg) scale(.78); background: rgba(100,224,163,.18); border-color: var(--green); }
+  .sw.blocked { background: repeating-linear-gradient(45deg, #263754 0 2px, #162236 2px 4px); border-color: #40577c; }
+  .sw.route { width: 16px; height: 0; border: 0; border-top: 2px dotted var(--violet); border-radius: 0; }
+  .sw.cue { border-radius: 50%; background: transparent; border-color: var(--danger); border-width: 2px; box-shadow: 0 0 0 2px rgba(255,122,138,.16); }
+  .info-strip { margin-top: 10px; padding: 9px 10px; border-radius: 9px; background: #0e1726; border: 1px dashed #2a3e5d; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+  .info-strip b { color: var(--accent); font-weight: 600; }
+  .control-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  select { background: #0e1726; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12px; flex: 1; min-width: 140px; }
+  button { background: #16243a; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .42; cursor: not-allowed; }
+  button.gold { border-color: #6c5624; color: var(--gold); }
+  button.green { border-color: #2b6650; color: var(--green); }
+  button.violet { border-color: #3c3366; color: var(--violet); }
+  button.ghost { border-color: #30425c; color: var(--muted); }
+  .mode-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 10px; border-radius: 9px; background: #0e1726; border: 1px solid #243956; font-size: 11.5px; color: var(--muted); }
+  .mode-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(100,224,163,.6); flex: none; }
+  .mode-dot.fallback { background: var(--gold); box-shadow: 0 0 8px rgba(255,179,92,.5); }
+  .mode-line b { color: var(--text); font-weight: 600; }
+  .toast { min-height: 18px; margin-top: 2px; color: var(--muted); font-size: 11.5px; }
+  .toast.ok { color: var(--green); }
+  .toast.bad { color: var(--danger); }
+  .sub-title { font-size: 11px; color: var(--muted); letter-spacing: .4px; margin: 12px 0 5px; display: flex; align-items: center; gap: 6px; }
+  .sub-title::after { content: ""; flex: 1; height: 1px; background: #213049; }
+  .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .quick-grid button { text-align: left; padding: 6px 8px; font-size: 11.5px; line-height: 1.35; }
+  .quick-grid button b { display: block; font-weight: 600; font-size: 11.5px; }
+  .quick-grid button small { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .toggle-row { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 9px; font-size: 11.5px; color: var(--muted); }
+  .toggle-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .toggle-row input { accent-color: #62d6ff; }
+  .result-box { background: linear-gradient(180deg, #0f1c2d, #0c1523); border: 1px solid #29405f; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
+  .result-head { display: flex; align-items: center; gap: 8px; }
+  .result-kind { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 11px; border: 1px solid #2c405f; color: var(--muted); background: #101a2a; }
+  .result-kind.ok { color: var(--green); border-color: #2b6650; }
+  .result-kind.travel { color: var(--violet); border-color: #3c3366; }
+  .result-kind.warn { color: var(--gold); border-color: #6b4b22; }
+  .result-kind.bad { color: var(--danger); border-color: #6b2c35; }
+  .result-title { font-size: 13px; font-weight: 700; margin: 6px 0 2px; }
+  .result-detail { color: var(--muted); font-size: 11.5px; line-height: 1.65; word-break: break-word; }
+  .mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
+  .mini { background: #0f1724; border: 1px solid #213049; border-radius: 9px; padding: 7px 9px; }
+  .mini .k { color: var(--muted); font-size: 10.5px; }
+  .mini .v { font-size: 13px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .layer-stack { display: flex; flex-wrap: wrap; gap: 5px; }
+  .layer-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #2c405f; border-radius: 999px; padding: 2px 7px; font-size: 10.5px; color: var(--muted); background: #0e1726; white-space: nowrap; }
+  .layer-chip b { color: var(--accent); font-weight: 600; font-size: 10px; }
+  .layer-chip.empty { opacity: .52; }
+  .hint-line { color: var(--muted); font-size: 11px; line-height: 1.65; margin-top: 8px; }
+  .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .log { display: flex; flex-direction: column; gap: 4px; max-height: 270px; overflow: auto; font-size: 11.5px; }
+  .log-line { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .log-line b { color: var(--accent); font-weight: 500; font-size: 10.5px; min-width: 142px; flex: none; }
+  .log-line span { word-break: break-word; }
+  .log-line em { font-style: normal; color: var(--violet); font-size: 10.5px; margin-left: 4px; }
+  .log-line.good b { color: var(--green); }
+  .log-line.hot b { color: var(--gold); }
+  .log-line.violet b { color: var(--violet); }
+  .log-line.bad b { color: var(--danger); }
+  .log-empty { color: #5f7290; font-size: 11.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1d2a40; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 10.5px; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { font-size: 10px; border-radius: 999px; padding: 0 6px; border: 1px solid #2c405f; color: var(--muted); white-space: nowrap; }
+  .tag.zone { color: var(--accent); border-color: #2f6588; }
+  .tag.trigger { color: var(--gold); border-color: #6b4b22; }
+  .tag.fired { color: var(--green); border-color: #2b6650; }
+  .tag.danger { color: var(--danger); border-color: #6b2c35; }
+  .tag.violet { color: var(--violet); border-color: #3c3366; }
+  .cue-bar { display: flex; align-items: center; gap: 6px; }
+  .cue-track { flex: 1; min-width: 46px; height: 5px; border-radius: 999px; background: #1d2a40; overflow: hidden; }
+  .cue-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #62d6ff, #9d7bff); }
+  .cue-fill.danger { background: linear-gradient(90deg, #ff7a8a, #ffb35c); }
+  .cue-fill.gold { background: linear-gradient(90deg, #ffb35c, #ffd68a); }
+  .cue-fill.green { background: linear-gradient(90deg, #64e0a3, #62d6ff); }
+  .cue-fill.violet { background: linear-gradient(90deg, #9d7bff, #c4b3ff); }
+  .reserved-strip { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: #0e1726; border: 1px dashed #2a3e5d; color: var(--muted); font-size: 11px; line-height: 1.65; }
+  .reserved-strip b { color: var(--violet); font-weight: 600; }
+  @media (max-width: 980px) {
+    body { padding: 14px; }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    .topbar { flex-direction: column; }
+    .pills { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>2D 场景表现台</h1>
+      <div class="sub">GM009 场景表现（2D 场景渲染通用模板）· v0.2.0 标准包界面 · 只读消费 <code>scene.view</code> + 事件 → <code>SceneRenderState</code> · 接口 <code>scene.render2d</code> · 不做规则 / 寻路 / 正式摄像机 / 光照 / 3D</div>
+    </div>
+    <div class="pills">
+      <span class="pill">只读表现层</span>
+      <span class="pill violet">token 插值 + 事件 cue</span>
+      <span class="pill gold">SVG 2D 最小渲染</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>2D 场景表现画布</h2>
+        <span id="scene-hint">只读渲染 scene.view 快照 · 移动 / 传送 / 交互由外部演示源执行</span>
+      </div>
+      <div class="canvas-shell">
+        <svg id="render-svg" viewBox="0 0 512 320" width="512" height="320" role="img" aria-label="2D 场景表现画布"></svg>
+      </div>
+      <div class="legend">
+        <span class="item"><i class="sw entity"></i>玩家 token</span>
+        <span class="item"><i class="sw enemy"></i>敌人 token</span>
+        <span class="item"><i class="sw spawn"></i>出生点</span>
+        <span class="item"><i class="sw portal"></i>传送门</span>
+        <span class="item"><i class="sw interact"></i>交互点</span>
+        <span class="item"><i class="sw zone"></i>区域 zone</span>
+        <span class="item"><i class="sw trigger"></i>触发区 trigger</span>
+        <span class="item"><i class="sw blocked"></i>障碍格</span>
+        <span class="item"><i class="sw route"></i>巡逻路线</span>
+        <span class="item"><i class="sw cue"></i>事件 cue</span>
+      </div>
+      <div class="info-strip" id="render-info-strip"></div>
+    </section>
+
+    <aside class="panel">
+      <div class="section-head">
+        <h2>表现控制</h2>
+        <span>scene.render2d / 演示源</span>
+      </div>
+      <div class="mode-line"><i class="mode-dot" id="mode-dot"></i><span id="source-mode">演示源加载中…</span></div>
+      <div class="control-row">
+        <select id="scene-select" aria-label="选择场景"></select>
+        <button id="btn-load" class="violet">载入场景</button>
+        <button id="btn-reset" class="ghost">重置系统</button>
+      </div>
+      <div class="toast" id="toast">就绪</div>
+
+      <div class="sub-title">快捷输入（外部演示源 → 视图 / 事件 → GM009）</div>
+      <div class="quick-grid" id="quick-moves"></div>
+
+      <div class="sub-title">传送 / 交互 / 手动 tick</div>
+      <div class="control-row" style="margin-bottom:6px">
+        <button id="btn-portal" class="violet">使用最近传送门</button>
+        <button id="btn-interact" class="green">请求最近交互</button>
+      </div>
+      <div class="control-row" style="margin-bottom:4px">
+        <button id="btn-tick" class="ghost">手动 tick +0.25s</button>
+        <span class="muted" style="font-size:11px">动画循环默认自动推进</span>
+      </div>
+      <div class="toggle-row" aria-label="渲染选项">
+        <label><input type="checkbox" id="opt-grid" checked>显示网格</label>
+        <label><input type="checkbox" id="opt-routes" checked>显示巡逻路线</label>
+        <label><input type="checkbox" id="opt-labels" checked>显示文字标签</label>
+      </div>
+
+      <div class="sub-title">横版 2D 纵深（P1 · 视差 / 大气透视 / 大小细节 / 前后遮挡）</div>
+      <div class="toggle-row" aria-label="纵深选项" style="margin-top:0">
+        <label><input type="checkbox" id="opt-depth" checked>启用纵深预设（4 层）</label>
+      </div>
+      <div class="control-row" style="margin-top:8px;margin-bottom:4px">
+        <button id="btn-cam-left" class="ghost">镜头左移 -48</button>
+        <button id="btn-cam-right" class="ghost">镜头右移 +48</button>
+        <span class="muted" id="depth-camera-readout" style="font-size:11px">相机 x=0</span>
+      </div>
+
+      <div class="result-box" id="action-result">
+        <div class="result-head"><span class="result-kind">待操作</span><span class="muted" style="font-size:11px">最近一次演示源返回</span></div>
+        <div class="result-title">点击快捷按钮或画布操作开始</div>
+        <div class="result-detail">GM009 只读表现的输入来源：GM008 场景运行时输出的只读视图与事件流。</div>
+      </div>
+
+      <div class="sub-title">渲染状态 · 只读</div>
+      <div class="mini-grid" id="render-summary"></div>
+      <div class="mini-grid" id="depth-summary"></div>
+      <div class="sub-title">图层栈（固定从底到顶）</div>
+      <div class="layer-stack" id="layer-stack"></div>
+      <div class="hint-line">表现层不保存规则、不回写场景；所有操作按钮都在外部演示源执行后，把最新 scene.view 和事件交给 GM009。</div>
+    </aside>
+  </div>
+
+  <div class="bottom-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>事件流 · 输入给 GM009</h2>
+        <span><span id="event-count">0</span> 条 · 最新在上 · 映射为 0 / 1 条 cue</span>
+      </div>
+      <div class="log" id="event-log"><div class="log-empty">暂无事件 · 在右侧操作演示源后显示</div></div>
+      <div class="hint-line">事件 → cue 映射：<code>movement_blocked</code> 阻挡点 · zone <code>area_entered</code> 区域高亮 · <code>trigger_fired</code> 触发区高亮 · <code>portal_used</code> 到达点 · <code>interact_requested</code> 交互点脉冲；<code>entity_moved</code> 走 token 插值，其余只记日志。</div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>SceneRenderState · scene.render2d</h2>
+        <span>get_render_state() 深拷贝 / 纯数据快照</span>
+      </div>
+      <div class="mini-grid" id="state-summary"></div>
+      <table aria-label="活动 cue 列表">
+        <thead><tr><th>活动 cue</th><th>目标</th><th class="num">剩余</th><th>进度</th></tr></thead>
+        <tbody id="cues-table"></tbody>
+      </table>
+      <div class="hint-line" id="geometry-line"></div>
+      <div class="reserved-strip" id="reserved-line"></div>
+    </section>
+  </div>
+</div>
+
+<!-- 演示源依赖：GM008 标准包核心（若同级目录不存在，页面自动降级为内置快照，仅做静态视图与 cue 演示） -->
+<script src="../../../GM008/standard/web/gm008_scene_core.js"></script>
+<!-- GM009 标准包表现核心 -->
+<script src="gm009_scene_render_core.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var FALLBACK_VIEWS = {"dungeon_corridor":{"system_id":"gm008-demo","version":"0.1.0","scene_id":"dungeon_corridor","scene_name":"地牢走廊","scene_summary":{"id":"dungeon_corridor","name":"地牢走廊","tile_size":32.0,"width":16,"height":10,"width_px":512.0,"height_px":320.0,"blocked_tile_count":1,"spawn_count":2,"portal_count":1,"area_count":4,"interactable_count":1,"patrol_route_count":1},"tile_size":32.0,"width":16,"height":10,"width_px":512.0,"height_px":320.0,"tick":0.0,"blocked_tiles":[[7,6]],"spawn_points":[{"id":"start","name":"起点","x":64.0,"y":160.0,"tx":2,"ty":5},{"id":"hall_spawn","name":"连廊入口","x":352.0,"y":112.0,"tx":11,"ty":3}],"portals":[{"id":"to_branch","name":"分支房间入口","x":472.0,"y":112.0,"radius":24.0,"target_scene":"branch_room","target_spawn":"entry"}],"areas":[{"id":"corridor_zone","name":"左侧走廊","kind":"zone","x":16.0,"y":64.0,"width":160.0,"height":192.0,"once":false,"fired":false},{"id":"hub_zone","name":"中央枢纽","kind":"zone","x":176.0,"y":96.0,"width":144.0,"height":144.0,"once":false,"fired":false},{"id":"hall_zone","name":"双列连廊","kind":"zone","x":320.0,"y":48.0,"width":176.0,"height":128.0,"once":false,"fired":false},{"id":"hall_trigger","name":"连廊触发区","kind":"trigger","x":340.0,"y":56.0,"width":140.0,"height":100.0,"once":true,"fired":false}],"interactables":[{"id":"clue_1","name":"线索","kind":"clue","x":400.0,"y":112.0,"radius":24.0}],"patrol_routes":[{"id":"skeleton_patrol","name":"骷髅巡逻","loop":true,"points":[[320.0,112.0],[448.0,112.0]]}],"entities":[{"id":"hero","name":"主角","x":64.0,"y":160.0,"tx":2,"ty":5,"tags":["player"],"areas":["corridor_zone"]}],"reserved":{"pathfinding":"reserved","line_of_sight":"reserved","third_dimension":"not_in_scope"}},"branch_room":{"system_id":"gm008-demo","version":"0.1.0","scene_id":"branch_room","scene_name":"分支房间","scene_summary":{"id":"branch_room","name":"分支房间","tile_size":32.0,"width":12,"height":10,"width_px":384.0,"height_px":320.0,"blocked_tile_count":2,"spawn_count":2,"portal_count":1,"area_count":2,"interactable_count":3,"patrol_route_count":1},"tile_size":32.0,"width":12,"height":10,"width_px":384.0,"height_px":320.0,"tick":0.0,"blocked_tiles":[[5,6],[6,6]],"spawn_points":[{"id":"entry","name":"入口","x":48.0,"y":48.0,"tx":1,"ty":1},{"id":"alt","name":"角落出生点","x":48.0,"y":256.0,"tx":1,"ty":8}],"portals":[{"id":"back_to_corridor","name":"返回走廊","x":48.0,"y":112.0,"radius":24.0,"target_scene":"dungeon_corridor","target_spawn":"start"}],"areas":[{"id":"branch_zone","name":"分支区域","kind":"zone","x":96.0,"y":32.0,"width":240.0,"height":160.0,"once":false,"fired":false},{"id":"treasure_trigger","name":"宝物触发区","kind":"trigger","x":128.0,"y":48.0,"width":160.0,"height":96.0,"once":true,"fired":false}],"interactables":[{"id":"key","name":"钥匙","kind":"key","x":160.0,"y":96.0,"radius":24.0},{"id":"treasure","name":"宝物","kind":"treasure","x":208.0,"y":96.0,"radius":24.0},{"id":"merchant_clue","name":"商人线索","kind":"merchant","x":288.0,"y":96.0,"radius":24.0}],"patrol_routes":[{"id":"guard_loop","name":"守卫巡逻","loop":true,"points":[[112.0,80.0],[272.0,80.0]]}],"entities":[{"id":"hero","name":"主角","x":48.0,"y":48.0,"tx":1,"ty":1,"tags":["player"],"areas":[]}],"reserved":{"pathfinding":"reserved","line_of_sight":"reserved","third_dimension":"not_in_scope"}}};
+  var core = window.GM009Core;
+  var gm8 = window.GM008Core || null;
+  var renderer = null;
+  var sys8 = null;
+  var sourceMode = "fallback";
+  var fallback = null;
+  var eventLog = [];
+  var logSeq = 0;
+  var dirty = true;
+  var lastTs = 0;
+  var depthSceneId = null;
+
+  var DEMO_OCCLUDERS = {
+    dungeon_corridor: [
+      { id: "tree_fg", name: "前景大树", layer_id: "foreground", x: 66, y: 120, width: 58, height: 150 }
+    ],
+    branch_room: [
+      { id: "bush_fg", name: "前景灌木", layer_id: "foreground", x: 38, y: 26, width: 54, height: 88 }
+    ]
+  };
+
+  function demoOccluders(sceneId) {
+    return clone(DEMO_OCCLUDERS[sceneId] || []);
+  }
+
+  var QUICK_ACTIONS = {
+    dungeon_corridor: [
+      { label: "走到中央枢纽", sub: "(180, 160) · 触发区域切换", x: 180, y: 160 },
+      { label: "走进连廊触发区", sub: "(400, 112) · 触发区 + 靠近线索", x: 400, y: 112 },
+      { label: "撞向障碍格", sub: "(245, 210) · movement_blocked", x: 245, y: 210 },
+      { label: "走到传送门旁", sub: "(472, 112) · 可接着点传送", x: 472, y: 112 }
+    ],
+    branch_room: [
+      { label: "走进宝物触发区", sub: "(208, 112) · trigger + 可交互", x: 208, y: 112 },
+      { label: "走到商人线索旁", sub: "(288, 112) · 离开触发区", x: 288, y: 112 },
+      { label: "撞向障碍格", sub: "(176, 208) · movement_blocked", x: 176, y: 208 },
+      { label: "走到返回传送门旁", sub: "(48, 112) · 可接着点传送", x: 48, y: 112 }
+    ]
+  };
+
+  var COLOR_HEX = { player: "#62d6ff", enemy: "#ff9a9a", entity: "#c4b3ff" };
+  var CUE_COLOR = { accent: "#62d6ff", danger: "#ff7a8a", gold: "#ffb35c", violet: "#b9a6ff", green: "#64e0a3" };
+
+  function $(id) { return document.getElementById(id); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function round(v, p) { var m = Math.pow(10, p == null ? 1 : p); return Math.round(v * m) / m; }
+
+  function pointInArea(x, y, a) {
+    return x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height;
+  }
+
+  function setup() {
+    if (!core) {
+      $("scene-hint").textContent = "GM009 表现核心未加载";
+      return;
+    }
+    if (gm8 && typeof gm8.createSceneSystem === "function") {
+      sys8 = gm8.createSceneSystem();
+      sys8.drainEvents();
+      sys8.registerEntity("hero", { name: "主角", tags: ["player"] });
+      sys8.drainEvents();
+      sourceMode = "gm008";
+    } else {
+      fallback = {
+        sceneId: "dungeon_corridor",
+        views: clone(FALLBACK_VIEWS)
+      };
+      sourceMode = "fallback";
+    }
+    renderer = core.createSceneRenderer(null, { interpolation_seconds: 0.22, cue_ttl_seconds: 0.8 });
+    syncViewImmediate();
+    depthSceneId = gridSceneId();
+    renderer.configureDepth({ enabled: true, occluders: demoOccluders(depthSceneId) });
+    bindEvents();
+    rebuildSceneOptions();
+    rebuildQuickMoves();
+    renderAll(true);
+    window.__GM009Demo = {
+      mode: sourceMode,
+      source: sys8,
+      renderer: renderer,
+      loadScene: uiLoadScene,
+      resetSystem: uiResetSystem,
+      moveHeroTo: doMoveHero,
+      useNearestPortal: doUsePortal,
+      requestNearestInteract: doRequestInteract,
+      configureDepth: function (cfg) {
+        var st = renderer.configureDepth(cfg);
+        depthSceneId = st.depth.enabled ? gridSceneId() : null;
+        if ($("opt-depth")) $("opt-depth").checked = st.depth.enabled;
+        dirty = true;
+        renderAll(true, st);
+        return st;
+      },
+      setCamera: function (camera) {
+        var st = renderer.setCamera(camera);
+        dirty = true;
+        renderAll(true, st);
+        return st;
+      },
+      demoDepth: function (enabled) { return applyDepth(enabled !== false); },
+      depthState: function () { return renderer.getRenderState().depth; },
+      tick: function (dt) {
+        var st = renderer.tick(typeof dt === "number" ? dt : 0.25);
+        renderAll(true, st);
+        return st;
+      },
+      getState: function () {
+        return {
+          mode: sourceMode,
+          sceneId: gridSceneId(),
+          state: renderer.getRenderState(),
+          logCount: eventLog.length
+        };
+      },
+      render: function () { renderAll(true); }
+    };
+  }
+
+  function gridSceneId() {
+    if (sys8) return sys8.getViewState().scene_id;
+    return fallback ? fallback.sceneId : "";
+  }
+
+  function currentView() {
+    if (sys8) return sys8.getViewState();
+    return clone(fallback.views[fallback.sceneId]);
+  }
+
+  function syncViewImmediate() {
+    renderer.setViewState(currentView(), { immediate: true });
+    dirty = true;
+  }
+
+  function rebuildSceneOptions() {
+    var sel = $("scene-select");
+    sel.innerHTML = "";
+    var scenes = [];
+    if (sys8) {
+      var list = sys8.listScenes();
+      scenes = list.map(function (s) {
+        var id = typeof s === "string" ? s : (s.id || s.scene_id);
+        var nm = typeof s === "string" ? id : (s.name || s.scene_name || id);
+        return { id: id, name: nm };
+      });
+    } else {
+      Object.keys(fallback.views).forEach(function (id) {
+        scenes.push({ id: id, name: fallback.views[id].scene_name || id });
+      });
+    }
+    scenes.forEach(function (s) {
+      var opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name + " · " + s.id;
+      sel.appendChild(opt);
+    });
+    sel.value = gridSceneId();
+  }
+
+  function rebuildQuickMoves() {
+    var wrap = $("quick-moves");
+    wrap.innerHTML = "";
+    var list = QUICK_ACTIONS[gridSceneId()] || [];
+    list.forEach(function (q) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("data-x", q.x);
+      btn.setAttribute("data-y", q.y);
+      btn.innerHTML = "<b>" + esc(q.label) + "</b><small>" + esc(q.sub) + "</small>";
+      btn.addEventListener("click", function () { doMoveHero(q.x, q.y); });
+      wrap.appendChild(btn);
+    });
+    ["opt-grid", "opt-routes", "opt-labels"].forEach(function (id) {
+      // 复选框初始状态与 core 默认一致，不重置用户当前选择。
+    });
+  }
+
+  function bindEvents() {
+    $("btn-load").addEventListener("click", uiLoadScene);
+    $("btn-reset").addEventListener("click", uiResetSystem);
+    $("btn-portal").addEventListener("click", doUsePortal);
+    $("btn-interact").addEventListener("click", doRequestInteract);
+    $("btn-tick").addEventListener("click", function () {
+      var st = renderer.tick(0.25);
+      renderAll(true, st);
+      setToast("已手动推进 0.25s · cue " + st.stats.active_cue_count + " 条", "ok");
+    });
+    $("opt-grid").addEventListener("change", applyOption);
+    $("opt-routes").addEventListener("change", applyOption);
+    $("opt-labels").addEventListener("change", applyOption);
+    $("opt-depth").addEventListener("change", function () {
+      applyDepth($("opt-depth").checked);
+    });
+    $("btn-cam-left").addEventListener("click", function () { shiftCamera(-48); });
+    $("btn-cam-right").addEventListener("click", function () { shiftCamera(48); });
+    $("render-svg").addEventListener("click", function (ev) {
+      if (sourceMode !== "gm008") return;
+      var rect = $("render-svg").getBoundingClientRect();
+      var st = renderer.getRenderState();
+      if (!st.scene) return;
+      var x = (ev.clientX - rect.left) / rect.width * st.scene.width_px;
+      var y = (ev.clientY - rect.top) / rect.height * st.scene.height_px;
+      if (st.depth && st.depth.enabled) {
+        x += st.depth.camera.x;
+        y += st.depth.camera.y;
+      }
+      doMoveHero(Math.round(x), Math.round(y));
+    });
+  }
+
+  function applyOption() {
+    renderer.setOptions({
+      show_grid: $("opt-grid").checked,
+      show_routes: $("opt-routes").checked,
+      show_labels: $("opt-labels").checked
+    });
+    renderAll(true);
+  }
+
+  function applyDepth(enabled) {
+    if (!renderer) return null;
+    var sid = gridSceneId();
+    var cfg = enabled === false ? { enabled: false } : { enabled: true, occluders: demoOccluders(sid) };
+    var st = renderer.configureDepth(cfg);
+    depthSceneId = st.depth.enabled ? sid : null;
+    if ($("opt-depth")) $("opt-depth").checked = st.depth.enabled;
+    dirty = true;
+    renderAll(true, st);
+    setToast(st.depth.enabled ? "纵深预设已启用 · 4 层视差 + 前景遮挡" : "纵深已关闭 · 回到固定 8 层平面表现", st.depth.enabled ? "ok" : "");
+    return st;
+  }
+
+  function shiftCamera(dx) {
+    if (!renderer) return null;
+    var cur = renderer.getRenderState();
+    if (!cur.depth || !cur.depth.enabled) {
+      setToast("先勾选「启用纵深预设」再移动相机", "bad");
+      return null;
+    }
+    var cam = cur.depth.camera;
+    var st = renderer.setCamera({ x: cam.x + dx, y: cam.y });
+    dirty = true;
+    renderAll(true, st);
+    setToast("相机 x=" + st.depth.camera.x + " · 观察四层视差位移与前景遮挡", "ok");
+    return st;
+  }
+
+  function syncDepthScene() {
+    if (!renderer || !$("opt-depth") || !$("opt-depth").checked) return false;
+    var sid = gridSceneId();
+    if (!sid || sid === depthSceneId) return false;
+    depthSceneId = sid;
+    renderer.configureDepth({ enabled: true, occluders: demoOccluders(sid) });
+    return true;
+  }
+
+  function setToast(msg, kind) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.className = "toast" + (kind ? " " + kind : "");
+  }
+
+  function setResult(ok, title, detail, travel) {
+    var box = $("action-result");
+    var kind = box.querySelector(".result-kind");
+    kind.textContent = ok ? (travel ? "成功 · 场景切换" : "成功") : "未执行";
+    kind.className = "result-kind " + (ok ? (travel ? "travel" : "ok") : "bad");
+    box.querySelector(".result-title").textContent = title;
+    box.querySelector(".result-detail").textContent = detail;
+  }
+
+  function summarizePayload(type, payload) {
+    payload = payload || {};
+    if (type === "entity_moved") {
+      return (payload.entity_id || "?") + " (" + round(payload.from && payload.from.x, 0) + ", " + round(payload.from && payload.from.y, 0) + ") → (" + round(payload.to && payload.to.x, 0) + ", " + round(payload.to && payload.to.y, 0) + ")";
+    }
+    if (type === "movement_blocked") {
+      return (payload.entity_id || "?") + " 尝试 (" + round(payload.to && payload.to.x, 0) + ", " + round(payload.to && payload.to.y, 0) + ") · " + (payload.reason || "blocked");
+    }
+    if (type === "area_entered" || type === "area_exited") return (payload.entity_id || "?") + " → " + (payload.area_id || "?") + " (" + (payload.kind || "") + ")";
+    if (type === "trigger_fired") return (payload.entity_id || "?") + " 触发 " + (payload.area_id || "?");
+    if (type === "portal_used") return (payload.from_scene || "?") + "/" + (payload.portal_id || "?") + " → " + (payload.to_scene || "?") + "/" + (payload.spawn_id || "?");
+    if (type === "interact_requested") return (payload.entity_id || "?") + " → " + (payload.interactable_id || "?") + " (" + (payload.kind || "") + ")";
+    if (type === "scene_loaded") return (payload.scene_id || "?") + " (previous " + (payload.previous_scene_id || "—") + ")";
+    if (type === "scene_reset") return payload.system_id || "";
+    if (type === "scene_created") return "start_scene=" + (payload.start_scene || "?");
+    if (type === "entity_added") return (payload.entity_id || "?") + " @(" + round(payload.x, 0) + ", " + round(payload.y, 0) + ")";
+    if (type === "entity_removed") return payload.entity_id || "?";
+    return JSON.stringify(payload);
+  }
+
+  function eventClass(type) {
+    if (type === "movement_blocked") return "bad";
+    if (type === "trigger_fired" || type === "interact_requested") return "good";
+    if (type === "portal_used" || type === "scene_loaded") return "violet";
+    if (type === "area_entered" || type === "area_exited") return "hot";
+    return "";
+  }
+
+  function pushLog(ev, cue) {
+    eventLog.unshift({
+      seq: ++logSeq,
+      type: ev.type,
+      summary: summarizePayload(ev.type, ev.payload),
+      cueKind: cue ? cue.kind : null
+    });
+    if (eventLog.length > 120) eventLog.pop();
+  }
+
+  function renderLog() {
+    var wrap = $("event-log");
+    $("event-count").textContent = String(eventLog.length);
+    if (!eventLog.length) {
+      wrap.innerHTML = '<div class="log-empty">暂无事件 · 在右侧操作演示源后显示</div>';
+      return;
+    }
+    wrap.innerHTML = eventLog.map(function (item) {
+      return '<div class="log-line ' + eventClass(item.type) + '"><b>#' + item.seq + " · " + esc(item.type) + '</b><span>' + esc(item.summary) +
+        (item.cueKind ? '<em>→ cue: ' + esc(item.cueKind) + "</em>" : '<em>→ 无 cue</em>') + "</span></div>";
+    }).join("");
+  }
+
+  /* ===== 演示源动作（GM008 真实运行时 / 内置快照降级） ===== */
+
+  function consumeRuntimeEvents() {
+    if (!sys8) return;
+    var events = sys8.drainEvents();
+    var st = sys8.getViewState();
+    renderer.setViewState(st);
+    events.forEach(function (ev) {
+      var res = renderer.handleEvent(ev);
+      pushLog(ev, res && res.cue ? res.cue : null);
+    });
+    if (st.scene_id !== $("scene-select").value) {
+      $("scene-select").value = st.scene_id;
+      rebuildQuickMoves();
+    }
+    dirty = true;
+    renderAll(true);
+  }
+
+  function doMoveHero(x, y) {
+    x = Number(x); y = Number(y);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    if (sys8) {
+      var res = sys8.moveEntity("hero", x, y);
+      consumeRuntimeEvents();
+      if (res && res.ok) {
+        setResult(true, "移动成功 → (" + round(x, 0) + ", " + round(y, 0) + ")", "外部演示源已改坐标；GM009 收到新 scene.view 后从旧显示坐标向新目标插值（默认 0.22s）。", false);
+        setToast("移动事件已送入 GM009 · 观察 token 插值 / 区域 cue", "ok");
+      } else {
+        setResult(false, "移动未执行 · " + (res && res.reason || "blocked"), "GM008 拒绝了这次移动；GM009 收到 movement_blocked 后只在尝试点画阻挡 cue，不改坐标。", false);
+        setToast("movement_blocked → 阻挡 cue", "bad");
+      }
+      return res;
+    }
+    return fallbackMoveHero(x, y);
+  }
+
+  function doUsePortal() {
+    if (sys8) {
+      var near = sys8.findNearbyPortal("hero");
+      if (!near) {
+        setResult(false, "附近没有可用传送门", "先用快捷按钮走到传送门旁（距离 ≤ radius）。", false);
+        setToast("未找到附近传送门", "bad");
+        return { ok: false, reason: "no_portal_in_range" };
+      }
+      var pid = near.id || near.portal_id;
+      var res = sys8.usePortal(pid, "hero");
+      var before = gridSceneId();
+      consumeRuntimeEvents();
+      var travel = gridSceneId() !== before;
+      if (res && res.ok) {
+        setResult(true, "已使用传送门 → " + gridSceneId(), "场景切换后 GM009 立即清空旧场景 cue、实体立即就位；portal_used 事件在新场景目标出生点生成到达 cue。", true);
+        setToast("portal_used → 新场景到达 cue", "ok");
+      } else {
+        setResult(false, "传送未执行 · " + (res && res.reason || ""), "外部演示源拒绝；GM009 只负责显示，不解释传送规则。", false);
+      }
+      return res;
+    }
+    return fallbackUsePortal();
+  }
+
+  function doRequestInteract() {
+    if (sys8) {
+      var near = sys8.findNearbyInteractable("hero");
+      if (!near) {
+        setResult(false, "附近没有可交互点", "先走到交互点旁（距离 ≤ radius）。", false);
+        setToast("未找到附近交互点", "bad");
+        return { ok: false, reason: "no_interactable_in_range" };
+      }
+      var iid = near.id || near.interactable_id;
+      var res = sys8.requestInteract("hero", iid);
+      consumeRuntimeEvents();
+      if (res && res.ok) {
+        setResult(true, "交互请求已发出 · " + iid, "GM008 只写事件 interact_requested；GM009 在交互点上画绿色脉冲 cue。", false);
+        setToast("interact_requested → 交互 cue", "ok");
+      } else {
+        setResult(false, "交互未执行 · " + (res && res.reason || ""), "外部演示源拒绝；GM009 不改运行状态。", false);
+      }
+      return res;
+    }
+    return fallbackRequestInteract();
+  }
+
+  function uiLoadScene() {
+    var id = $("scene-select").value;
+    if (!id) return;
+    if (sys8) {
+      var def = sys8.getSceneDef(id);
+      var firstSpawn = def && def.spawn_points && def.spawn_points[0] ? def.spawn_points[0].id : null;
+      var res = sys8.loadScene(id, firstSpawn ? { spawn_id: firstSpawn } : {});
+      var events = sys8.drainEvents();
+      var v = sys8.getViewState();
+      var sp = v.spawn_points && v.spawn_points[0] ? v.spawn_points[0].id : null;
+      sys8.registerEntity("hero", { name: "主角", tags: ["player"], spawn_id: sp });
+      events = events.concat(sys8.drainEvents());
+      renderer.reset();
+      renderer.setViewState(sys8.getViewState(), { immediate: true });
+      events.forEach(function (ev) {
+        var r = renderer.handleEvent(ev);
+        pushLog(ev, r && r.cue ? r.cue : null);
+      });
+      rebuildSceneOptions();
+      rebuildQuickMoves();
+      dirty = true;
+      renderAll(true);
+      setResult(res && res.ok !== false, "载入场景 · " + ((v.scene_name) || id), "场景切换：GM009 立即切视图、清空旧 cue；主角在新场景出生点就位。", true);
+      setToast("已载入 " + id, "ok");
+      return;
+    }
+    fallbackLoadScene(id);
+  }
+
+  function uiResetSystem() {
+    if (sys8) {
+      sys8.reset();
+      var events = sys8.drainEvents();
+      sys8.registerEntity("hero", { name: "主角", tags: ["player"] });
+      events = events.concat(sys8.drainEvents());
+      renderer.reset();
+      renderer.setViewState(sys8.getViewState(), { immediate: true });
+      events.forEach(function (ev) {
+        var r = renderer.handleEvent(ev);
+        pushLog(ev, r && r.cue ? r.cue : null);
+      });
+      rebuildSceneOptions();
+      rebuildQuickMoves();
+      dirty = true;
+      renderAll(true);
+      setResult(true, "系统已重置", "GM008 回到 dungeon_corridor 并重新注册主角；GM009 同步整份新视图、清空 cue。", true);
+      setToast("已重置演示源", "ok");
+      return;
+    }
+    fallbackReset();
+  }
+
+  /* ===== 内置快照降级模式（无 GM008 核心文件时可用） ===== */
+
+  function fallbackEmit(events) {
+    var v = fallback.views[fallback.sceneId];
+    renderer.setViewState(v);
+    events.forEach(function (ev) {
+      var r = renderer.handleEvent(ev);
+      pushLog(ev, r && r.cue ? r.cue : null);
+    });
+    dirty = true;
+    renderAll(true);
+  }
+
+  function fallbackEntity() {
+    var v = fallback.views[fallback.sceneId];
+    return v.entities && v.entities[0] ? v.entities[0] : null;
+  }
+
+  function fallbackMoveHero(x, y) {
+    var v = fallback.views[fallback.sceneId];
+    var hero = fallbackEntity();
+    if (!hero) return { ok: false, reason: "unknown_entity" };
+    var ts = v.tile_size || 32;
+    var tx = Math.floor(x / ts), ty = Math.floor(y / ts);
+    var blocked = (v.blocked_tiles || []).some(function (bt) { return bt[0] === tx && bt[1] === ty; });
+    var sceneId = fallback.sceneId;
+    if (blocked) {
+      fallbackEmit([{ type: "movement_blocked", payload: { scene_id: sceneId, entity_id: hero.id, from: { x: hero.x, y: hero.y }, to: { x: x, y: y }, reason: "blocked_tile" } }]);
+      setResult(false, "移动被障碍格阻挡 → (" + round(x, 0) + ", " + round(y, 0) + ")", "内置快照只模拟视图更新与事件，不执行寻路或碰撞规则。", false);
+      setToast("movement_blocked → 阻挡 cue", "bad");
+      return { ok: false, reason: "blocked_tile" };
+    }
+    var oldAreas = (hero.areas || []).slice();
+    var newAreas = (v.areas || []).filter(function (a) { return pointInArea(x, y, a); }).map(function (a) { return a.id; });
+    var events = [];
+    oldAreas.forEach(function (aid) {
+      if (newAreas.indexOf(aid) === -1) {
+        var a = (v.areas || []).filter(function (z) { return z.id === aid; })[0];
+        events.push({ type: "area_exited", payload: { scene_id: sceneId, entity_id: hero.id, area_id: aid, kind: a ? a.kind : "zone" } });
+      }
+    });
+    newAreas.forEach(function (aid) {
+      if (oldAreas.indexOf(aid) === -1) {
+        var a = (v.areas || []).filter(function (z) { return z.id === aid; })[0];
+        events.push({ type: "area_entered", payload: { scene_id: sceneId, entity_id: hero.id, area_id: aid, kind: a ? a.kind : "zone" } });
+        if (a && a.kind === "trigger" && !a.fired) {
+          a.fired = true;
+          events.push({ type: "trigger_fired", payload: { scene_id: sceneId, entity_id: hero.id, area_id: aid, once: !!a.once } });
+        }
+      }
+    });
+    events.unshift({ type: "entity_moved", payload: { scene_id: sceneId, entity_id: hero.id, from: { x: hero.x, y: hero.y }, to: { x: x, y: y } } });
+    hero.x = x; hero.y = y; hero.tx = tx; hero.ty = ty; hero.areas = newAreas;
+    fallbackEmit(events);
+    setResult(true, "移动成功 → (" + round(x, 0) + ", " + round(y, 0) + ")", "内置快照已更新视图；同场景更新会让 token 从旧显示坐标插值，并走事件 cue 映射。", false);
+    setToast("内置快照：已更新视图与事件", "ok");
+    return { ok: true };
+  }
+
+  function fallbackLoadScene(id) {
+    if (!fallback.views[id]) return;
+    fallback.sceneId = id;
+    fallback.views[id] = clone(FALLBACK_VIEWS[id]);
+    var v = fallback.views[id];
+    renderer.reset();
+    renderer.setViewState(v, { immediate: true });
+    var events = [{ type: "scene_loaded", payload: { scene_id: id, previous_scene_id: null, spawn_id: null } }];
+    events.forEach(function (ev) { pushLog(ev, null); });
+    rebuildSceneOptions();
+    rebuildQuickMoves();
+    dirty = true;
+    renderAll(true);
+    setResult(true, "载入场景 · " + (v.scene_name || id), "内置快照模式：整份视图替换，旧 cue 清空，实体立即就位。", true);
+    setToast("已载入 " + id, "ok");
+  }
+
+  function fallbackReset() {
+    fallback.views = clone(FALLBACK_VIEWS);
+    fallback.sceneId = "dungeon_corridor";
+    renderer.reset();
+    renderer.setViewState(fallback.views[fallback.sceneId], { immediate: true });
+    pushLog({ type: "scene_reset", payload: { system_id: "gm008-demo" } }, null);
+    rebuildSceneOptions();
+    rebuildQuickMoves();
+    dirty = true;
+    renderAll(true);
+    setResult(true, "系统已重置", "内置快照已回到 dungeon_corridor。", true);
+    setToast("已重置内置快照", "ok");
+  }
+
+  function fallbackUsePortal() {
+    var v = fallback.views[fallback.sceneId];
+    var hero = fallbackEntity();
+    if (!hero) return { ok: false, reason: "unknown_entity" };
+    var portal = null;
+    (v.portals || []).forEach(function (p) {
+      var d = Math.sqrt(Math.pow(hero.x - p.x, 2) + Math.pow(hero.y - p.y, 2));
+      if (d <= p.radius) portal = p;
+    });
+    if (!portal) {
+      setResult(false, "附近没有可用传送门", "先用快捷按钮走到传送门旁（距离 ≤ radius）。", false);
+      setToast("未找到附近传送门", "bad");
+      return { ok: false, reason: "no_portal_in_range" };
+    }
+    var fromScene = fallback.sceneId;
+    var target = fallback.views[portal.target_scene];
+    if (!target) return { ok: false, reason: "unknown_target_scene" };
+    fallback.views[portal.target_scene] = clone(FALLBACK_VIEWS[portal.target_scene]);
+    target = fallback.views[portal.target_scene];
+    fallback.sceneId = portal.target_scene;
+    var spawn = (target.spawn_points || []).filter(function (s) { return s.id === portal.target_spawn; })[0] || (target.spawn_points || [])[0];
+    var newHero = target.entities && target.entities[0];
+    if (newHero && spawn) { newHero.x = spawn.x; newHero.y = spawn.y; newHero.tx = spawn.tx; newHero.ty = spawn.ty; newHero.areas = []; }
+    renderer.setViewState(target);
+    var events = [
+      { type: "portal_used", payload: { from_scene: fromScene, portal_id: portal.id, entity_id: hero.id, to_scene: portal.target_scene, spawn_id: portal.target_spawn } },
+      { type: "scene_loaded", payload: { scene_id: portal.target_scene, previous_scene_id: fromScene, spawn_id: portal.target_spawn } }
+    ];
+    events.forEach(function (ev) {
+      var r = renderer.handleEvent(ev);
+      pushLog(ev, r && r.cue ? r.cue : null);
+    });
+    rebuildSceneOptions();
+    rebuildQuickMoves();
+    dirty = true;
+    renderAll(true);
+    setResult(true, "已使用传送门 → " + portal.target_scene, "内置快照已切场景；portal_used 在新场景出生点生成到达 cue。", true);
+    setToast("portal_used → 新场景到达 cue", "ok");
+    return { ok: true };
+  }
+
+  function fallbackRequestInteract() {
+    var v = fallback.views[fallback.sceneId];
+    var hero = fallbackEntity();
+    if (!hero) return { ok: false, reason: "unknown_entity" };
+    var it = null;
+    (v.interactables || []).forEach(function (o) {
+      var d = Math.sqrt(Math.pow(hero.x - o.x, 2) + Math.pow(hero.y - o.y, 2));
+      if (d <= o.radius) it = o;
+    });
+    if (!it) {
+      setResult(false, "附近没有可交互点", "先走到交互点旁（距离 ≤ radius）。", false);
+      setToast("未找到附近交互点", "bad");
+      return { ok: false, reason: "no_interactable_in_range" };
+    }
+    var ev = { type: "interact_requested", payload: { scene_id: fallback.sceneId, entity_id: hero.id, interactable_id: it.id, kind: it.kind || "" } };
+    var r = renderer.handleEvent(ev);
+    pushLog(ev, r && r.cue ? r.cue : null);
+    dirty = true;
+    renderAll(true);
+    setResult(true, "交互请求已发出 · " + it.id, "内置快照只写事件；GM009 在交互点画脉冲 cue。", false);
+    setToast("interact_requested → 交互 cue", "ok");
+    return { ok: true };
+  }
+
+  /* ===== 画布渲染（SVG） ===== */
+
+  function depthBandOpacity(layer) {
+    return Math.max(0.12, Math.min(1, layer.opacity * (0.25 + layer.tint_alpha * 0.9)));
+  }
+
+  function renderDepthBackdrop(p, state, W, H) {
+    p.push('<g data-depth-backdrop="1">');
+    p.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#depthSky)"/>');
+    state.depth.layers.forEach(function (layer) {
+      if (layer.role === "foreground") return;
+      var step = Math.max(70, 190 - layer.detail_level * 90);
+      var baseY = H * (layer.role === "far" ? 0.62 : (layer.role === "mid" ? 0.74 : 0.88)) + layer.offset_y;
+      var peak = (layer.role === "far" ? 90 : (layer.role === "mid" ? 64 : 22)) * layer.scale;
+      var startX = -step * 2 + (((layer.offset_x % step) + step) % step);
+      var op = depthBandOpacity(layer);
+      p.push('<g data-depth-layer="' + esc(layer.id) + '" opacity="' + op.toFixed(2) + '">');
+      var x;
+      if (layer.role === "far") {
+        for (x = startX; x < W + step * 2; x += step) {
+          p.push('<path d="M ' + round(x, 1) + ' ' + round(baseY, 1) +
+            ' L ' + round(x + step * 0.34, 1) + ' ' + round(baseY - peak, 1) +
+            ' L ' + round(x + step * 0.52, 1) + ' ' + round(baseY - peak * 0.62, 1) +
+            ' L ' + round(x + step * 0.72, 1) + ' ' + round(baseY - peak * 0.88, 1) +
+            ' L ' + round(x + step, 1) + ' ' + round(baseY, 1) + ' Z" fill="' + layer.tint + '"/>');
+        }
+      } else if (layer.role === "mid") {
+        for (x = startX; x < W + step * 2; x += step) {
+          p.push('<path d="M ' + round(x, 1) + ' ' + round(baseY, 1) +
+            ' Q ' + round(x + step * 0.28, 1) + ' ' + round(baseY - peak, 1) + ' ' + round(x + step * 0.56, 1) + ' ' + round(baseY - peak * 0.35, 1) +
+            ' Q ' + round(x + step * 0.8, 1) + ' ' + round(baseY, 1) + ' ' + round(x + step, 1) + ' ' + round(baseY, 1) + ' Z" fill="' + layer.tint + '"/>');
+          if (layer.detail_level >= 0.6) {
+            p.push('<rect x="' + round(x + step * 0.62, 1) + '" y="' + round(baseY - peak * 1.05, 1) + '" width="' + round(step * 0.12, 1) + '" height="' + round(peak * 1.05, 1) + '" fill="' + layer.tint + '"/>');
+          }
+        }
+      } else {
+        p.push('<rect x="' + (-step) + '" y="' + round(baseY, 1) + '" width="' + round(W + step * 3, 1) + '" height="' + round(Math.max(0, H - baseY), 1) + '" fill="' + layer.tint + '"/>');
+      }
+      if (state.options.show_labels) {
+        p.push('<text x="8" y="' + round(Math.max(12, baseY - peak - 4), 1) + '" fill="' + layer.tint + '" font-size="8.5" font-family="Microsoft YaHei, sans-serif" opacity=".9">' +
+          esc(layer.id) + ' · ' + layer.parallax_x + 'x · s' + layer.scale + ' · d' + layer.detail_level + '</text>');
+      }
+      p.push('</g>');
+    });
+    p.push('</g>');
+  }
+
+  function renderDepthOccluders(p, state) {
+    var byId = {};
+    state.depth.occluders.forEach(function (o) { byId[o.id] = o; });
+    var order = [];
+    state.depth.occlusion.draw_order.forEach(function (d) {
+      if (d.kind === "occluder" && byId[d.id]) order.push(d.id);
+    });
+    state.depth.occluders.forEach(function (o) { if (order.indexOf(o.id) === -1) order.push(o.id); });
+    order.forEach(function (id) {
+      var o = byId[id];
+      if (!o) return;
+      var x = o.screen_x, y = o.screen_y, w = o.screen_width, h = o.screen_height;
+      p.push('<g data-depth-occluder="' + esc(o.id) + '" opacity=".94">');
+      p.push('<title>前景遮挡物 · ' + esc(o.name) + ' · layer ' + esc(o.layer_id) + ' · draw_z ' + o.draw_z + '</title>');
+      p.push('<rect x="' + round(x + w * 0.38, 1) + '" y="' + round(y + h * 0.45, 1) + '" width="' + round(w * 0.24, 1) + '" height="' + round(h * 0.55, 1) + '" rx="3" fill="#0a1220" stroke="#36577d" stroke-width="1.2"/>');
+      p.push('<circle cx="' + round(x + w * 0.5, 1) + '" cy="' + round(y + h * 0.34, 1) + '" r="' + round(w * 0.42, 1) + '" fill="#0d1a2c" stroke="#3f6390" stroke-width="1.4"/>');
+      p.push('<circle cx="' + round(x + w * 0.28, 1) + '" cy="' + round(y + h * 0.5, 1) + '" r="' + round(w * 0.3, 1) + '" fill="#0b1626" stroke="#35577e" stroke-width="1.2"/>');
+      p.push('<circle cx="' + round(x + w * 0.72, 1) + '" cy="' + round(y + h * 0.5, 1) + '" r="' + round(w * 0.3, 1) + '" fill="#0b1626" stroke="#35577e" stroke-width="1.2"/>');
+      if (state.options.show_labels) {
+        p.push('<text x="' + round(x + w * 0.5, 1) + '" y="' + round(Math.max(10, y - 5), 1) + '" text-anchor="middle" fill="#9ec4ef" font-size="9" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#08111e" stroke-width="2.8" stroke-linejoin="round">' + esc(o.name) + '</text>');
+      }
+      p.push('</g>');
+    });
+  }
+
+  function renderSvg(state) {
+    var svg = $("render-svg");
+    if (!state || !state.ready || !state.scene) {
+      svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#8da0bc" font-size="13">等待 scene.view 快照</text>';
+      return;
+    }
+    var sc = state.scene;
+    var W = sc.width_px, H = sc.height_px;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", H);
+    var opts = state.options;
+    var depthOn = !!(state.depth && state.depth.enabled);
+    var depthCam = depthOn ? state.depth.camera : { x: 0, y: 0 };
+    var worldTransform = depthOn ? ' transform="translate(' + (-depthCam.x) + ' ' + (-depthCam.y) + ')"' : '';
+    var p = [];
+    p.push('<defs>');
+    p.push('<linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16243b"/><stop offset="1" stop-color="#0d1728"/></linearGradient>');
+    if (depthOn) p.push('<linearGradient id="depthSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#203a5e"/><stop offset=".55" stop-color="#14253d"/><stop offset="1" stop-color="#0b1524"/></linearGradient>');
+    p.push('<pattern id="blockedHatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#172236"/><line x1="0" y1="0" x2="0" y2="10" stroke="#48628f" stroke-width="2.4"/></pattern>');
+    p.push('<radialGradient id="tokenPlayer" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#b8f2ff"/><stop offset=".45" stop-color="#62d6ff"/><stop offset="1" stop-color="#24617f"/></radialGradient>');
+    p.push('<radialGradient id="tokenEnemy" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffd0d0"/><stop offset=".45" stop-color="#ff9a9a"/><stop offset="1" stop-color="#7a2f3a"/></radialGradient>');
+    p.push('<radialGradient id="tokenEntity" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#f0e9ff"/><stop offset=".45" stop-color="#c4b3ff"/><stop offset="1" stop-color="#4f4380"/></radialGradient>');
+    p.push('</defs>');
+
+    if (depthOn) renderDepthBackdrop(p, state, W, H);
+
+    // layer 1: floor
+    p.push('<g data-layer="floor">');
+    if (!depthOn) p.push('<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="url(#floorGrad)"/>');
+    p.push('<rect x="0.75" y="0.75" width="' + (W - 1.5) + '" height="' + (H - 1.5) + '" rx="9" fill="none" stroke="#3a547d" stroke-width="1.5"/>');
+    p.push('<text x="10" y="' + (H - 10) + '" fill="#4d6284" font-size="9" font-family="Microsoft YaHei, sans-serif">' + esc(sc.id) + ' · ' + W + "×" + H + '</text>');
+    p.push('</g>');
+
+    if (depthOn) p.push('<g data-depth-world="gameplay"' + worldTransform + '>');
+
+    // layer 2: grid
+    if (opts.show_grid) {
+      p.push('<g data-layer="grid" stroke="#243956" stroke-width="1" opacity=".9">');
+      state.grid.vertical_lines.forEach(function (x) { p.push('<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + H + '"/>'); });
+      state.grid.horizontal_lines.forEach(function (y) { p.push('<line x1="0" y1="' + y + '" x2="' + W + '" y2="' + y + '"/>'); });
+      p.push('</g>');
+    }
+
+    // layer 3: areas
+    p.push('<g data-layer="areas">');
+    state.areas.forEach(function (a) {
+      var zone = a.style_key === "zone";
+      var fired = a.style_key === "trigger_fired";
+      var stroke = fired ? "#64e0a3" : (zone ? "#62d6ff" : "#ffb35c");
+      var fill = fired ? "rgba(100,224,163,.12)" : (zone ? "rgba(98,214,255,.065)" : "rgba(255,179,92,.10)");
+      p.push('<rect x="' + a.x + '" y="' + a.y + '" width="' + a.width + '" height="' + a.height + '" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.35" stroke-dasharray="' + (zone ? "5 4" : "3 3") + '" opacity="' + (fired ? ".95" : ".82") + '"><title>' + esc(a.kind + " · " + a.name + (a.once ? " (once)" : "") + (a.fired ? " · fired" : "")) + '</title></rect>');
+      if (opts.show_labels) {
+        var label = (fired ? "✓ " : "") + a.name;
+        // zone 标签放左上角；嵌套的 trigger 标签放右下角，避免和父区域、实体、传送门标签挤在一起。
+        var isTrigger = a.kind === "trigger" && a.height >= 28;
+        var atx = isTrigger ? (a.x + a.width - 6) : (a.x + 6);
+        var ay = isTrigger ? (a.y + a.height - 6) : (a.y + 13);
+        var anchorAttr = isTrigger ? ' text-anchor="end"' : '';
+        p.push('<text x="' + atx + '" y="' + ay + '"' + anchorAttr + ' fill="' + stroke + '" font-size="9.5" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="3" stroke-linejoin="round" opacity=".92">' + esc(label) + '</text>');
+      }
+    });
+    p.push('</g>');
+
+    // layer 4: patrol routes
+    if (opts.show_routes) {
+      p.push('<g data-layer="patrol_routes">');
+      state.patrol_routes.forEach(function (r) {
+        if (!r.segments || !r.segments.length) return;
+        var d = r.segments.map(function (s) { return (s.x1 === s.x2 && s.y1 === s.y2) ? "" : "M" + s.x1 + " " + s.y1 + " L" + s.x2 + " " + s.y2; }).join(" ");
+        p.push('<path d="' + d + '" fill="none" stroke="#b9a6ff" stroke-width="1.6" stroke-dasharray="3 5" opacity=".8"/>');
+        r.points.forEach(function (pt) {
+          p.push('<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="2.5" fill="#b9a6ff" opacity=".85"/>');
+        });
+        if (opts.show_labels && r.points.length) {
+          var lp = r.points[r.points.length - 1];
+          var anchor = lp[0] > W - 70 ? "end" : "middle";
+          var tx = anchor === "end" ? lp[0] + 2 : lp[0];
+          var ty = lp[1] - 7 < 12 ? lp[1] + 15 : lp[1] - 7;
+          p.push('<text x="' + tx + '" y="' + ty + '" text-anchor="' + anchor + '" fill="#b9a6ff" font-size="8.8" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.8" stroke-linejoin="round"><title>巡逻 · ' + esc(r.name) + '</title>巡逻</text>');
+        }
+      });
+      p.push('</g>');
+    }
+
+    // layer 5: markers (spawn points / portals / interactables)
+    p.push('<g data-layer="markers">');
+    state.spawn_points.forEach(function (sp) {
+      p.push('<rect x="' + (sp.x - 4) + '" y="' + (sp.y - 4) + '" width="8" height="8" transform="rotate(45 ' + sp.x + " " + sp.y + ')" fill="#23364f" stroke="#7fa9d8" stroke-width="1.3"><title>出生点 · ' + esc(sp.name) + '</title></rect>');
+      if (opts.show_labels) {
+        var sy = sp.y - 11 < 12 ? sp.y + 19 : sp.y - 11;
+        p.push('<text x="' + sp.x + '" y="' + sy + '" text-anchor="middle" fill="#9db7d8" font-size="8.8" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.8" stroke-linejoin="round">' + esc(sp.name) + '</text>');
+      }
+    });
+    state.portals.forEach(function (po) {
+      p.push('<g><title>传送门 · ' + esc(po.name) + ' → ' + esc(po.target_scene) + '/' + esc(po.target_spawn) + '</title>');
+      p.push('<circle cx="' + po.x + '" cy="' + po.y + '" r="' + po.radius + '" fill="rgba(157,123,255,.055)" stroke="#9d7bff" stroke-width="1.7" stroke-dasharray="4 3.5" opacity=".88"/>');
+      p.push('<circle cx="' + po.x + '" cy="' + po.y + '" r="9" fill="rgba(157,123,255,.20)" stroke="#c4b3ff" stroke-width="1.6"/>');
+      p.push('<circle cx="' + po.x + '" cy="' + po.y + '" r="3" fill="#c4b3ff" opacity=".9"/></g>');
+      if (opts.show_labels) {
+        var anchor = po.x > W - 92 ? "end" : (po.x < 92 ? "start" : "middle");
+        var px = anchor === "end" ? po.x + 2 : (anchor === "start" ? po.x - 2 : po.x);
+        var py = po.y - po.radius - 17 > 14 ? po.y - po.radius - 17 : po.y + po.radius + 17;
+        // 若上方标签框会和实体（及其实体标签）挤在一起，则改放到传送门下方。
+        var lw = Math.max(po.name.length * 9 + 6, (po.target_scene.length + 2) * 8 + 6);
+        var lx1 = anchor === "end" ? px - lw : (anchor === "start" ? px : px - lw / 2);
+        function hitsEntity(bx1, bx2, by1, by2) {
+          return state.entities.some(function (e) {
+            var ex = e.display_x, ey = e.display_y;
+            return !(bx2 < ex - 34 || bx1 > ex + 34 || by2 < ey - 16 || by1 > ey + 46);
+          });
+        }
+        if (py < po.y && hitsEntity(lx1, lx1 + lw, py - 11, py + 23)) {
+          var below = po.y + po.radius + 17;
+          if (below + 10 < H - 2) py = below;
+        }
+        p.push('<text x="' + px + '" y="' + py + '" text-anchor="' + anchor + '" fill="#c4b3ff" font-size="9" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.8" stroke-linejoin="round">' + esc(po.name) + '</text>');
+        p.push('<text x="' + px + '" y="' + (py + 10) + '" text-anchor="' + anchor + '" fill="#8f7fc9" font-size="8" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.6" stroke-linejoin="round">→ ' + esc(po.target_scene) + '</text>');
+      }
+    });
+    state.interactables.forEach(function (it) {
+      p.push('<rect x="' + (it.x - 5) + '" y="' + (it.y - 5) + '" width="10" height="10" transform="rotate(45 ' + it.x + " " + it.y + ')" fill="rgba(100,224,163,.22)" stroke="#64e0a3" stroke-width="1.4"><title>交互点 · ' + esc(it.name) + ' (' + esc(it.kind) + ')</title></rect>');
+      var coveredByEntity = state.entities.some(function (e) {
+        return Math.pow(e.display_x - it.x, 2) + Math.pow(e.display_y - it.y, 2) < 484;
+      });
+      if (opts.show_labels && !coveredByEntity) {
+        var iy = it.y + 18 > H - 4 ? it.y - 12 : it.y + 18;
+        p.push('<text x="' + it.x + '" y="' + iy + '" text-anchor="middle" fill="#8fe9c0" font-size="8.8" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.8" stroke-linejoin="round">' + esc(it.name) + '</text>');
+      }
+    });
+    p.push('</g>');
+
+    // layer 6: obstacles
+    p.push('<g data-layer="obstacles">');
+    state.blocked_tiles.forEach(function (bt) {
+      p.push('<rect x="' + bt.x + '" y="' + bt.y + '" width="' + bt.width + '" height="' + bt.height + '" fill="url(#blockedHatch)" stroke="#4b6692" stroke-width="1.2"><title>障碍格 (' + bt.tx + ", " + bt.ty + ')</title></rect>');
+      p.push('<path d="M' + (bt.x + 8) + " " + (bt.y + 8) + " L" + (bt.x + bt.width - 8) + " " + (bt.y + bt.height - 8) + " M" + (bt.x + bt.width - 8) + " " + (bt.y + 8) + " L" + (bt.x + 8) + " " + (bt.y + bt.height - 8) + '" stroke="#7d96be" stroke-width="1.4" opacity=".55"/>');
+    });
+    p.push('</g>');
+
+    // layer 7: entities
+    p.push('<g data-layer="entities">');
+    state.entities.forEach(function (e) {
+      var col = COLOR_HEX[e.color_key] || COLOR_HEX.entity;
+      var gradId = e.color_key === "player" ? "tokenPlayer" : (e.color_key === "enemy" ? "tokenEnemy" : "tokenEntity");
+      var ex = e.display_x, ey = e.display_y;
+      p.push('<g><title>' + esc(e.name) + " (" + e.id + ") · 显示 (" + round(ex, 1) + ", " + round(ey, 1) + ") · 目标 (" + round(e.target_x, 1) + ", " + round(e.target_y, 1) + ')' +
+        (e.occluded_by && e.occluded_by.length ? ' · 被遮挡: ' + esc(e.occluded_by.join(", ")) : '') + '</title>');
+      if (e.interpolating) {
+        p.push('<circle cx="' + ex + '" cy="' + ey + '" r="18" fill="none" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="2 3" opacity=".6"/>');
+        p.push('<line x1="' + ex + '" y1="' + ey + '" x2="' + e.target_x + '" y2="' + e.target_y + '" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="2 3" opacity=".55"/>');
+      }
+      p.push('<circle cx="' + ex + '" cy="' + ey + '" r="17" fill="' + col + '" opacity=".12"/>');
+      p.push('<circle cx="' + ex + '" cy="' + ey + '" r="11" fill="url(#' + gradId + ')" stroke="#eaf8ff" stroke-width="1.5"/>');
+      p.push('<text x="' + ex + '" y="' + (ey + 3.6) + '" text-anchor="middle" fill="#07131f" font-size="10" font-weight="700" font-family="Microsoft YaHei, sans-serif">' + esc((e.name || "?").slice(0, 1)) + '</text>');
+      if (opts.show_labels) {
+        var ly = ey + 26 > H - 11 ? ey - 19 : ey + 26;
+        var ly2 = ly + 10 < H - 2 ? ly + 10 : ly - 11;
+        p.push('<text x="' + ex + '" y="' + ly + '" text-anchor="middle" fill="#e7edf7" font-size="10" font-weight="600" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="3" stroke-linejoin="round">' + esc(e.name) + '</text>');
+        p.push('<text x="' + ex + '" y="' + ly2 + '" text-anchor="middle" fill="#8da0bc" font-size="8" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="2.6" stroke-linejoin="round">(' + Math.round(ex) + ", " + Math.round(ey) + ')</text>');
+      }
+      p.push('</g>');
+    });
+    p.push('</g>');
+
+    if (depthOn) {
+      p.push('</g>');
+      renderDepthOccluders(p, state);
+      p.push('<g data-depth-world="cues"' + worldTransform + '>');
+    }
+
+    // layer 8: cues
+    p.push('<g data-layer="cues">');
+    state.cues.forEach(function (c) {
+      var color = CUE_COLOR[c.color_key] || CUE_COLOR.accent;
+      var k = Math.max(0, Math.min(1, c.progress));
+      var fade = Math.max(0, 1 - k * 0.92);
+      if (c.shape === "rect" && c.rect) {
+        var r = c.rect;
+        p.push('<g><title>cue · ' + esc(c.kind) + '</title>');
+        p.push('<rect x="' + r.x + '" y="' + r.y + '" width="' + r.width + '" height="' + r.height + '" rx="4" fill="' + color + '" opacity="' + (0.11 * fade).toFixed(3) + '"/>');
+        p.push('<rect x="' + r.x + '" y="' + r.y + '" width="' + r.width + '" height="' + r.height + '" rx="4" fill="none" stroke="' + color + '" stroke-width="' + (2.2 + 1.6 * (1 - k)).toFixed(2) + '" opacity="' + fade.toFixed(3) + '"/>');
+        if (opts.show_labels) {
+          var cx = r.x + r.width / 2, cy = r.y + 16;
+          p.push('<text x="' + cx + '" y="' + cy + '" text-anchor="middle" fill="' + color + '" font-size="10" font-weight="700" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="3.2" stroke-linejoin="round" opacity="' + fade.toFixed(3) + '">' + esc(c.label) + '</text>');
+        }
+        p.push('</g>');
+      } else {
+        var rad = c.radius + k * (c.kind === "interact_requested" ? 12 : 14);
+        p.push('<g><title>cue · ' + esc(c.kind) + '</title>');
+        p.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="' + rad.toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="' + (2.8 - k * 1.2).toFixed(2) + '" opacity="' + fade.toFixed(3) + '"/>');
+        if (c.kind === "movement_blocked") {
+          p.push('<path d="M' + (c.x - 6) + " " + (c.y - 6) + " L" + (c.x + 6) + " " + (c.y + 6) + " M" + (c.x + 6) + " " + (c.y - 6) + " L" + (c.x - 6) + " " + (c.y + 6) + '" stroke="' + color + '" stroke-width="2.2" opacity="' + fade.toFixed(3) + '"/>');
+        } else if (c.kind === "portal_used") {
+          p.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="' + (Math.max(5, c.radius * .38) + k * 6).toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="1.6" opacity="' + fade.toFixed(3) + '"/>');
+        } else if (c.kind === "interact_requested") {
+          p.push('<circle cx="' + c.x + '" cy="' + c.y + '" r="' + (Math.max(4, c.radius * .36)).toFixed(1) + '" fill="' + color + '" opacity="' + (0.22 * fade).toFixed(3) + '"/>');
+        }
+        if (opts.show_labels) {
+          var ty = c.y - c.radius - 10 - k * 4;
+          if (ty < 12) ty = c.y + c.radius + 18;
+          p.push('<text x="' + c.x + '" y="' + ty.toFixed(1) + '" text-anchor="middle" fill="' + color + '" font-size="9.8" font-weight="700" font-family="Microsoft YaHei, sans-serif" paint-order="stroke" stroke="#0c1523" stroke-width="3.2" stroke-linejoin="round" opacity="' + fade.toFixed(3) + '">' + esc(c.label) + '</text>');
+        }
+        p.push('</g>');
+      }
+    });
+    p.push('</g>');
+
+    if (depthOn) p.push('</g>');
+
+    svg.innerHTML = p.join("");
+  }
+
+  function renderDepthSummary(state) {
+    var d = state.depth;
+    var wrap = $("depth-summary");
+    if (!wrap) return;
+    var occIds = d.occlusion.occluded_entity_ids || [];
+    wrap.innerHTML =
+      '<div class="mini"><div class="k">2D 纵深预设</div><div class="v">' + (d.enabled ? esc(d.preset) + " · " + d.layers.length + " 层" : "关闭") + '</div></div>' +
+      '<div class="mini"><div class="k">相机偏移</div><div class="v">' + (d.enabled ? "x=" + round(d.camera.x, 0) + " · y=" + round(d.camera.y, 0) : "—") + '</div></div>' +
+      '<div class="mini"><div class="k">遮挡物 / 实体层</div><div class="v">' + (d.enabled ? d.occluders.length + " 个 · " + esc(d.entity_layer_id || "—") : "—") + '</div></div>' +
+      '<div class="mini"><div class="k">被遮挡实体</div><div class="v">' + (d.enabled ? (occIds.length ? occIds.length + " · " + esc(occIds.join(", ")) : "0") : "—") + '</div></div>';
+    var ro = $("depth-camera-readout");
+    if (ro) ro.textContent = d.enabled ? "相机 x=" + round(d.camera.x, 0) + " · 遮挡实体 " + occIds.length : "纵深关闭";
+  }
+
+  function renderLayerStack(state) {
+    var wrap = $("layer-stack");
+    var counts = {
+      floor: 1,
+      grid: state.ready ? 1 : 0,
+      areas: state.stats.area_count,
+      patrol_routes: state.stats.patrol_route_count,
+      markers: state.stats.spawn_count + state.stats.portal_count + state.stats.interactable_count,
+      obstacles: state.stats.blocked_tile_count,
+      entities: state.stats.entity_count,
+      cues: state.stats.active_cue_count
+    };
+    wrap.innerHTML = state.layers.map(function (layer) {
+      var n = counts[layer] != null ? counts[layer] : 0;
+      return '<span class="layer-chip' + (n === 0 ? " empty" : "") + '">' + esc(layer) + ' <b>' + n + '</b></span>';
+    }).join("");
+  }
+
+  function renderCuesTable(state) {
+    var tbody = $("cues-table");
+    if (!state.cues.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">暂无活动 cue · 触发阻挡 / 区域 / 触发区 / 传送 / 交互事件后出现</td></tr>';
+      return;
+    }
+    tbody.innerHTML = state.cues.map(function (c) {
+      var pct = Math.round(Math.max(0, Math.min(1, c.progress)) * 100);
+      var tagCls = c.color_key === "danger" ? "danger" : (c.color_key === "violet" ? "violet" : (c.color_key === "gold" ? "trigger" : (c.color_key === "green" ? "fired" : "zone")));
+      return "<tr><td><span class=\"tag " + tagCls + '">' + esc(c.label) + '</span></td><td>' + esc(c.target_id || "—") + '</td><td class="num">' + round(c.remaining, 2).toFixed(2) + 's</td><td><div class="cue-bar"><div class="cue-track"><div class="cue-fill ' + esc(c.color_key) + '" style="width:' + pct + '%"></div></div><span class="num">' + pct + "%</span></div></td></tr>";
+    }).join("");
+  }
+
+  function renderAll(force, maybeState) {
+    var depthReconfigured = syncDepthScene();
+    var state = (depthReconfigured || !maybeState) ? renderer.getRenderState() : maybeState;
+    renderSvg(state);
+    renderLog();
+    renderLayerStack(state);
+    renderCuesTable(state);
+    renderDepthSummary(state);
+
+    var modeDot = $("mode-dot");
+    modeDot.className = "mode-dot" + (sourceMode === "gm008" ? "" : " fallback");
+    $("source-mode").innerHTML = sourceMode === "gm008"
+      ? "演示源：<b>GM008 scene.runtime 真实运行时</b>（只读视图 + drainEvents）"
+      : "演示源：<b>内置快照降级模式</b>（未找到同级 GM008 核心，仅演示视图与 cue）";
+
+    var sc = state.scene;
+    var opts = state.options;
+    $("render-info-strip").innerHTML = state.ready
+      ? "<b>SceneRenderState</b> · source=<code>scene.view</code> · scene=<b>" + esc(sc.id) + "</b> (" + esc(sc.name) + ") · 画布 <b>" + sc.width_px + "×" + sc.height_px + "</b> · 网格 <b>" + sc.width + "×" + sc.height + "</b> · 插值 <b>" + opts.interpolation_seconds + "s</b> · cue TTL <b>" + opts.cue_ttl_seconds + "s</b> · 当前 cue <b>" + state.stats.active_cue_count + "</b> · 纵深 <b>" + (state.depth.enabled ? state.depth.layers.length + " 层 / cam x=" + round(state.depth.camera.x, 0) + " / 遮挡 " + state.stats.depth_occluded_entity_count : "关闭") + "</b>"
+      : "等待 scene.view 快照…";
+    $("render-summary").innerHTML =
+      '<div class="mini"><div class="k">当前场景</div><div class="v">' + (state.ready ? esc(sc.name) : "—") + '</div></div>' +
+      '<div class="mini"><div class="k">实体 token</div><div class="v">' + state.stats.entity_count + '</div></div>' +
+      '<div class="mini"><div class="k">插值中 token</div><div class="v">' + state.stats.interpolating_entity_count + '</div></div>' +
+      '<div class="mini"><div class="k">活动 cue</div><div class="v">' + state.stats.active_cue_count + '</div></div>';
+    $("state-summary").innerHTML =
+      '<div class="mini"><div class="k">画布像素</div><div class="v">' + (state.ready ? sc.width_px + " × " + sc.height_px : "—") + '</div></div>' +
+      '<div class="mini"><div class="k">网格 / 障碍格</div><div class="v">' + (state.ready ? sc.width + "×" + sc.height + " · " + state.stats.blocked_tile_count : "—") + '</div></div>' +
+      '<div class="mini"><div class="k">事件已消费</div><div class="v">' + (state.stats.event_count || 0) + '</div></div>' +
+      '<div class="mini"><div class="k">最近事件</div><div class="v">' + esc(state.stats.last_event_type || "—") + '</div></div>';
+    $("geometry-line").textContent = state.ready
+      ? "source: " + state.source.provider + " · system_id=" + (state.source.system_id || "—") + " · 图层 " + state.layers.length + " 层 · 区域 " + state.stats.area_count + " · 巡逻路线 " + state.stats.patrol_route_count + " · 交互点 " + state.stats.interactable_count + " · 出生点 " + state.stats.spawn_count + " · 传送门 " + state.stats.portal_count + " · 纵深层 " + state.depth.stats.layer_count + " · 遮挡对 " + state.depth.occlusion.occluded_pairs.length
+      : "等待视图快照。";
+    $("reserved-line").innerHTML = "<b>v0.2 边界</b>：横版 2D 纵深 P1 已含四层视差 / 大气透视 / 大小与细节 / 前后遮挡；仍不含正式摄像机模块（视口裁剪 / 缩放 / 跟随 / 平滑）、光照 / 迷雾 / 粒子 / HUD / 资源加载 / 音效 / 3D。reserved：pathfinding=" + esc(state.reserved.pathfinding || "reserved") + " · line_of_sight=" + esc(state.reserved.line_of_sight || "reserved") + " · third_dimension=" + esc(state.reserved.third_dimension || "not_in_scope") + "；表现层不保存规则、不回写运行时。";
+  }
+
+  function loop(ts) {
+    if (!renderer) return;
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    var state = renderer.tick(dt);
+    if (state.stats.interpolating_entity_count > 0 || state.stats.active_cue_count > 0 || dirty) {
+      dirty = false;
+      renderAll(true, state);
+    }
+    if (window.requestAnimationFrame) window.requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setup(); if (window.requestAnimationFrame) window.requestAnimationFrame(loop); });
+  } else {
+    setup();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>

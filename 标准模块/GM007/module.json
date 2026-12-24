@@ -1,0 +1,61 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:combat-core",
+  "name": "GM007 战斗结算",
+  "version": "1.1.0",
+  "description": "所有战斗伤害 / 治疗 / 护盾 / 受击状态的通用结算底座 GM007：统一走 apply_damage；伤害暂定池 = 物理 + 法术 + 真实（固定），结算顺序可用 pipeline 按游戏配置（默认暂定 暴击 → 闪避 → 减防御 → 增伤/易伤），再护盾吸收 → 扣血 → 死亡；提供 combat.damage（IF-007 v1.2）、combat.unit、combat.view；feel 插槽预留 combat.feel 打击感 6 层接口（不做表现）。6 个插槽默认关闭，核心不绑定插槽也能独立运行。",
+  "origin": "plugin",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM007",
+    "module_code": "GM007",
+    "rel": "通用模块/GM007",
+    "sha256": ""
+  },
+  "language": {
+    "source": "TypeScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "combat.damage",
+      "combat.unit",
+      "combat.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "target_id": "guard",
+    "base_damage": 24,
+    "crit_damage_bp": 16000,
+    "shield_amount": 30,
+    "invulnerable_seconds": 2,
+    "hit_flash_duration": 0.15,
+    "magic_damage": 0,
+    "true_damage": 0,
+    "pipeline": [
+      "crit",
+      "dodge",
+      "defense",
+      "bonus"
+    ]
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm007_combat_core.js",
+    "tests/test_combat_module.py"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

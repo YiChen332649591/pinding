@@ -1,0 +1,550 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:combat-core",
+  "code": "GM007",
+  "name": "GM007 战斗结算",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "战斗射击",
+    "核心底座"
+  ],
+  "version": "0.2.0",
+  "status": "pilot",
+  "provides": [
+    "combat.damage",
+    "combat.unit",
+    "combat.view"
+  ],
+  "requires": [],
+  "summary": "所有战斗伤害 / 治疗 / 护盾 / 受击状态的通用结算底座：伤害暂定池 = 物理伤害 + 法术伤害 + 真实伤害（固定伤害，base_damage 按物理兼容）；结算顺序不是永久写死，可按系统或单次调用传入 pipeline 排列 crit / dodge / defense / bonus（默认暂定 暴击 → 闪避 → 防御 → 增伤/易伤），再做护盾吸收 → 扣血 → 死亡事件。提供 combat.damage（DamageResult，兼容 IF-007 四基础字段并扩展）、combat.unit、combat.view；feel 插槽只预留 combat.feel 打击感 6 层表现接口，做不做另说。6 个插槽默认关闭，核心不绑插槽也能独立运行。",
+  "when_to_use": [
+    "需要一套统一的受击结算出口：攻击 / 技能 / 陷阱 / 环境伤害都走 apply_damage，不在各系统里各写一份扣血逻辑",
+    "需要暂定标准的伤害池与可调整顺序：物理 + 法术 + 真实（固定），暴击 / 闪避 / 防御 / 增伤默认按暂定 pipeline 结算，特殊游戏可改顺序（如闪避先、暴击后，或暴击必定命中）",
+    "需要把 GM006 的 skill_released 事件直接转成伤害 / 治疗结算（apply_skill_release）",
+    "需要渲染层只读战斗单位状态与受击提示：get_view_state() 输出单位 HP / 护盾 / 存活 / 无敌 / hit_flash / floating_texts",
+    "需要按需接属性 / 状态 / 武器 / 技能 / 音效 / 预留打击感：6 个插槽默认关闭，需要时 bind_slot + enable_slot 接上",
+    "需要无界面跑战斗结算逻辑或看演示：Python 标准包 GM007/standard/python/main.py；界面 GM007/standard/web/index.html（file:/ 双击即开）"
+  ],
+  "when_not_to_use": [
+    "角色属性数值合成 / 升级加点：走 GM003 角色属性（unit.stats）",
+    "玩家角色本体移动 / 输入 / Buff 常驻：走 GM004 玩家角色通用模板（player.unit / player.buff）",
+    "敌人索敌 / 巡逻 / 追击 / 攻击意图：走 GM005 敌人角色通用模板（monster.ai / enemy.unit / enemy.view）",
+    "技能定义 / 冷却 / 充能 / 前摇预警：走 GM006 技能通用模板（skill.catalog / skill.unit / skill.view）；本模块只消费其 skill_released 事件",
+    "具体受击动画、飘字排版、屏幕震动、命中特效与分层音效播放：表现层工作；核心只保留 combat.feel 预留接口与 hit_flash / floating_texts 提示数据，做不做另说",
+    "直接拿通用模块定义 GM007.json 参与拼装：定义层只定型契约；参与拼装走同目录 v2.0 标准包 GM007/（过 manifest 门禁后由平台目录自动发现，key=generic:GM007）"
+  ],
+  "contract": {
+    "interface": "combat.damage + combat.unit + combat.view；6 个外部能力插槽按需 bind_slot / enable_slot（feel 为预留）",
+    "interface_fields_ref": "game-registry/interfaces.json IF-007（combat.damage / DamageResult，v1.2 记录物理/法术/真实伤害池与 pipeline）、IF-030（combat.unit / CombatUnitState）、IF-031（combat.view / CombatViewState）、IF-032（combat.feel / CombatFeelCue，预留）",
+    "core_capabilities": [
+      "combat.damage：CombatSystem.apply_damage(source_id, target_id, options) 统一伤害出口；options 支持 physical_damage / base_damage(兼容) / amount(兼容) / magic_damage / true_damage / fixed_damage / pipeline / crit_guarantees_hit / damage_type / tags / dodge_override / crit_override / guaranteed_hit / damage_bonus_bp / damage_taken_bp；calculate_damage 只预览不改状态、不发事件、不计统计",
+      "暂定伤害池与顺序：伤害 = 物理 + 法术 + 真实（固定）；物理+法术吃暴击、防御、增伤/易伤，真实伤害保持固定；pipeline 可排列 crit / dodge / defense / bonus，默认暂定 crit → dodge → defense → bonus；系统 options.pipeline 或单次 options.pipeline 覆盖；crit_guarantees_hit=true 时暴击跳过闪避；百分比暴击、暴击减免、抗性等后续按特殊需求扩展",
+      "万分比整数口径：crit_rate / crit_damage / dodge / damage_bonus_bp / damage_taken_bp 全部用万分比整数（分母 10000，15000 = 1.5×）；crit_damage 默认 15000",
+      "随机源可注入：CombatSystem(options) 支持 seed（内置 LCG 随机源，初始状态按 seed 复位）或 rng（可调用对象 / next()）；dodge_override / crit_override 可固定分支，guaranteed_hit=true 跳过闪避",
+      "DamageResult 输出：ok / source_id / target_id / amount / base_damage / physical_damage / magic_damage / true_damage / pipeline / pre_crit_damage / is_crit / is_dodged / blocked / reason / crit_multiplier / defense_reduction / damage_bonus_bp / damage_taken_bp / shield_absorbed / shield_before / shield_after / hp_damage / hp_before / hp_after / overkill / killed / damage_type / tags / seq；保留 IF-007 的 source_id / target_id / amount / is_crit 四字段",
+      "护盾：add_shield(target_id, amount, source_id) 叠加护盾，发 shield_added；伤害先由护盾吸收，shield_absorbed 与 hp_damage 分开记录",
+      "治疗：heal(source_id, target_id, amount, options) 支持 heal_bonus_bp，按最大 HP 截断，返回 amount_requested / amount_healed / overheal / hp_before / hp_after / seq；目标已死返回 target_dead",
+      "无敌与受击提示：set_invulnerable(enabled, duration=0) 使目标进入无敌并格挡伤害（blocked=true / reason=invulnerable）；duration>0 时由 tick(delta) 倒计时并自动解除（发 invulnerability_ended）；apply_damage 命中后给出 hit_flash（持续 hit_flash_duration 秒，由 tick 过期）与 floating_texts（最多 max_float_texts 条，如「暴击 -32」「闪避」「击杀 -36」）",
+      "死亡：HP 从正数降到 0 才触发 unit_died，killed=true 且 overkill 记录溢出伤害；之后 apply_damage / heal 返回 ok=false / reason=target_dead，不重复发死亡事件",
+      "技能衔接：apply_skill_release(payload, caster_id=None, target_ids=None) 消费 GM006 skill_released 载荷：effects 里的 damage / aoe_strike 按 damage 字段或 payload.damage 结算，explode / heal / heal_pct 转为伤害或治疗；不支持的 effect 记入 skipped_effects，无目标返回 no_target，未知施法者返回 missing_caster",
+      "单位运行时状态：add_unit / remove_unit / has_unit / set_stats / get_unit_state / list_units；set_stats 可直接吃 GM003 get_state() 的 final 或平铺属性；单位 id 唯一，返回值均为深拷贝，外部改快照不影响内部状态",
+      "统计与重置：totals 累计 damage_dealt / shield_absorbed / healed / kills / dodges / blocks / attacks / shoves；reset_unit(target_id) 只重置单个单位，reset() 恢复全部单位并发 combat_reset，随机种子复位",
+      "事件总线：所有事件为 {type, payload}，subscribe(callback) 返回取消订阅函数，drain_events() 取队列；事件载荷均为深拷贝",
+      "只读视图：get_view_state() 返回 system_id / tick / units[] / totals / float_texts；get_unit_view(target_id) 返回单单位只读快照（含 id / name / team / hp / max_hp / shield / alive / invulnerable / stats / hit_flash / floating_texts）",
+      "可选插槽：stats（unit.stats，GM003）/ status（combat.status，G001/M021）/ weapon（combat.weapon，G001/M022）/ skill（skill.unit，GM006）/ audio（audio.cue，G001/M006）/ feel（combat.feel，表现层预留，status=reserved，不实现表现），默认关闭；bind_slot / unbind_slot / enable_slot / disable_slot / invoke_slot / get_slot_binding / get_slot / list_slots，与 GM004 / GM005 / GM006 同口径"
+    ],
+    "states": [
+      {
+        "name": "alive",
+        "note": "存活：可受伤、可治疗、可加护盾；HP > 0"
+      },
+      {
+        "name": "invulnerable",
+        "note": "无敌：set_invulnerable(enabled, duration) 开启，受击返回 blocked=true / reason=invulnerable；duration>0 由 tick(delta) 倒计时到期自动解除"
+      },
+      {
+        "name": "dead",
+        "note": "阵亡：HP 从正降到 0 时触发一次 unit_died，之后受伤 / 治疗返回 target_dead；reset_unit / reset 可恢复"
+      },
+      {
+        "name": "hit_flash",
+        "note": "受击闪白提示：命中后 hit_flash=true，剩余时长由 tick 递减清零；仅逻辑提示，不包含动画"
+      },
+      {
+        "name": "floating_text",
+        "note": "战斗飘字提示：暴击 / 命中 / 闪避 / 治疗 / 护盾 / 击杀等文本与颜色标签，最多保留 max_float_texts 条，由表现层决定怎么画"
+      }
+    ],
+    "slots": [
+      {
+        "key": "stats",
+        "name": "角色属性",
+        "interface": "unit.stats",
+        "required": false,
+        "default_enabled": false,
+        "provider": "GM003",
+        "status": "ready",
+        "note": "攻击 / 防御 / 暴击 / 闪避 / 暴伤等属性来源；未绑定时用单位自带 stats"
+      },
+      {
+        "key": "status",
+        "name": "状态效果",
+        "interface": "combat.status",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M021",
+        "status": "ready",
+        "note": "冻结 / 眩晕 / 易伤等状态；核心只发伤害与死亡事件，按需调用"
+      },
+      {
+        "key": "weapon",
+        "name": "弹道武器",
+        "interface": "combat.weapon",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M022",
+        "status": "ready",
+        "note": "武器 / 弹道命中前的运动与碰撞；命中后调用 apply_damage"
+      },
+      {
+        "key": "skill",
+        "name": "技能系统",
+        "interface": "skill.unit",
+        "required": false,
+        "default_enabled": false,
+        "provider": "GM006",
+        "status": "ready",
+        "note": "技能释放与冷却；核心通过 apply_skill_release 消费其 skill_released"
+      },
+      {
+        "key": "audio",
+        "name": "音效反馈",
+        "interface": "audio.cue",
+        "required": false,
+        "default_enabled": false,
+        "provider": "G001/M006",
+        "status": "ready",
+        "note": "命中 / 暴击 / 闪避 / 击杀音效 cue"
+      },
+      {
+        "key": "feel",
+        "name": "打击感表现",
+        "interface": "combat.feel",
+        "required": false,
+        "default_enabled": false,
+        "provider": "表现层（预留）",
+        "status": "reserved",
+        "note": "预留接口（参考笔记_Godot打击感6层）：命中时停 / 镜头震动 / 受击闪白 / 击退 / 粒子 / 伤害数字 / 分层音效；只定义 cue 契约，做不做由接入方决定"
+      }
+    ],
+    "operations": [
+      {
+        "name": "create_combat_system",
+        "input": {
+          "options": "{system_id|id, seed, rng, pipeline, crit_guarantees_hit, hit_flash_duration, max_float_texts, slot_adapters}"
+        },
+        "output": "CombatSystem 实例",
+        "note": "Python 与 JS 同口径；seed 缺省 0x9E3779B9，界面演示默认 20261219"
+      },
+      {
+        "name": "add_unit / remove_unit",
+        "input": {
+          "unit": "{id, name?, team?, max_hp, hp?, shield?, attack?, defense?, crit_rate?, crit_damage?, dodge?, tenacity?, invulnerable?}"
+        },
+        "output": "CombatUnitState / boolean",
+        "note": "id 必填且唯一；重复 id 抛错；缺省 hp=max_hp，team 默认 enemy（player / enemy / neutral）"
+      },
+      {
+        "name": "set_stats",
+        "input": {
+          "target_id": "string",
+          "stats": "GM003 get_state().final 或平铺属性字典"
+        },
+        "output": "CombatUnitState 快照",
+        "note": "只更新已登记的属性键；不死单位也可更新 max_hp（当前 hp 按原值保留）"
+      },
+      {
+        "name": "calculate_damage",
+        "input": {
+          "source_id": "string|null",
+          "target_id": "string",
+          "options": "同 apply_damage"
+        },
+        "output": "DamageResult 预览",
+        "note": "不修改 HP / 护盾 / 统计，不推进随机序列，不发事件；随机分支按当前候选随机源预览"
+      },
+      {
+        "name": "apply_damage",
+        "input": {
+          "source_id": "string|null",
+          "target_id": "string",
+          "options": "{physical_damage?, base_damage?, amount?, magic_damage?, true_damage?, fixed_damage?, pipeline?, crit_guarantees_hit?, crit_override?, dodge_override?, guaranteed_hit?, damage_bonus_bp?, damage_taken_bp?, damage_type?, tags?}"
+        },
+        "output": "DamageResult",
+        "note": "统一伤害出口：伤害池 = 物理+法术+真实（固定）；按 pipeline（默认暂定 crit→dodge→defense→bonus）结算后扣护盾/扣血，发 damage_applied 或 damage_dodged 或 damage_blocked；死亡只触发一次；失败返回 ok=false 与 reason"
+      },
+      {
+        "name": "heal",
+        "input": {
+          "source_id": "string|null",
+          "target_id": "string",
+          "amount": "number >= 0",
+          "options": "{heal_bonus_bp?}"
+        },
+        "output": "HealResult",
+        "note": "按最大 HP 截断并记录 overheal；发 healed 事件"
+      },
+      {
+        "name": "add_shield",
+        "input": {
+          "target_id": "string",
+          "amount": "number >= 0",
+          "source_id": "string|null"
+        },
+        "output": "ShieldResult",
+        "note": "护盾叠加，发 shield_added；目标已死返回 ok=false / target_dead"
+      },
+      {
+        "name": "set_invulnerable",
+        "input": {
+          "target_id": "string",
+          "enabled": "boolean",
+          "duration": "number（秒，默认 0 表示不自动解除）"
+        },
+        "output": "CombatUnitState 快照",
+        "note": "发 unit_state_changed；duration>0 时记录倒计时，由 tick 到期解除并返回 invulnerability_ended"
+      },
+      {
+        "name": "tick",
+        "input": {
+          "delta": "number（秒，>=0）"
+        },
+        "output": "CombatState 快照",
+        "note": "推进无敌倒计时与 hit_flash 剩余时长；累计 system tick；duration <= 0 时立即到期；负值抛错"
+      },
+      {
+        "name": "apply_skill_release",
+        "input": {
+          "payload": "GM006 skill_released 事件的 payload",
+          "caster_id": "string|null（缺省取 payload.caster_id）",
+          "target_ids": "string[]|null（缺省用 payload.target / payload.targets / 施法者自身）"
+        },
+        "output": "{ok, caster_id, skill_id, results[], skipped_effects[], reason?}",
+        "note": "damage / aoe_strike 走 apply_damage；explode 按 payload.damage 或默认结算；heal / heal_pct 走 heal；其他 effect 记入 skipped_effects；无目标返回 no_target，未知施法者返回 missing_caster"
+      },
+      {
+        "name": "reset_unit / reset",
+        "input": {
+          "target_id": "string"
+        },
+        "output": "CombatUnitState 或 CombatState 快照",
+        "note": "reset_unit 恢复该单位初始 HP / 护盾 / 无敌 / 提示并发 unit_reset；reset 重置全部单位、统计与随机种子并发 combat_reset"
+      },
+      {
+        "name": "get_unit_state / list_units / get_unit_view / get_view_state",
+        "input": {
+          "target_id": "string"
+        },
+        "output": "CombatUnitState / CombatViewState",
+        "note": "全是深拷贝；get_view_state 输出 system_id / tick / units[] / totals / float_texts"
+      },
+      {
+        "name": "subscribe / drain_events",
+        "input": {
+          "callback": "function(event)"
+        },
+        "output": "取消订阅函数 / Event[]",
+        "note": "事件为 {type, payload}；subscribe 立即回调并保留在队列供 drain_events 取走；载荷深拷贝"
+      },
+      {
+        "name": "bind_slot / enable_slot / invoke_slot / unbind_slot / disable_slot",
+        "input": {
+          "key": "stats|status|weapon|skill|audio|feel",
+          "adapter/method/args": "可选"
+        },
+        "output": "SlotState[] 或 {ok, key, method, result}",
+        "note": "invoke 要求插槽已启用且已绑定，args 必须是数组；unbind 保留 enabled、disable 保留 bound"
+      }
+    ],
+    "events": [
+      "combat_created",
+      "unit_added",
+      "unit_removed",
+      "unit_state_changed",
+      "damage_applied",
+      "damage_dodged",
+      "damage_blocked",
+      "shield_added",
+      "healed",
+      "unit_died",
+      "invulnerability_ended",
+      "unit_reset",
+      "combat_reset",
+      "slot_bound",
+      "slot_unbound",
+      "slot_invoked",
+      "slot_changed"
+    ],
+    "data_model": {
+      "CombatUnitDef": "id, name, team(player/enemy/neutral), max_hp, hp, shield, attack, defense, crit_rate, crit_damage, dodge, tenacity, invulnerable",
+      "DamageResult": "ok, source_id, target_id, amount, base_damage, physical_damage, magic_damage, true_damage, pipeline, pre_crit_damage, is_crit, is_dodged, blocked, reason, crit_multiplier, defense_reduction, damage_bonus_bp, damage_taken_bp, shield_absorbed, shield_before, shield_after, hp_damage, hp_before, hp_after, overkill, killed, damage_type, tags, seq",
+      "CombatUnitState": "id, name, team, hp, max_hp, shield, alive, invulnerable, invulnerable_remaining, stats{attack, defense, crit_rate, crit_damage, dodge, tenacity}, hit_flash, floating_texts[]",
+      "CombatViewState": "system_id, tick, units[], totals{damage_dealt, shield_absorbed, healed, kills, dodges, blocks, attacks, shoves}, float_texts[]"
+    },
+    "storage_targets": "内存（单位运行时 + 事件队列 + 统计）；不写文件，存档由外部 save.state 按需消费 get_view_state / get_unit_state 快照"
+  },
+  "config": {
+    "defaults": {
+      "system_id": "gm007-demo",
+      "seed": 20261219,
+      "hit_flash_duration": 0.15,
+      "max_float_texts": 12,
+      "bp_denominator": 10000,
+      "default_crit_damage": 15000,
+      "teams": [
+        "player",
+        "enemy",
+        "neutral"
+      ],
+      "units": [
+        {
+          "id": "sword",
+          "name": "剑士",
+          "team": "player",
+          "max_hp": 140,
+          "attack": 24,
+          "defense": 4,
+          "crit_rate": 3500,
+          "crit_damage": 16000,
+          "dodge": 1200,
+          "tenacity": 0
+        },
+        {
+          "id": "guard",
+          "name": "地牢守卫",
+          "team": "enemy",
+          "max_hp": 180,
+          "shield": 30,
+          "attack": 30,
+          "defense": 6,
+          "crit_rate": 2000,
+          "crit_damage": 15000,
+          "dodge": 800,
+          "tenacity": 0
+        },
+        {
+          "id": "skeleton",
+          "name": "骷髅弓手",
+          "team": "enemy",
+          "max_hp": 95,
+          "attack": 18,
+          "defense": 2,
+          "crit_rate": 1500,
+          "crit_damage": 15000,
+          "dodge": 2500,
+          "tenacity": 0
+        }
+      ],
+      "pipeline": [
+        "crit",
+        "dodge",
+        "defense",
+        "bonus"
+      ],
+      "crit_guarantees_hit": false
+    },
+    "builtin_definitions": [
+      {
+        "id": "damage",
+        "name": "标准伤害",
+        "note": "攻击 / 技能 / 陷阱共用 apply_damage 出口"
+      },
+      {
+        "id": "heal",
+        "name": "治疗",
+        "note": "heal 按最大 HP 截断并记录 overheal"
+      },
+      {
+        "id": "shield",
+        "name": "护盾",
+        "note": "add_shield 叠加，伤害先扣护盾再扣 HP"
+      },
+      {
+        "id": "invulnerable",
+        "name": "无敌格挡",
+        "note": "set_invulnerable 可带自动到期秒数，由 tick 解除"
+      },
+      {
+        "id": "skill_release",
+        "name": "技能释放转结算",
+        "note": "apply_skill_release 消费 GM006 skill_released 载荷"
+      }
+    ],
+    "units": "HP / 护盾 / 伤害 / 治疗均为整数或浮点数值（按调用方传入，默认取整规则 round half up）；概率与暴击倍率用万分比整数（分母 10000）；时间用秒（float）；战斗飘字与受击闪白只给提示数据"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库，无界面逻辑入口）",
+      "file": "GM007/standard/python/main.py",
+      "exports": [
+        "CombatSystem",
+        "create_combat_system",
+        "RandomSource",
+        "DamageResult",
+        "round_half_up",
+        "bp_apply",
+        "normalize_unit",
+        "extract_stats",
+        "demo_run",
+        "main"
+      ],
+      "from_modules": [
+        "M163",
+        "M150",
+        "M223"
+      ],
+      "storage": "内存（单位运行时 + 事件队列 + 统计）；纯标准库，无界面依赖",
+      "tested": "2026-12-19 Python 3.13 unittest 32/32 通过；py_compile 通过；CLI demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM007/standard/web/gm007_combat_core.js",
+      "exports": [
+        "CombatSystem",
+        "createCombatSystem",
+        "RandomSource",
+        "roundHalfUp",
+        "bpApply",
+        "normalizeUnit",
+        "extractStats",
+        "BP_DENOMINATOR"
+      ],
+      "from_modules": [
+        "M163",
+        "M150",
+        "M223"
+      ],
+      "storage": "内存（与 Python 核心同口径，供界面与 Node 直接调用）",
+      "tested": "2026-12-19 Node v22 核心自测 20/20 通过（含伤害池/真实固定/pipeline/crit_guarantees_hit）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM007/standard/web/index.html",
+      "exports": [],
+      "from_modules": [
+        "M163",
+        "M150",
+        "M223"
+      ],
+      "storage": "内存（战斗演示运行时；file:/ 双击即开）",
+      "tested": "2026-12-19 无头 Edge file:/ 验收 23/23 通过、0 控制台报错（伤害池与 pipeline 文案更新；初始界面/交互/6 插槽含 feel 预留）"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "olistic/warriorjs/M163",
+      "code": "M163",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "libs/abilities/src/Attack.ts",
+      "language": "TypeScript",
+      "storage": "近战攻击能力：攻击正前方单位并触发伤害事件",
+      "fit": "core",
+      "implemented": [
+        "攻击动作作为伤害来源触发受击结算的单一出口思路（Attack → 伤害事件）",
+        "受击前校验目标存活、攻击者存活与目标存在",
+        "命中后发出结构化伤害结果事件"
+      ],
+      "took": "把 Attack 触发的伤害事件升级为通用 CombatSystem.apply_damage 单一出口，输出可序列化 DamageResult 并补全闪避、暴击、防御、护盾、死亡与统计；攻击范围 / 朝向判定留给游戏自身或武器插槽。"
+    },
+    {
+      "module_id": "olistic/warriorjs/M150",
+      "code": "M150",
+      "game_code": "G007",
+      "game": "warriorjs",
+      "rel": "libs/core/src/Unit.ts",
+      "language": "TypeScript",
+      "storage": "单位基类：生命、朝向、位置、技能绑定、行动回合与事件发出",
+      "fit": "reference",
+      "implemented": [
+        "单位持有 HP / max HP 与存活状态的基础数据模型",
+        "takeDamage / heal 一类受击与恢复方法放在单位对象上的接口组织方式",
+        "单位行动后发出事件的事件风格"
+      ],
+      "took": "借鉴 Unit 的「单位携带 HP / max HP / 存活 / 受击与恢复入口 / 事件通知」模型，收口为 CombatSystem 管理单位注册表与 apply_damage / heal / add_shield 统一结算；朝向、位置、行动回合与技能绑定不复制，分别留给 GM004 / GM005 / GM006。"
+    },
+    {
+      "module_id": "magefree/mage/M223",
+      "code": "M223",
+      "game_code": "G004",
+      "game": "mage",
+      "rel": "Mage/src/main/java/mage/game/combat",
+      "language": "Java",
+      "storage": "战斗与伤害结算目录：攻击/阻挡宣告、战斗伤害分配、先攻/连击与战斗触发器结算（Combat/CombatGroup）",
+      "fit": "reference",
+      "implemented": [
+        "伤害结算集中到战斗子系统的分层方式（战斗对象统一处理伤害分配与触发器）",
+        "伤害分配前先结算替代/防止效果（如护盾 / 无敌 / 替代受击）的顺序意识",
+        "伤害事件触发后续触发器/状态变化的事件驱动结构"
+      ],
+      "took": "借鉴「伤害集中结算 + 先处理防止/替代效果再扣血 + 结算后发事件」的结构，收口为 GM007 可配置结算链：默认暂定 crit → dodge → defense → bonus（可按游戏改 pipeline）→ 护盾 → 扣血 → 死亡事件；万智牌式阻挡宣告、先攻/连击与牌张触发器不在通用底座内。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [
+    {
+      "module_id": "local:暗潮地牢/M031",
+      "reason": "属性字段已归属 GM003 角色属性（unit.stats）；GM007 通过 stats 插槽按需绑定属性面板，不重复做属性成长公式"
+    },
+    {
+      "module_id": "local:暗潮地牢/M021",
+      "reason": "状态效果留给 status 插槽（combat.status）按需绑定；GM007 只处理伤害 / 治疗 / 护盾 / 无敌与死亡事件"
+    },
+    {
+      "module_id": "local:暗潮地牢/M022",
+      "reason": "弹道武器留给 weapon 插槽（combat.weapon）按需绑定；GM007 只处理命中后的结算"
+    },
+    {
+      "module_id": "local:暗潮试炼/M072",
+      "reason": "已归属 GM003 unit.stats；不重复提炼"
+    }
+  ],
+  "gaps": [
+    "不包含动画、受击特效、飘字排版、屏幕震动、击退、粒子、音效播放：feel（combat.feel）只预留契约，hit_flash / floating_texts 只是逻辑给表现层的提示数据",
+    "伤害类型暂定为物理 + 法术 + 真实（固定）；暴击减免、抗性、百分比暴击等特殊规则未做，后续按需求扩展；pipeline 当前支持 crit/dodge/defense/bonus 四个阶段的重排",
+    "不包含攻击范围 / 朝向 / 弹道飞行 / 碰撞检测：由游戏自身或 weapon 插槽负责，命中后再调用 apply_damage",
+    "不包含状态效果（眩晕 / 冻结 / 易伤 / 持续伤害）：留给 status 插槽（combat.status）与后续通用状态模块",
+    "不包含属性成长 / 装备加成公式：属性值来自单位自身 stats 或 GM003 unit.stats 的 final",
+    "不包含多段攻击 / 连击 / 反击 / 吸血 / 反伤等复合战斗规则：当前只提供标准伤害、治疗、护盾、无敌格挡与技能释放转结算；复合规则可用事件或后续扩展",
+    "不包含联机 PVP 权威时钟 / 延迟补偿 / 服务端反作弊：本包为单机权威结算底座",
+    "内置示例 3 个单位与默认 9 条规则基于通用战斗经验与来源模块结构；未复制 warriorjs / mage 的实现代码"
+  ],
+  "created_at": 1797667264094,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM007",
+    "manifest": "GM007/module.json",
+    "module_id": "generic:combat-core",
+    "schema": "gameplug.module/2.0",
+    "version": "1.1.0",
+    "entry": {
+      "logic": "GM007/standard/python/main.py",
+      "ui": "GM007/standard/web/index.html"
+    },
+    "tests": "GM007/tests/test_combat_module.py",
+    "tested": {
+      "python_unittest": "32/32",
+      "js_core": "Node v22 自测 20/20",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest(GM007) -> errors=[]（2026-12-19）",
+      "web": "2026-12-19 无头 Edge file:/ 验收 23/23 通过、0 控制台报错",
+      "generic_validator": "通过：validate_generic_modules.py（7 个通用模块 / 23 条来源回挂）",
+      "modules_validator": "通过：validate_modules.py（7 项目 / 303 模块）"
+    },
+    "status": "verified",
+    "platform_catalog": "已发现：GET /api/assembly/catalog 返回 generic:GM007（pluggable=true, readonly=true, package_ui_path=模块包/通用模块/GM007/standard/web/index.html）；目录 summary generic_modules=7, composable=58, pluggable=9, readonly=9；配方 gm007-combat-core 已进 /api/assembly/recipes，预演 valid=true / errors=0"
+  }
+}

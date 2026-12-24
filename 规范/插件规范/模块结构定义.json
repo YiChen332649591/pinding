@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gameplug.module.schema.json",
+  "title": "GamePlug module.json（gameplug.module/1.0）",
+  "type": "object",
+  "required": ["schema", "id", "name", "version", "entry", "type"],
+  "properties": {
+    "schema": { "const": "gameplug.module/1.0" },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*$"
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "entry": { "$ref": "#/definitions/relPath" },
+    "type": { "enum": ["data", "logic", "ui", "adapter", "asset", "tool", "bundle"] },
+    "description": { "type": "string", "maxLength": 500 },
+    "author": { "type": "string", "maxLength": 120 },
+    "license": { "type": "string", "maxLength": 80 },
+    "repository": { "type": "string", "maxLength": 300 },
+    "homepage": { "type": "string", "maxLength": 300 },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+    },
+    "provides": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 120 }
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 3, "maxLength": 64 },
+          { "$ref": "#/definitions/dep" }
+        ]
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 3, "maxLength": 64 },
+          { "$ref": "#/definitions/conflict" }
+        ]
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["game:read", "game:write", "data:read", "data:write", "network", "ui", "ai"] }
+    },
+    "resources": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/relPath" }
+    }
+  },
+  "additionalProperties": true,
+  "definitions": {
+    "relPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))(?!.*\\\\).+$"
+    },
+    "dep": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "optional": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "conflict": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 80 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

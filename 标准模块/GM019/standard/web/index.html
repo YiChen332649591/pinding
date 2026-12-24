@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM019 场景美术表现 · 标准演示</title>
+<style>
+:root{
+  --bg:#070b14; --panel:#0e1626; --panel-2:#111c2f; --line:#22324d;
+  --text:#e7eefc; --muted:#90a3c2; --dim:#64779a;
+  --accent:#5cd6c0; --accent-2:#7db4ff; --warn:#ffc86b; --danger:#ff7c8e;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:radial-gradient(1200px 600px at 15% -10%,#132441 0%,var(--bg) 58%);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:14px;line-height:1.5}
+button,select{font:inherit}
+.app{max-width:1480px;margin:0 auto;padding:20px 22px 34px}
+.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.hero h1{font-size:24px;margin:0 0 5px;letter-spacing:.2px}
+.hero h1 .code{color:var(--accent);font-family:var(--mono);font-size:19px;margin-right:8px}
+.hero p{margin:0;color:var(--muted);font-size:13px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:#0d1729;color:#b8c8e3}
+.badge.ok{color:var(--accent);border-color:#1f5a52}
+.badge.warn{color:var(--warn);border-color:#5d4822}
+.hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#101d31;color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:#3d608e;background:#14253e}
+.btn.primary{border-color:#246b61;background:#103a36;color:#a6f1e2}
+.btn.primary:hover{background:#15524b}
+.btn.small{padding:4px 9px;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1.38fr) minmax(330px,.82fr);gap:14px;align-items:start}
+.card{background:linear-gradient(180deg,rgba(18,30,50,.96),rgba(12,21,36,.96));border:1px solid var(--line);border-radius:14px;padding:13px 14px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.card h2{font-size:13px;margin:0 0 9px;color:#c9d8f0;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2 .sub{font-weight:400;color:var(--dim);font-size:11px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.scene-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1px solid var(--line);background:#0c1627;color:#a9bbd8;border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;white-space:nowrap}
+.tab:hover{border-color:#35557e;color:#d8e5fa}
+.tab.active{border-color:#2b8f81;background:#0f3b36;color:#a9f2e3}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.control{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.control select{background:#0b1526;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:4px 7px;max-width:190px}
+.check{display:flex;align-items:center;gap:6px;font-size:12px;color:#c1d0e8;background:#0c1627;border:1px solid var(--line);border-radius:8px;padding:4px 9px;cursor:pointer;user-select:none}
+.check input{accent-color:var(--accent);margin:0}
+.canvas-wrap{position:relative;border:1px solid #263a5b;border-radius:11px;overflow:hidden;background:#070c15;aspect-ratio:16/10}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.canvas-overlay-tip{position:absolute;left:9px;bottom:8px;right:9px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}
+.canvas-tip{background:rgba(5,10,19,.82);border:1px solid #2b3f5f;border-radius:7px;padding:3px 8px;font-size:11px;color:#bcd0ec;max-width:100%}
+.canvas-tip.warn{color:#ffd58d;border-color:#654a20;background:rgba(37,26,7,.85)}
+.canvas-tip.mono{font-family:var(--mono)}
+.stress-bar{display:none;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:9px;border-top:1px dashed #2a3c59}
+.stress-bar.show{display:flex}
+.chip{border:1px solid var(--line);background:#0b1628;color:#b7c8e2;border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}
+.chip.active{border-color:#b27452;background:#382214;color:#ffd6b5}
+.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:11px}
+.stat{background:#0b1526;border:1px solid #1d2d47;border-radius:9px;padding:7px 8px}
+.stat .v{font-family:var(--mono);font-size:17px;font-weight:700;color:#e9f1ff;line-height:1.2}
+.stat .k{font-size:11px;color:var(--muted);margin-top:1px}
+.stat.hl .v{color:var(--accent)}
+.stat.warn .v{color:var(--warn)}
+.filters{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px}
+.fbtn{border:1px solid #22324d;background:#0b1526;color:#9fb3d2;border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer}
+.fbtn.active{border-color:#387b70;color:#a7f0e2;background:#0e2f2c}
+.item-list{max-height:228px;overflow:auto;border:1px solid #1c2c45;border-radius:9px;background:#091220}
+.item-row{display:flex;gap:6px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid #142238;color:#c5d4ea;padding:5px 8px;font-size:11px;cursor:pointer;font-family:var(--mono)}
+.item-row:last-child{border-bottom:0}
+.item-row:hover{background:#101f34}
+.item-row.active{background:#123a36;color:#b6f2e6}
+.item-row .ch{font-size:10px;border-radius:4px;padding:0 5px;border:1px solid #2c4468;color:#9db7dd;min-width:60px;text-align:center}
+.item-row .ch.floor{color:#a8e9c7;border-color:#275d44}
+.item-row .ch.obstacle{color:#ffbac4;border-color:#6b3340}
+.item-row .ch.background{color:#a7c8ff;border-color:#314f7d}
+.item-row .ch.floor_decor{color:#ffd58d;border-color:#644b23}
+.item-row .ch.overlay{color:#d8b4fe;border-color:#563b74}
+.item-row .ch.lighting{color:#ffe08a;border-color:#6b5a2a}
+.p1-controls{display:none;margin:-2px 0 10px;padding:8px 10px;border:1px dashed #2c4568;border-radius:9px;background:#0a1424}
+.p1-controls.show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.p1-controls input[type=range]{width:110px;accent-color:var(--accent)}
+.item-row .fb{color:var(--warn);font-size:10px;margin-left:auto;white-space:nowrap}
+.detail{font-family:var(--mono);font-size:11px;line-height:1.55;background:#091220;border:1px solid #1c2c45;border-radius:9px;padding:8px 10px;max-height:184px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:#c9dbf5}
+.detail .k{color:#7f9bc1}
+.event-log{display:flex;flex-direction:column;gap:5px;max-height:174px;overflow:auto}
+.event{font-family:var(--mono);font-size:10.5px;border:1px solid #1c2c45;background:#091220;border-radius:7px;padding:5px 7px;color:#bfd0e8}
+.event .et{color:var(--accent)}
+.event .er{color:var(--warn);margin-left:6px}
+.event .ep{color:#8fa6c8;margin-top:2px;word-break:break-all}
+.boundary{font-size:12px;color:#b7c8e2}
+.boundary .row{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:5px 0;border-bottom:1px dashed #1d2d47}
+.boundary .row:last-child{border-bottom:0}
+.boundary .label{color:var(--dim)}
+.boundary code{font-family:var(--mono);font-size:11px;color:#a9d9d0}
+.note{font-size:11px;color:var(--dim);margin-top:8px}
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr}
+  .app{padding:14px 12px 26px}
+  .hero h1{font-size:20px}
+}
+@media (max-width:520px){
+  .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{padding:11px 10px}
+  .boundary .row{grid-template-columns:82px 1fr}
+  .item-list{max-height:180px}
+  .canvas-overlay-tip{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div>
+      <h1><span class="code">GM019</span>场景美术表现 · 标准演示</h1>
+      <p>场景素材包绑定 + 图块集 + 背景/装饰/覆盖层通用模板 → SceneArtView → 原生 Canvas 真实素材绘制</p>
+      <div class="badges">
+        <span class="badge ok">Python / JS 双核</span>
+        <span class="badge">纯数据内核 · requires: []</span>
+        <span class="badge">schema: gameplug.scene_art_view/1.0</span>
+        <span class="badge">标准包 v0.2.0</span>
+        <span class="badge ok">P1：自动图块 / 动画图块 / 视差 / 昼夜组 / 光照遮罩</span>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button class="btn small" id="btnRebuild" type="button">重建绘制列表</button>
+      <button class="btn small primary" id="btnReset" type="button">重置演示</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="stack">
+      <section class="card">
+        <h2>场景画布 <span class="sub" id="canvasSub">SceneGeometryView → SceneArtView</span></h2>
+        <div class="scene-tabs" id="sceneTabs"></div>
+        <div class="controls">
+          <label class="control">背景适配
+            <select id="fitSelect">
+              <option value="cover">cover · 裁切铺满</option>
+              <option value="stretch">stretch · 拉伸铺满</option>
+              <option value="contain">contain · 完整适配</option>
+              <option value="center">center · 原尺寸居中</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="visibleToggle"> 只绘制可见矩形（visible_rect 裁剪）</label>
+        </div>
+        <div class="controls p1-controls" id="p1Controls">
+          <label class="control">昼夜主题组
+            <select id="dayNightSelect">
+              <option value="day">day · 白昼</option>
+              <option value="night">night · 夜晚（雾 + 灯光遮罩）</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" id="animToggle"> 动画/滚动播放（tick dt）</label>
+          <label class="control">视差偏移
+            <input type="range" id="parallaxRange" min="0" max="64" step="4" value="0">
+            <span id="parallaxLabel" style="font-family:var(--mono);color:#b8cbe8">0,0</span>
+          </label>
+          <span class="control" id="p1Clock" style="font-family:var(--mono);color:#a9d9d0">time 0.00s</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="sceneCanvas" width="1024" height="640" aria-label="GM019 场景绘制画布"></canvas>
+          <div class="canvas-overlay-tip">
+            <span class="canvas-tip" id="canvasTip">点击画布或右侧列表可查看绘制项</span>
+            <span class="canvas-tip mono" id="visibleTip" style="display:none"></span>
+          </div>
+        </div>
+        <div class="stress-bar" id="stressBar">
+          <span class="control" style="margin-right:2px">故障演练：</span>
+          <button class="chip" data-stress="missing_theme" type="button">主题丢失</button>
+          <button class="chip" data-stress="missing_tileset" type="button">图块集丢失</button>
+          <button class="chip" data-stress="missing_asset" type="button">图集素材丢失</button>
+          <button class="chip" data-stress="tile_out_of_range" type="button">单格越界</button>
+        </div>
+        <div class="summary-grid" id="summaryGrid"></div>
+        <div class="note" id="sceneNote">素材：superpowers-asset-packs（Sparklin Labs / Pixel-boy，CC0 1.0），通过相对路径本地加载，不写入素材包内核。</div>
+      </section>
+
+      <section class="card">
+        <h2>跨模块适配边界 <span class="sub">只做分层绘制描述，不抢上层职责</span></h2>
+        <div class="boundary">
+          <div class="row"><div class="label">上游输入</div><div><code>GM008 场景关卡</code> 提供 SceneGeometryView（宽高、tile_size、blocked_tiles、可选 tiles）；本模块只读几何，不生成关卡逻辑。</div></div>
+          <div class="row"><div class="label">本模块产出</div><div><code>SceneArtView</code>：固定顺序 background → floor → floor_decor → obstacle → overlay → lighting，交给渲染器按 SceneDrawItem 绘制。</div></div>
+          <div class="row"><div class="label">明确不做</div><div>不加载图片、不创建 Canvas、不绘制、不做碰撞/寻路/8 层排序/镜头裁剪/角色/动态实体/HUD/持久化/网络/3D。</div></div>
+          <div class="row"><div class="label">P1 已实现</div><div><code>auto_tile_rules</code>（Wang16 / wall_corner）、动画图块 <code>tick(dt)</code>、视差/滚动/重复平铺/九宫格背景、<code>tile_overrides_by_scene</code>、昼夜主题组 <code>theme_sets</code>、<code>lighting_masks</code> 遮罩描述、<code>preload_plan</code> 预加载计划。</div></div>
+          <div class="row"><div class="label">仍未实现</div><div>真实图片加载/图集缓存执行器、主题切换过渡动画、动态实体层、8 层排序/镜头系统、3D/等距投影。</div></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="stack">
+      <section class="card">
+        <h2>绘制项 <span class="sub" id="listCount"></span></h2>
+        <div class="filters" id="channelFilters"></div>
+        <div class="item-list" id="itemList" role="listbox" aria-label="绘制项列表"></div>
+      </section>
+      <section class="card">
+        <h2>选中项详情 <span class="sub">SceneDrawItem</span></h2>
+        <div class="detail" id="itemDetail">—</div>
+      </section>
+      <section class="card">
+        <h2>事件日志 <span class="sub" id="eventCount"></span></h2>
+        <div class="event-log" id="eventLog"></div>
+      </section>
+      <section class="card">
+        <h2>预加载 / 缓存计划 <span class="sub">preload_plan()</span></h2>
+        <div class="detail" id="preloadInfo" style="max-height:132px"></div>
+      </section>
+      <section class="card">
+        <h2>系统摘要 <span class="sub">get_summary()</span></h2>
+        <div class="detail" id="sysSummary" style="max-height:150px"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="gm019_scene_art_core.js"></script>
+<script>
+(function(){
+  "use strict";
+  var GM = window.GM019;
+  var MODULE_ID = GM.MODULE_ID;
+  var PACK_ID = "dungeon_cc0";
+  var ASSET_ROOT = "../../../../../../素材库/开源UI/superpowers-asset-packs/";
+  var ASSETS = {
+    tileset: ASSET_ROOT + "medieval-fantasy/background-elements/0-tileset.png",
+    bg: ASSET_ROOT + "rpg-battle-system/backgrounds/24.png",
+    gate: ASSET_ROOT + "medieval-fantasy/background-elements/1.png",
+    rock: ASSET_ROOT + "medieval-fantasy/background-elements/10.png"
+  };
+  var FITS = ["cover", "stretch", "contain", "center"];
+  var STRESS_IDS = ["missing_theme", "missing_tileset", "missing_asset", "tile_out_of_range"];
+  var SCENE_IDS = ["room_entry", "room_storage", "room_elite", "room_unbound", "p1_dynamic", "stress"];
+  var SCENE_LABELS = {
+    room_entry: "入口大厅", room_storage: "储藏室（显式 tiles）", room_elite: "精英房（覆盖层）",
+    room_unbound: "未绑定兜底", p1_dynamic: "P1 动态房间（昼/夜）", stress: "缺素材演练"
+  };
+  var STRESS_LABELS = {
+    missing_theme: "主题丢失 · missing_theme", missing_tileset: "图块集丢失 · missing_tileset",
+    missing_asset: "图集素材丢失 · missing_asset", tile_out_of_range: "单格越界 · tile_out_of_range"
+  };
+  var CHANNELS = [
+    ["all", "全部"], ["background", "背景"], ["floor", "地板"], ["floor_decor", "装饰"], ["obstacle", "障碍"], ["overlay", "覆盖层"], ["lighting", "光照遮罩"]
+  ];
+  var CHANNEL_ORDER = { background: 0, floor: 1, floor_decor: 2, obstacle: 3, overlay: 4, lighting: 5 };
+  var P1_THEME_SET_ID = "dungeon_daynight";
+
+  function makeStorageTiles(){
+    var w = 16, h = 10, rows = [];
+    for (var y = 0; y < h; y++) {
+      var row = [];
+      for (var x = 0; x < w; x++) {
+        var cell = "floor";
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) cell = null;
+        else if (x === 1 || y === 1 || x === w - 2 || y === h - 2) cell = "wall";
+        row.push(cell);
+      }
+      rows.push(row);
+    }
+    rows[h - 2][7] = "floor"; rows[h - 2][8] = "floor";
+    rows[4][5] = "wood"; rows[4][6] = "wood"; rows[5][5] = "wood"; rows[5][6] = "wood";
+    rows[6][11] = "wood"; rows[6][12] = "wood";
+    rows[7][3] = null; rows[7][4] = null;
+    rows[2][12] = "empty";
+    row_fix(rows, 3, 12);
+    return rows;
+  }
+  function row_fix(rows, y, x){ rows[y][x] = null; }
+  function makeScenes(){
+    return {
+      room_entry: { id: "room_entry", width: 16, height: 10, tile_size: 32, blocked_tiles: [[4,1],[4,2],[7,3],[10,5],[11,5],[2,7],[12,1],[13,1]] },
+      room_storage: { id: "room_storage", width: 16, height: 10, tile_size: 32, blocked_tiles: [], tiles: makeStorageTiles() },
+      room_elite: { id: "room_elite", width: 16, height: 10, tile_size: 32, blocked_tiles: [[2,1],[2,2],[13,1],[13,2],[2,7],[2,8],[13,7],[13,8],[7,4],[8,4]] },
+      room_unbound: { id: "room_unbound", width: 8, height: 5, tile_size: 32, blocked_tiles: [[2,1],[3,1],[5,3],[6,3]] },
+      p1_dynamic: { id: "room_p1", width: 16, height: 10, tile_size: 32, blocked_tiles: [[2,2],[3,2],[3,3],[10,6],[11,6],[11,7],[12,7]] },
+      stress_room: { id: "stress_room", width: 8, height: 5, tile_size: 32, blocked_tiles: [[2,1],[3,1],[5,3],[6,3]] },
+      stress_bad_tiles: { id: "fallback_bad_tiles", width: 4, height: 3, tile_size: 32, blocked_tiles: [], tiles: [43, 999, "bad_alias", null, 43, "wood", 43, "wall", 1000, 43, 43, 43] }
+    };
+  }
+  function makeTheme(fit){
+    var overrides = { "2,2": 44, "3,2": 44, "2,3": 44, "3,3": 44, "8,6": 44 };
+    // 外圈 1 格留空：让背景图在场景边缘露出，便于目检 cover/stretch/contain/center 差异
+    for (var ox = 0; ox < 16; ox++) { overrides[ox + ",0"] = null; overrides[ox + ",9"] = null; }
+    for (var oy = 1; oy < 9; oy++) { overrides["0," + oy] = null; overrides["15," + oy] = null; }
+    overrides["1,1"] = null; overrides["14,1"] = null; overrides["1,8"] = null; overrides["14,8"] = null;
+    return {
+      id: "dungeon_" + fit, name: "地牢石砖 · " + fit, tileset_id: "tileset_stone_16",
+      tiles: { floor: 43, wall: 161 },
+      tile_aliases: { floor: 43, wood: 44, wall: 161, cracked: 48 },
+      tile_overrides: overrides,
+      border: { enabled: false, width: 1, tile: 161 },
+      backgrounds: [{ id: "main", asset_id: "bg_dungeon", fit: fit, always_visible: true }],
+      decorations: {
+        room_entry: [
+          { id: "torch_left", tileset_id: "tileset_stone_16", tile_index: 176, x: 42, y: 68, width: 32, height: 32, channel: "floor_decor", sort_order: 10 },
+          { id: "torch_right", tileset_id: "tileset_stone_16", tile_index: 176, x: 470, y: 68, width: 32, height: 32, flip_x: true, channel: "floor_decor", sort_order: 10 },
+          { id: "entry_gate", asset_id: "prop_gate", x: 256, y: 108, width: 60, height: 58, anchor: { x: 0.5, y: 1 }, channel: "floor_decor", sort_order: 20 }
+        ],
+        room_storage: [
+          { id: "storage_torch", tileset_id: "tileset_stone_16", tile_index: 176, x: 320, y: 52, width: 32, height: 32, channel: "floor_decor", sort_order: 10 },
+          { id: "ruin_gate", asset_id: "prop_gate", x: 128, y: 92, width: 60, height: 58, anchor: { x: 0.5, y: 1 }, channel: "floor_decor", sort_order: 20 },
+          { id: "gem_rock", asset_id: "prop_rock", x: 404, y: 232, width: 28, height: 26, channel: "floor_decor", sort_order: 30 }
+        ],
+        stress_room: [
+          { id: "stress_torch", tileset_id: "tileset_stone_16", tile_index: 176, x: 64, y: 60, width: 32, height: 32, channel: "floor_decor", sort_order: 10 },
+          { id: "stress_gate", asset_id: "prop_gate", x: 128, y: 96, width: 60, height: 58, anchor: { x: 0.5, y: 0.5 }, channel: "floor_decor", sort_order: 20 }
+        ],
+        room_elite: [
+          { id: "elite_torch_l", tileset_id: "tileset_stone_16", tile_index: 176, x: 88, y: 100, width: 32, height: 32, channel: "floor_decor", sort_order: 5 },
+          { id: "elite_torch_r", tileset_id: "tileset_stone_16", tile_index: 176, x: 424, y: 100, width: 32, height: 32, flip_x: true, channel: "floor_decor", sort_order: 5 }
+        ],
+        "*": []
+      },
+      overlays: {
+        room_elite: [
+          { id: "danger_tint", x: 0, y: 0, width: 512, height: 320, fill: "rgba(170,40,60,0.22)", stroke: null, always_visible: true, sort_order: 0 },
+          { id: "arena_frame", x: 32, y: 32, width: 448, height: 256, fill: null, stroke: "rgba(255,196,120,0.85)", stroke_width: 3, always_visible: true, sort_order: 10 }
+        ],
+        room_storage: [
+          { id: "storage_shade", x: 0, y: 0, width: 512, height: 320, fill: "rgba(8,14,28,0.14)", stroke: null, always_visible: true, sort_order: 0 }
+        ]
+      },
+      fallback: {
+        background_fill: "#0a1222", floor_even: "#132139", floor_odd: "#0f1a2f",
+        wall_fill: "#223554", wall_stroke: "#5a7da8", stroke_width: 1
+      }
+    };
+  }
+  function makeP1Overrides(){
+    var ov = {};
+    // 外圈 1 格留空：露出 parallax 背景与底部 repeat_x 石带
+    for (var ox = 0; ox < 16; ox++) { ov[ox + ",0"] = null; ov[ox + ",9"] = null; }
+    for (var oy = 1; oy < 9; oy++) { ov["0," + oy] = null; ov["15," + oy] = null; }
+    // 右上 4×3 留空区：露出 nine_slice 九宫格面板
+    for (var py = 1; py <= 3; py++) for (var px = 11; px <= 14; px++) ov[px + "," + py] = null;
+    // 中央 4×2 水池：tile_aliases["water"]="+@water_flow"+ 动画图块
+    [[5,6],[6,6],[7,6],[8,6],[5,7],[6,7],[7,7],[8,7]].forEach(function(c){ ov[c[0] + "," + c[1]] = "water"; });
+    return ov;
+  }
+  function makeP1Theme(kind){
+    var isNight = kind === "night";
+    return {
+      id: "dungeon_p1_" + kind, name: isNight ? "地牢 · P1 动态夜晚" : "地牢 · P1 动态白昼",
+      tileset_id: "tileset_stone_16",
+      tiles: { floor: 43, wall: 161 },
+      tile_aliases: { floor: 43, wood: 44, wall: 161, cracked: 48, corner: 160, water: "@water_flow" },
+      tile_overrides: {},
+      tile_overrides_by_scene: { room_p1: makeP1Overrides(), "*": {} },
+      auto_tile_rules: [{
+        id: "wall_wang16", kind: "wang16", target: "wall", out_of_bounds_matches: false,
+        tiles: { "0": 160, "1": 163, "2": 164, "3": 160, "4": 163, "5": 161, "6": 164, "7": 161, "8": 163, "9": 160, "10": 161, "11": 160, "12": 163, "13": 161, "14": 161, "15": 161 }
+      }],
+      border: { enabled: false, width: 1, tile: 161 },
+      backgrounds: [
+        { id: "main", asset_id: "bg_dungeon", fit: "cover", always_visible: true, parallax: { x_factor: 0.5, y_factor: 0.5, scroll_x: 4.0, scroll_y: 0.0 }, tint: isNight ? "rgba(8,16,36,0.55)" : null },
+        { id: "strip", asset_id: "prop_rock", fit: "repeat_x", rect: { x: 0, y: 288, width: 512, height: 32 }, opacity: 0.85 },
+        { id: "gate_panel", asset_id: "prop_gate", fit: "nine_slice", rect: { x: 352, y: 32, width: 128, height: 96 }, nine_slice: { left: 8, top: 8, right: 8, bottom: 8 }, opacity: 0.95 }
+      ],
+      decorations: {
+        room_p1: [
+          { id: "p1_rock", asset_id: "prop_rock", x: 120, y: 198, width: 28, height: 26, channel: "floor_decor", sort_order: 10 },
+          { id: "p1_gate_stone", asset_id: "prop_gate", x: 420, y: 126, width: 30, height: 29, channel: "floor_decor", sort_order: 12 }
+        ],
+        "*": []
+      },
+      overlays: {},
+      lighting_masks: isNight ? {
+        room_p1: [
+          { id: "night_fog", asset_id: "bg_dungeon", x: 256, y: 160, width: 512, height: 320, opacity: 0.35, kind: "fog", blend: "multiply", always_visible: true, sort_order: 5 },
+          { id: "gate_glow", asset_id: "prop_gate", x: 416, y: 80, width: 128, height: 96, opacity: 0.45, kind: "light", blend: "screen", always_visible: true, sort_order: 8 }
+        ]
+      } : {},
+      fallback: {
+        background_fill: "#0a1222", floor_even: "#132139", floor_odd: "#0f1a2f",
+        wall_fill: "#223554", wall_stroke: "#5a7da8", stroke_width: 1
+      }
+    };
+  }
+  function makePack(){
+    return {
+      schema: GM.PACK_SCHEMA, id: PACK_ID, name: "三间地牢 · 石砖素材包", version: "1.1.0", license: "CC0 1.0",
+      tags: ["地牢", "像素", "CC0"],
+      assets: [
+        { id: "tileset_stone", src: ASSETS.tileset, width: 320, height: 192, tags: ["tileset", "cc0"] },
+        { id: "bg_dungeon", src: ASSETS.bg, width: 640, height: 480, tags: ["background", "cc0"] },
+        { id: "prop_gate", src: ASSETS.gate, width: 30, height: 29, tags: ["prop", "cc0"] },
+        { id: "prop_rock", src: ASSETS.rock, width: 14, height: 13, tags: ["prop", "cc0"] }
+      ],
+      tilesets: [
+        { id: "tileset_stone_16", asset_id: "tileset_stone", tile_width: 16, tile_height: 16, columns: 20, rows: 12, start: 0, count: 240, margin: 0, spacing: 0, order: "row_major",
+          animations: [{ id: "water_flow", frames: [37, 38, 57, 58], frame_duration: 0.25, loop: true, start: 0 }] }
+      ],
+      themes: FITS.map(makeTheme).concat([makeP1Theme("day"), makeP1Theme("night")]),
+      theme_sets: [{ id: P1_THEME_SET_ID, name: "地牢昼夜组", themes: { day: "dungeon_p1_day", night: "dungeon_p1_night" }, default: "day" }]
+    };
+  }
+
+  var state = {
+    sys: null, scenes: null, currentScene: "room_entry", fit: "cover", visibleOn: false,
+    stressKind: "missing_theme", view: null, selectedId: null, filter: "all",
+    events: [], pendingExternalEvents: [], images: {}, imagesLoaded: {}, imagesFailed: {},
+    renderTransform: { ox: 0, oy: 0, scale: 1, w: 512, h: 320 },
+    dayNight: "day", time: 0, animOn: false, animRaf: null, animLastTs: 0,
+    parallaxX: 0, parallaxY: 0
+  };
+
+  // ---------- images ----------
+  function loadImages(){
+    state.images = {}; state.imagesLoaded = {}; state.imagesFailed = {};
+    Object.keys(ASSETS).forEach(function(k){
+      var img = new Image();
+      img.onload = function(){ state.imagesLoaded[k] = true; if (state.view) renderCanvas(); renderPreloadInfo(); };
+      img.onerror = function(){ state.imagesFailed[k] = true; if (state.view) renderCanvas(); renderPreloadInfo(); };
+      img.src = ASSETS[k];
+      state.images[k] = img;
+    });
+  }
+  var SRC_KEY = {};
+  SRC_KEY[ASSETS.tileset] = "tileset"; SRC_KEY[ASSETS.bg] = "bg"; SRC_KEY[ASSETS.gate] = "gate"; SRC_KEY[ASSETS.rock] = "rock";
+  function imgForSrc(src){
+    var key = SRC_KEY[src];
+    if (!key) return null;
+    var img = state.images[key];
+    return img && state.imagesLoaded[key] && img.naturalWidth > 0 ? img : null;
+  }
+
+  // ---------- core systems ----------
+  function initSystem(){
+    var sys = GM.createSceneArt();
+    state.sys = sys;
+    state.scenes = makeScenes();
+    state.events = [];
+    state.systemErrors = [];
+    var reg = sys.registerPack(makePack());
+    if (reg.error) state.systemErrors.push(reg);
+    ["room_entry", "room_storage", "room_elite"].forEach(function(sid){
+      var r = sys.bindScene({ scene_id: sid, pack_id: PACK_ID, theme_id: "dungeon_" + state.fit });
+      if (r.error) state.systemErrors.push(r);
+    });
+    var rp1 = sys.bindScene({ scene_id: "room_p1", pack_id: PACK_ID, theme_id: "dungeon_p1_" + state.dayNight });
+    if (rp1.error) state.systemErrors.push(rp1);
+    collectEvents();
+  }
+  function makeStressSystem(kind){
+    var s = GM.createSceneArt();
+    s.registerPack(makePack());
+    if (kind === "tile_out_of_range") {
+      s.bindScene({ scene_id: "fallback_bad_tiles", pack_id: PACK_ID, theme_id: "dungeon_cover" });
+      return { sys: s, scene: state.scenes.stress_bad_tiles };
+    }
+    s.bindScene({ scene_id: "stress_room", pack_id: PACK_ID, theme_id: "dungeon_cover" });
+    // 故障演练：模拟运行时引用损坏（核心加载后只读容错，生产环境不应主动破坏注册表）
+    if (kind === "missing_theme") delete s.themes["dungeon_cover"];
+    if (kind === "missing_tileset") delete s.tilesets["tileset_stone_16"];
+    if (kind === "missing_asset") delete s.assets["tileset_stone"];
+    return { sys: s, scene: state.scenes.stress_room };
+  }
+
+  // ---------- events ----------
+  function collectEvents(){
+    if (!state.sys) return;
+    var evs = state.sys.drainEvents();
+    if (state.pendingExternalEvents && state.pendingExternalEvents.length) {
+      evs = evs.concat(state.pendingExternalEvents);
+      state.pendingExternalEvents = [];
+    }
+    evs.forEach(function(ev){
+      var entry = { type: ev.type, revision: ev.revision, payload: ev.payload, at: state.events.length };
+      if (ev.__source) entry.source = ev.__source;
+      state.events.push(entry);
+    });
+    if (state.events.length > 40) state.events = state.events.slice(state.events.length - 40);
+  }
+
+  // ---------- build ----------
+  function currentVisibleRect(scene, wpx, hpx){
+    var x = Math.min(32, Math.max(0, wpx - 16));
+    var y = Math.min(16, Math.max(0, hpx - 16));
+    var w = Math.max(16, Math.min(224, wpx - x));
+    var h = Math.max(16, Math.min(160, hpx - y));
+    return { x: x, y: y, width: w, height: h };
+  }
+  function buildCurrent(){
+    var view, sceneObj, wpx, hpx, systemUsed = state.sys;
+    if (state.currentScene === "stress") {
+      var stress = makeStressSystem(state.stressKind);
+      var sc = stress.scene;
+      wpx = sc.width * sc.tile_size; hpx = sc.height * sc.tile_size;
+      var opts = state.visibleOn ? { visible_rect: currentVisibleRect(sc, wpx, hpx) } : undefined;
+      view = stress.sys.buildDrawList(sc, opts);
+      if (view.error) state.systemErrors.push(view);
+      var stressEvents = stress.sys.drainEvents().filter(function(ev){ return ev.type === "fallback_used"; });
+      stressEvents.forEach(function(ev){ ev.__source = "stress"; });
+      state.pendingExternalEvents = (state.pendingExternalEvents || []).concat(stressEvents);
+    } else {
+      sceneObj = state.scenes[state.currentScene];
+      wpx = sceneObj.width * sceneObj.tile_size; hpx = sceneObj.height * sceneObj.tile_size;
+      var o = {};
+      if (state.visibleOn) o.visible_rect = currentVisibleRect(sceneObj, wpx, hpx);
+      if (state.currentScene === "p1_dynamic") {
+        o.time = state.time;
+        o.parallax_offset = { x: state.parallaxX, y: state.parallaxY };
+      }
+      view = state.sys.buildDrawList(sceneObj, Object.keys(o).length ? o : undefined);
+      if (view.error) { state.systemErrors.push(view); view = state.sys.buildDrawList(sceneObj); }
+    }
+    collectEvents();
+    state.view = view;
+    if (!view.items.some(function(it){ return it.id === state.selectedId; })) {
+      var preferred;
+      if (state.currentScene === "p1_dynamic") {
+        preferred = view.items.filter(function(it){ return it.tile && it.tile.animation_id; })[0]
+          || view.items.filter(function(it){ return it.id.indexOf("bg:gate_panel") === 0; })[0]
+          || view.items.filter(function(it){ return it.channel === "floor"; })[0] || view.items[0];
+      } else {
+        preferred = view.items.filter(function(it){ return it.id === "decor:ruin_gate" || it.id === "decor:entry_gate"; })[0] || view.items.filter(function(it){ return it.channel !== "background"; })[0] || view.items[0];
+      }
+      state.selectedId = preferred ? preferred.id : null;
+    }
+    renderAll();
+  }
+  function applySceneChange(sid){
+    state.currentScene = sid;
+    state.filter = "all";
+    if (sid === "stress") state.stressKind = state.stressKind || "missing_theme";
+    if (sid === "room_entry" || sid === "room_storage" || sid === "room_elite") {
+      var b = state.sys.getSceneBinding(sid);
+      if (b && b.theme_id !== "dungeon_" + state.fit) {
+        var r = state.sys.rebindScene(sid, { pack_id: PACK_ID, theme_id: "dungeon_" + state.fit });
+        if (r.error) state.systemErrors.push(r);
+        collectEvents();
+      }
+    } else if (sid === "p1_dynamic") {
+      var ap = state.sys.applyThemeSet("room_p1", P1_THEME_SET_ID, state.dayNight);
+      if (ap.error) state.systemErrors.push(ap);
+      collectEvents();
+    }
+    state.selectedId = null;
+    buildCurrent();
+  }
+  function applyFit(fit){
+    state.fit = fit;
+    var selEl = document.getElementById("fitSelect");
+    if (selEl && selEl.value !== fit) selEl.value = fit;
+    if (state.currentScene === "room_entry" || state.currentScene === "room_storage" || state.currentScene === "room_elite") {
+      var r = state.sys.rebindScene(state.currentScene, { pack_id: PACK_ID, theme_id: "dungeon_" + fit });
+      if (r.error) state.systemErrors.push(r);
+      collectEvents();
+      buildCurrent();
+    } else {
+      buildCurrent();
+    }
+  }
+  function renderP1Controls(){
+    var p1 = state.currentScene === "p1_dynamic";
+    var wrap = document.getElementById("p1Controls");
+    if (wrap) wrap.className = "controls p1-controls" + (p1 ? " show" : "");
+    var fitSel = document.getElementById("fitSelect");
+    if (fitSel) fitSel.disabled = p1;
+    var dn = document.getElementById("dayNightSelect");
+    if (dn && dn.value !== state.dayNight) dn.value = state.dayNight;
+    var an = document.getElementById("animToggle");
+    if (an && an.checked !== state.animOn) an.checked = state.animOn;
+    var pr = document.getElementById("parallaxRange");
+    if (pr && Number(pr.value) !== state.parallaxX) pr.value = String(state.parallaxX);
+    var pl = document.getElementById("parallaxLabel");
+    if (pl) pl.textContent = state.parallaxX + "," + state.parallaxY;
+    var ck = document.getElementById("p1Clock");
+    if (ck) ck.textContent = "time " + Number(state.time).toFixed(2) + "s";
+  }
+  function applyDayNight(key){
+    state.dayNight = key === "night" ? "night" : "day";
+    var sel = document.getElementById("dayNightSelect");
+    if (sel && sel.value !== state.dayNight) sel.value = state.dayNight;
+    if (state.sys) {
+      var r = state.sys.applyThemeSet("room_p1", P1_THEME_SET_ID, state.dayNight);
+      if (r.error) state.systemErrors.push(r);
+      collectEvents();
+    }
+    buildCurrent();
+  }
+  function applyParallax(x, y){
+    state.parallaxX = Math.max(0, Math.min(64, Number(x) || 0));
+    state.parallaxY = Math.max(0, Math.min(64, Number(y) || 0));
+    renderP1Controls();
+    if (state.currentScene === "p1_dynamic") refreshP1Live();
+  }
+  function refreshP1Live(){
+    if (!state.sys || !state.view) return;
+    var sceneObj = state.scenes[state.currentScene];
+    var wpx = sceneObj.width * sceneObj.tile_size, hpx = sceneObj.height * sceneObj.tile_size;
+    var o = { time: state.time, parallax_offset: { x: state.parallaxX, y: state.parallaxY } };
+    if (state.visibleOn) o.visible_rect = currentVisibleRect(sceneObj, wpx, hpx);
+    var view = state.sys.buildDrawList(sceneObj, o);
+    if (view.error) { state.systemErrors.push(view); return; }
+    state.view = view;
+    renderSummary(); renderCanvas(); renderSysSummary(); renderDetail(); renderP1Controls();
+  }
+  function animFrame(ts){
+    if (!state.animOn) return;
+    if (!state.animLastTs) state.animLastTs = ts;
+    var dt = Math.min(0.12, Math.max(0, (ts - state.animLastTs) / 1000));
+    state.animLastTs = ts;
+    if (dt > 0 && state.sys) {
+      state.time = Math.round((state.time + dt) * 1e6) / 1e6;
+      state.sys.tick(dt);
+      if (state.currentScene === "p1_dynamic") refreshP1Live();
+    }
+    state.animRaf = window.requestAnimationFrame(animFrame);
+  }
+  function setAnim(on){
+    on = !!on;
+    if (state.animOn === on) { renderP1Controls(); return; }
+    state.animOn = on;
+    if (on) { state.animLastTs = 0; state.animRaf = window.requestAnimationFrame(animFrame); }
+    else if (state.animRaf) { window.cancelAnimationFrame(state.animRaf); state.animRaf = null; }
+    renderP1Controls();
+  }
+
+  // ---------- rendering ----------
+  function colorFill(ctx, fill){ if (fill && typeof fill === "string") { ctx.fillStyle = fill; return true; } return false; }
+  function blendOp(blend){
+    if (blend === "multiply") return "multiply";
+    if (blend === "screen") return "screen";
+    if (blend === "overlay") return "overlay";
+    if (blend === "add") return "lighter";
+    return "source-over";
+  }
+  function applyItemBlend(ctx, item){
+    if (item.mask && item.mask.blend) ctx.globalCompositeOperation = blendOp(item.mask.blend);
+  }
+  function drawFallback(ctx, item, dest){
+    var fb = item.fallback;
+    if (!fb) return;
+    ctx.save();
+    ctx.globalAlpha = item.opacity;
+    applyItemBlend(ctx, item);
+    if (fb.type === "rect" || fb.type === "checker") {
+      if (colorFill(ctx, fb.fill)) ctx.fillRect(dest.x, dest.y, dest.width, dest.height);
+      if (fb.stroke && fb.stroke_width > 0) {
+        ctx.strokeStyle = fb.stroke; ctx.lineWidth = Math.max(0.5, fb.stroke_width);
+        ctx.strokeRect(dest.x + fb.stroke_width / 2, dest.y + fb.stroke_width / 2, Math.max(0, dest.width - fb.stroke_width), Math.max(0, dest.height - fb.stroke_width));
+      }
+      if (item.fallback_reason && item.fallback_reason !== "placeholder_binding" && item.channel !== "overlay") {
+        // 缺素材/越界兜底：画一条细斜线便于目检，不影响 SceneDrawItem 数据
+        ctx.globalAlpha = Math.min(0.5, item.opacity);
+        ctx.strokeStyle = fb.stroke || "#6d8cb7"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(dest.x + 2, dest.y + dest.height - 2); ctx.lineTo(dest.x + dest.width - 2, dest.y + 2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function drawImageItem(ctx, item, dest, img){
+    var sr = item.source_rect;
+    if (!sr) return;
+    ctx.save();
+    ctx.globalAlpha = item.opacity;
+    applyItemBlend(ctx, item);
+    if (item.clip_rect) {
+      ctx.beginPath(); ctx.rect(item.clip_rect.x, item.clip_rect.y, item.clip_rect.width, item.clip_rect.height); ctx.clip();
+    }
+    var cx = dest.x + dest.width / 2, cy = dest.y + dest.height / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(item.flip_x ? -1 : 1, item.flip_y ? -1 : 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, sr.x, sr.y, sr.width, sr.height, -dest.width / 2, -dest.height / 2, dest.width, dest.height);
+    if (item.tint && typeof item.tint === "string") {
+      ctx.globalAlpha = Math.min(0.45, item.opacity);
+      ctx.fillStyle = item.tint;
+      ctx.fillRect(-dest.width / 2, -dest.height / 2, dest.width, dest.height);
+    }
+    ctx.restore();
+  }
+  function drawItem(ctx, item){
+    var dest = item.dest_rect;
+    if (item.fallback && !item.asset_id) { drawFallback(ctx, item, dest); return; }
+    var asset = null;
+    if (item.asset_id && state.view) {
+      var pack = state.sys.getPack(state.view.pack_id || PACK_ID);
+      // resolve src via scene system asset query (or strip assets from restored pack)
+      var sys = state.currentScene === "stress" ? state.stressSysRef : state.sys;
+      asset = sys ? sys.getAsset(item.asset_id) : null;
+    }
+    var img = asset ? imgForSrc(asset.src) : null;
+    if (img) drawImageItem(ctx, item, dest, img);
+    else if (item.fallback) drawFallback(ctx, item, dest);
+  }
+  function renderCanvas(){
+    var canvas = document.getElementById("sceneCanvas");
+    var ctx = canvas.getContext("2d");
+    var view = state.view;
+    var W = canvas.width, H = canvas.height;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle = "#060a12"; ctx.fillRect(0,0,W,H);
+    if (!view) return;
+    var sw = view.width_px, sh = view.height_px;
+    var scale = Math.min(W / sw, H / sh);
+    var ox = (W - sw * scale) / 2, oy = (H - sh * scale) / 2;
+    state.renderTransform = { ox: ox, oy: oy, scale: scale, w: sw, h: sh };
+    ctx.save();
+    ctx.translate(ox, oy); ctx.scale(scale, scale);
+    ctx.beginPath(); ctx.rect(0, 0, sw, sh); ctx.clip();
+    ctx.fillStyle = "#0a1222"; ctx.fillRect(0, 0, sw, sh);
+    var items = view.items;
+    for (var i = 0; i < items.length; i++) drawItem(ctx, items[i]);
+    var sel = items.filter(function(it){ return it.id === state.selectedId; })[0];
+    if (sel) {
+      ctx.save();
+      ctx.strokeStyle = "#5cd6c0"; ctx.lineWidth = 2 / scale;
+      ctx.setLineDash([5 / scale, 3 / scale]);
+      ctx.strokeRect(sel.dest_rect.x, sel.dest_rect.y, sel.dest_rect.width, sel.dest_rect.height);
+      ctx.restore();
+    }
+    if (state.visibleOn && view.summary.visible_rect) {
+      var vr = view.summary.visible_rect;
+      ctx.save();
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2 / scale; ctx.setLineDash([8 / scale, 5 / scale]);
+      ctx.strokeRect(vr.x, vr.y, vr.width, vr.height);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---------- DOM rendering ----------
+  function renderTabs(){
+    var wrap = document.getElementById("sceneTabs");
+    wrap.innerHTML = "";
+    SCENE_IDS.forEach(function(sid){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "tab" + (sid === state.currentScene ? " active" : "");
+      b.dataset.scene = sid; b.textContent = SCENE_LABELS[sid];
+      b.addEventListener("click", function(){ applySceneChange(sid); });
+      wrap.appendChild(b);
+    });
+  }
+  function renderSummary(){
+    var s = state.view.summary;
+    var isP1 = state.currentScene === "p1_dynamic";
+    var cards = [
+      ["total_items", "总绘制项", "hl"], ["floor_items", "地板"], ["obstacle_items", "障碍"], ["floor_decor_items", "装饰"],
+      ["overlay_items", "覆盖层"], ["background_items", "背景"], ["culled_items", "已裁剪", state.visibleOn ? "warn" : ""], ["fallback_items", "兜底项", s.fallback_items > 0 ? "warn" : ""]
+    ];
+    if (isP1) {
+      cards.push(["animated_items", "动画图块", s.animated_items > 0 ? "hl" : ""], ["auto_tiled_items", "自动图块"], ["lighting_items", "光照遮罩", s.lighting_items > 0 ? "warn" : ""], ["time", "时间（秒）", "", "", "time"]);
+    }
+    var grid = document.getElementById("summaryGrid");
+    grid.innerHTML = cards.map(function(c){
+      var val = c[4] === "time" ? Number(s.time).toFixed(2) : s[c[0]];
+      return '<div class="stat ' + (c[3] || "") + '" data-stat="' + c[0] + '"><div class="v">' + val + '</div><div class="k">' + c[1] + '</div></div>';
+    }).join("");
+    var tip = document.getElementById("canvasTip");
+    var vt = document.getElementById("visibleTip");
+    if (state.view.fallback_reason) {
+      tip.className = "canvas-tip warn";
+      tip.textContent = "兜底生效：" + state.view.fallback_reason + " · 兜底项 " + s.fallback_items;
+    } else if (state.currentScene === "stress") {
+      tip.className = "canvas-tip warn";
+      tip.textContent = "故障演练：" + STRESS_LABELS[state.stressKind];
+    } else if (isP1) {
+      tip.className = "canvas-tip";
+      tip.textContent = "P1 动态房间 · " + (state.dayNight === "night" ? "夜晚（雾+灯光）" : "白昼") + " · time " + Number(s.time).toFixed(2) + "s · 自动图块 " + s.auto_tiled_items + " · 动画 " + s.animated_items + " · 光照 " + s.lighting_items;
+    } else {
+      tip.className = "canvas-tip";
+      tip.textContent = "场景 " + state.view.scene_id + " · " + state.view.width_px + "×" + state.view.height_px + " · revision " + state.view.revision;
+    }
+    if (state.visibleOn && state.view.summary.visible_rect) {
+      var vr = state.view.summary.visible_rect;
+      vt.style.display = "";
+      vt.textContent = "visible_rect " + Math.round(vr.x) + "," + Math.round(vr.y) + " " + Math.round(vr.width) + "×" + Math.round(vr.height) + " · culled " + s.culled_items;
+    } else { vt.style.display = "none"; }
+    document.getElementById("canvasSub").textContent = "pack: " + (state.view.pack_id || "—") + " · theme: " + (state.view.theme_id || "—") + " · module: " + MODULE_ID;
+    var note = document.getElementById("sceneNote");
+    if (state.currentScene === "room_unbound") note.textContent = "未绑定场景：走 placeholder_binding 默认兜底主题（背景 #0a1222 + 棋盘格地板 + blocked 障碍墙），不会抛异常也不会黑屏。";
+    else if (state.currentScene === "stress") note.textContent = "故障演练：真实调用 build_draw_list 检查缺主题 / 缺图块集 / 缺图集素材 / 单格越界时的兜底输出；素材包注册校验本身会拒绝这些非法引用。";
+    else if (state.currentScene === "p1_dynamic") note.textContent = "P1 动态房间：tile_overrides_by_scene 留空外圈与右上洞口 → 露出视差主背景（cover + parallax）、底部重复石带（repeat_x）与九宫格面板（nine_slice）；水池 8 格为 @water_flow 动画图块（tick dt 推进）；墙体 7 格由 wang16 自动图块推导；昼夜主题组切换夜晚时追加 fog(multiply) + light(screen) 光照遮罩。素材：superpowers-asset-packs（CC0 1.0）。";
+    else if (state.currentScene === "room_storage") note.textContent = "储藏室使用显式 tiles 二维数组：别名（floor/wood/wall）、null / \"empty\" 显式留空、blocked 被显式 tiles 覆盖，体现逐格优先级。";
+    else if (state.currentScene === "room_elite") note.textContent = "精英房演示 overlays：danger_tint 半透明覆盖层 + arena_frame 描边覆盖层，channel=overlay 且 fallback_reason=null（正常纯色项不算兜底）。";
+    else note.textContent = "素材：superpowers-asset-packs（Sparklin Labs / Pixel-boy，CC0 1.0），通过相对路径本地加载，不写入素材包内核。";
+  }
+  function renderFilters(){
+    var wrap = document.getElementById("channelFilters");
+    var counts = { all: state.view.items.length };
+    state.view.items.forEach(function(it){ counts[it.channel] = (counts[it.channel] || 0) + 1; });
+    wrap.innerHTML = "";
+    CHANNELS.forEach(function(c){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "fbtn" + (state.filter === c[0] ? " active" : "");
+      b.dataset.filter = c[0];
+      b.textContent = c[1] + " " + (counts[c[0]] || 0);
+      b.addEventListener("click", function(){ state.filter = c[0]; renderItems(); renderFilters(); });
+      wrap.appendChild(b);
+    });
+  }
+  function renderItems(){
+    var wrap = document.getElementById("itemList");
+    var items = state.view.items.filter(function(it){ return state.filter === "all" || it.channel === state.filter; });
+    document.getElementById("listCount").textContent = "显示 " + items.length + " / " + state.view.items.length;
+    wrap.innerHTML = "";
+    items.forEach(function(it){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "item-row" + (it.id === state.selectedId ? " active" : "");
+      b.setAttribute("role", "option"); b.dataset.itemId = it.id;
+      var meta;
+      if (it.channel === "lighting" && it.mask) meta = it.mask.kind + "/" + it.mask.blend;
+      else if (it.tile && it.tile.animation_id) meta = "tile " + it.tile.index + " · " + it.tile.animation_id + "#" + it.tile.animation_frame;
+      else if (it.tile) meta = "tile " + it.tile.index;
+      else if (it.asset_id) meta = it.asset_id;
+      else meta = "fallback";
+      var html = '<span class="ch ' + it.channel + '">' + it.channel + '</span><span>' + it.id + '</span><span style="color:#6f86a8">' + meta + '</span>';
+      if (it.fallback_reason) html += '<span class="fb">' + it.fallback_reason + '</span>';
+      b.innerHTML = html;
+      b.addEventListener("click", function(){ selectItem(it.id); });
+      wrap.appendChild(b);
+    });
+  }
+  function selectItem(id){
+    state.selectedId = id;
+    renderItems(); renderDetail(); renderCanvas();
+  }
+  function renderDetail(){
+    var el = document.getElementById("itemDetail");
+    var it = state.view.items.filter(function(x){ return x.id === state.selectedId; })[0];
+    if (!it) { el.textContent = "—"; return; }
+    var lines = [
+      '<span class="k">id:</span> ' + it.id,
+      '<span class="k">channel:</span> ' + it.channel + '   <span class="k">asset_id:</span> ' + (it.asset_id === null ? "null" : it.asset_id),
+      '<span class="k">tile:</span> ' + (it.tile ? JSON.stringify(it.tile) : "null") + '   <span class="k">always_visible:</span> ' + it.always_visible,
+      '<span class="k">dest_rect:</span> ' + JSON.stringify(it.dest_rect),
+      '<span class="k">mask:</span> ' + (it.mask ? JSON.stringify(it.mask) : "null") + '   <span class="k">source_rect:</span> ' + JSON.stringify(it.source_rect),
+      '<span class="k">clip_rect:</span> ' + JSON.stringify(it.clip_rect),
+      '<span class="k">fallback_reason:</span> ' + (it.fallback_reason === null ? "null" : it.fallback_reason),
+      '<span class="k">fallback:</span> ' + JSON.stringify(it.fallback),
+      '<span class="k">opacity:</span> ' + it.opacity + '  <span class="k">flip_x:</span> ' + it.flip_x + '  <span class="k">flip_y:</span> ' + it.flip_y + '  <span class="k">sort_order:</span> ' + it.sort_order,
+      '<span class="k">tint:</span> ' + JSON.stringify(it.tint)
+    ];
+    el.innerHTML = lines.join("\n");
+  }
+  function renderEvents(){
+    var el = document.getElementById("eventLog");
+    document.getElementById("eventCount").textContent = "共 " + state.events.length + " 条（保留最近 40 条）";
+    var list = state.events.slice(-8).reverse();
+    el.innerHTML = list.map(function(ev){
+      return '<div class="event"><span class="et">' + ev.type + '</span><span class="er">rev ' + ev.revision + (ev.source === "stress" ? " · 演练系统" : "") + '</span><div class="ep">' + JSON.stringify(ev.payload) + '</div></div>';
+    }).join("") || '<div class="event">暂无事件</div>';
+  }
+  function renderSysSummary(){
+    var sys = state.sys;
+    document.getElementById("sysSummary").textContent = JSON.stringify(sys.getSummary(), null, 2);
+  }
+  function renderPreloadInfo(){
+    var el = document.getElementById("preloadInfo");
+    if (!el || !state.sys) return;
+    var plan = state.sys.preloadPlan(PACK_ID);
+    if (plan.error) { el.textContent = JSON.stringify(plan); return; }
+    var loaded = Object.keys(state.imagesLoaded).length, failed = Object.keys(state.imagesFailed).length;
+    var lines = [
+      '<span class="k">schema:</span> ' + plan.schema,
+      '<span class="k">asset_count:</span> ' + plan.asset_count + '   <span class="k">images_loaded:</span> ' + loaded + '/' + Object.keys(ASSETS).length + '   <span class="k">failed:</span> ' + failed,
+      plan.assets.map(function(a){ return a.asset_id + " " + (a.width || "?") + "×" + (a.height || "?") + " " + a.src.split("/").slice(-2).join("/"); }).join("\n")
+    ];
+    el.innerHTML = lines.join("\n");
+  }
+  function renderStressBar(){
+    var bar = document.getElementById("stressBar");
+    bar.className = "stress-bar" + (state.currentScene === "stress" ? " show" : "");
+    Array.prototype.forEach.call(bar.querySelectorAll(".chip"), function(c){
+      c.className = "chip" + (c.dataset.stress === state.stressKind ? " active" : "");
+    });
+  }
+  function renderAll(){
+    renderTabs(); renderFilters(); renderItems(); renderDetail(); renderEvents(); renderSysSummary(); renderPreloadInfo(); renderSummary(); renderStressBar(); renderP1Controls(); renderCanvas();
+  }
+
+  // ---------- interactions ----------
+  function canvasClick(ev){
+    if (!state.view) return;
+    var canvas = document.getElementById("sceneCanvas");
+    var rect = canvas.getBoundingClientRect();
+    var cssX = ev.clientX - rect.left, cssY = ev.clientY - rect.top;
+    var px = cssX / rect.width * canvas.width, py = cssY / rect.height * canvas.height;
+    var t = state.renderTransform;
+    var wx = (px - t.ox) / t.scale, wy = (py - t.oy) / t.scale;
+    for (var i = state.view.items.length - 1; i >= 0; i--) {
+      var it = state.view.items[i];
+      var d = it.dest_rect;
+      if (wx >= d.x && wx <= d.x + d.width && wy >= d.y && wy <= d.y + d.height) {
+        // 背景和全屏覆盖层优先让位给具体图块/装饰；若点在空白区域仍可见
+        if (it.channel === "background" || it.channel === "overlay" || it.channel === "lighting") continue;
+        selectItem(it.id); return;
+      }
+    }
+    // 没有命中具体项时选择顶层 always_visible 的覆盖层/背景
+    for (var j = state.view.items.length - 1; j >= 0; j--) {
+      var it2 = state.view.items[j], d2 = it2.dest_rect;
+      if (wx >= d2.x && wx <= d2.x + d2.width && wy >= d2.y && wy <= d2.y + d2.height) { selectItem(it2.id); return; }
+    }
+  }
+
+  function bindUI(){
+    document.getElementById("fitSelect").addEventListener("change", function(e){ applyFit(e.target.value); });
+    document.getElementById("visibleToggle").addEventListener("change", function(e){ state.visibleOn = e.target.checked; buildCurrent(); });
+    document.getElementById("dayNightSelect").addEventListener("change", function(e){ applyDayNight(e.target.value); });
+    document.getElementById("animToggle").addEventListener("change", function(e){ setAnim(e.target.checked); });
+    document.getElementById("parallaxRange").addEventListener("input", function(e){
+      var v = Number(e.target.value) || 0;
+      applyParallax(v, Math.round(v / 2));
+    });
+    document.getElementById("btnRebuild").addEventListener("click", function(){ buildCurrent(); });
+    document.getElementById("btnReset").addEventListener("click", function(){ resetDemo(); });
+    document.getElementById("stressBar").addEventListener("click", function(e){
+      var t = e.target.closest ? e.target.closest(".chip") : null;
+      if (!t) return;
+      state.stressKind = t.dataset.stress;
+      state.filter = "all";
+      state.selectedId = null;
+      buildCurrent();
+    });
+    document.getElementById("sceneCanvas").addEventListener("click", canvasClick);
+    // keyboard arrow selection for accessibility
+    document.getElementById("itemList").addEventListener("keydown", function(e){
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      var rows = Array.prototype.slice.call(document.querySelectorAll(".item-row"));
+      var idx = rows.findIndex(function(r){ return r.dataset.itemId === state.selectedId; });
+      var next = e.key === "ArrowDown" ? Math.min(rows.length - 1, idx + 1) : Math.max(0, idx - 1);
+      if (rows[next]) { selectItem(rows[next].dataset.itemId); rows[next].focus(); e.preventDefault(); }
+    });
+  }
+  function resetDemo(){
+    if (state.animRaf) { window.cancelAnimationFrame(state.animRaf); state.animRaf = null; }
+    state.currentScene = "room_entry"; state.fit = "cover"; state.visibleOn = false; state.stressKind = "missing_theme";
+    state.selectedId = null; state.filter = "all"; state.events = []; state.systemErrors = []; state.pendingExternalEvents = [];
+    state.stressSysRef = null;
+    state.dayNight = "day"; state.time = 0; state.animOn = false; state.animLastTs = 0; state.parallaxX = 0; state.parallaxY = 0;
+    document.getElementById("fitSelect").value = "cover";
+    document.getElementById("visibleToggle").checked = false;
+    document.getElementById("dayNightSelect").value = "day";
+    document.getElementById("animToggle").checked = false;
+    document.getElementById("parallaxRange").value = "0";
+    initSystem();
+    buildCurrent();
+  }
+
+  // stress sys asset lookup hook (drawItem uses state.stressSysRef)
+  var origBuild = buildCurrent;
+  buildCurrent = function(){
+    if (state.currentScene === "stress") {
+      var stress = makeStressSystem(state.stressKind);
+      state.stressSysRef = stress.sys;
+    }
+    origBuild();
+  };
+
+  // ---------- public test hooks ----------
+  window.__GM019_DEMO__ = {
+    getState: function(){
+      return {
+        currentScene: state.currentScene, fit: state.fit, visibleOn: state.visibleOn, stressKind: state.stressKind,
+        dayNight: state.dayNight, time: state.time, animOn: state.animOn,
+        parallaxX: state.parallaxX, parallaxY: state.parallaxY,
+        filter: state.filter, selectedId: state.selectedId, eventsCount: state.events.length,
+        view: state.view,
+        summary: state.view ? state.view.summary : null,
+        fallbackReason: state.view ? state.view.fallback_reason : null,
+        itemCount: state.view ? state.view.items.length : 0,
+        themeId: state.view ? state.view.theme_id : null,
+        preload: state.sys ? state.sys.preloadPlan(PACK_ID) : null,
+        themeSets: state.sys ? state.sys.listThemeSets() : [],
+        errors: state.systemErrors.slice(),
+        imagesLoaded: Object.keys(state.imagesLoaded), imagesFailed: Object.keys(state.imagesFailed),
+        renderTransform: state.renderTransform
+      };
+    },
+    selectScene: applySceneChange,
+    selectFit: applyFit,
+    setVisible: function(on){ state.visibleOn = !!on; document.getElementById("visibleToggle").checked = !!on; buildCurrent(); },
+    setStress: function(kind){ state.stressKind = kind; state.currentScene = "stress"; state.selectedId = null; buildCurrent(); },
+    selectDayNight: applyDayNight,
+    setAnim: setAnim,
+    setParallax: applyParallax,
+    tickOnce: function(dt){
+      dt = Number(dt) || 0;
+      var r = state.sys ? state.sys.tick(dt) : { error: "invalid_system" };
+      if (r.error) return r;
+      state.time = Math.round((state.time + dt) * 1e6) / 1e6;
+      if (state.currentScene === "p1_dynamic") refreshP1Live();
+      return r;
+    },
+    preload: function(){ return state.sys ? state.sys.preloadPlan(PACK_ID) : null; },
+    selectItem: selectItem,
+    reset: resetDemo,
+    rebuild: function(){ buildCurrent(); }
+  };
+
+  function boot(){
+    bindUI();
+    loadImages();
+    initSystem();
+    buildCurrent();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

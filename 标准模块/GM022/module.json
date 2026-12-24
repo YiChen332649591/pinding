@@ -1,0 +1,151 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:attack-hit",
+  "name": "GM022 攻击判定",
+  "version": "0.2.0",
+  "tags": [
+    "战斗射击",
+    "武器弹道",
+    "核心底座"
+  ],
+  "description": "GM022 攻击判定 v0.2.0 标准包（P0+P1）：提供 combat.hit / combat.hit.view 接口（IF-061 / IF-062），纯数据 2D/3D 命中判定内核。P0：AttackDef 登记（4 种 2D 攻击形状 circle/rect/sector/capsule × 2 种受击盒 circle/rect，8 类几何相交；attached/static/linear/host_driven；阵营、单段去重、多段 rehit_interval、max_targets、stop_on_first_hit）、确定性 HitResult、只读视图 / 摘要 / 4 类事件、7 默认模板、双核同口径与 Canvas 演示页。P1 新增：① 3D 球形 sphere 与 3D 胶囊 capsule3d 攻击形状、3D 受击盒 sphere/capsule3d，elevation_deg 俯仰、3D 命中点 hit_point 带 z；② 子母弹分裂 split（on_hit/on_stop/on_end × attack/hit_point，children≤8，inherit_payload，attack_split 事件，max_split_depth=2）；③ 场景阻挡 blockers[]（rect/circle/segment 与弹道 XY 扫掠求交，被挡截停并带 blocker_id/reason=blocked，最多 40 次二分）；④ 服务端预测补偿（export_snapshot/import_snapshot，schema=gameplug.attack_hit_snapshot/1.0；reconcile_prediction 回滚到权威快照并重放待定帧，返回重放命中/事件/新 revision）。16 个失败码零副作用；Python 64/64、Node 58 passed / 0 failed（含 P0+P1 demo_run 双核对拍）；演示页 P1 实验室 5 个真实交互演示 + P0 回归；requires=[]。不计算伤害 / 不控制角色 / 不做技能冷却 / 不做地图寻路 / 不做表现 / 不持久化 / 不传输网络 / 不做真实物理与追踪抛物线反弹。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM022",
+    "module_code": "GM022",
+    "rel": "通用模块/GM022",
+    "sha256": ""
+  },
+  "language": {
+    "source": "TypeScript / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "combat.hit",
+      "combat.hit.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "attack_hit_view_schema": "gameplug.attack_hit_view/1.0",
+    "shape_types": [
+      "circle",
+      "rect",
+      "sector",
+      "capsule",
+      "sphere",
+      "capsule3d"
+    ],
+    "hurtbox_types": [
+      "circle",
+      "rect",
+      "sphere",
+      "capsule3d"
+    ],
+    "motion_modes": [
+      "attached",
+      "static",
+      "linear",
+      "host_driven"
+    ],
+    "factions": [
+      "opponents",
+      "allies",
+      "all"
+    ],
+    "event_types": [
+      "attack_started",
+      "attack_hit",
+      "attack_stopped",
+      "attack_ended",
+      "attack_split"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_attack_def",
+      "duplicate_attack_def",
+      "unknown_attack_def",
+      "attack_def_in_use",
+      "attack_def_limit_reached",
+      "invalid_attack",
+      "attack_exists",
+      "unknown_attack",
+      "attack_limit_reached",
+      "invalid_position",
+      "invalid_argument",
+      "invalid_dt",
+      "invalid_target",
+      "invalid_blocker",
+      "invalid_snapshot"
+    ],
+    "default_templates": [
+      "melee_slash_sector",
+      "melee_thrust_capsule",
+      "aoe_circle",
+      "aoe_rect",
+      "arrow_linear",
+      "piercing_bolt",
+      "whirlwind_multi"
+    ],
+    "template_count": 7,
+    "defaults": {
+      "config": {
+        "schema": "gameplug.attack_hit_config/1.0",
+        "max_attack_defs": 128,
+        "max_attacks": 256,
+        "max_events": 1024,
+        "default_hurtbox_radius": 14.0,
+        "strict_unknown_fields": true,
+        "max_split_depth": 2
+      },
+      "geometry": "2D 世界坐标 x 右 y 下，direction_deg 0°=+x 顺时针；3D 追加 z 轴与 elevation_deg 俯仰（dir3D=(cos e·cos y, cos e·sin y, sin e)）；EPS=1e-9，相切 / 边界重叠算命中",
+      "hit_point": "2D 命中取受击盒世界中心；3D 命中取 3D 受击盒中心并向球/胶囊表面收束，hit_point 含 x/y/z",
+      "sort_key": "distance, target_id, hurtbox_index",
+      "p1": {
+        "snapshot_schema": "gameplug.attack_hit_snapshot/1.0",
+        "split_max_children": 8,
+        "max_split_depth": 2,
+        "blocker_bisection_steps": 40,
+        "blocker_pad": "circle/sphere/capsule/capsule3d 取 radius，其余 0"
+      }
+    },
+    "snapshot_schema": "gameplug.attack_hit_snapshot/1.0",
+    "blocker_types": [
+      "rect",
+      "circle",
+      "segment"
+    ],
+    "split_triggers": [
+      "on_hit",
+      "on_stop",
+      "on_end"
+    ],
+    "split_spawn_at": [
+      "attack",
+      "hit_point"
+    ],
+    "max_split_depth": 2,
+    "max_split_children": 8
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm022_attack_hit_core.js",
+    "tests/test_attack_hit_core.py",
+    "tests/test_attack_hit_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

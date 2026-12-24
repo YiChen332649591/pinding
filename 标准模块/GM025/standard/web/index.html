@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM025 对局流程与全局状态 · 流程控制器与行动时间线通用模板</title>
+<style>
+  :root { --ink:#172033; --muted:#667085; --line:#d9e2f3; --brand:#2f6bff; --brand-deep:#123c9a; --bg:#f3f6fc; --card:#ffffff; --ok:#137333; --warn:#b54708; --danger:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:linear-gradient(180deg,#eaf0ff 0,#f6f8fd 260px,#f6f8fd 100%); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; font-size:14px; }
+  .wrap { max-width:1220px; margin:0 auto; padding:26px 20px 48px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:24px; letter-spacing:.3px; }
+  h1 span { color:var(--brand-deep); }
+  .sub { color:var(--muted); margin-top:6px; font-size:13px; }
+  .badge { background:#e1eaff; color:var(--brand-deep); border:1px solid #c5d6ff; border-radius:999px; padding:5px 12px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button { background:#e8efff; color:var(--brand-deep); border:1px solid #c5d6ff; font-weight:700; border-radius:10px; padding:9px 16px; cursor:pointer; }
+  .tabs button.active { background:linear-gradient(180deg,#4b82ff,#2f6bff); color:#fff; border-color:#2f6bff; box-shadow:0 6px 16px rgba(47,107,255,.25); }
+  .hidden { display:none !important; }
+  .grid { display:grid; grid-template-columns: 400px 1fr; gap:16px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 8px 24px rgba(35,70,140,.06); margin-bottom:14px; }
+  .card h2 { margin:0 0 12px; font-size:15px; color:var(--brand-deep); display:flex; align-items:center; gap:8px; }
+  .card h2::before { content:""; width:4px; height:15px; background:var(--brand); border-radius:2px; display:inline-block; }
+  label { display:block; font-size:12px; color:var(--muted); margin:0 0 4px; }
+  input, select, textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; color:var(--ink); background:#fff; outline:none; }
+  input:focus, select:focus, textarea:focus { border-color:var(--brand); box-shadow:0 0 0 3px rgba(47,107,255,.12); }
+  textarea { resize:vertical; min-height:58px; font-family:Consolas,Menlo,monospace; font-size:12px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .row3 { display:grid; grid-template-columns:1.1fr .9fr .9fr; gap:10px; margin-bottom:10px; }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; margin-bottom:6px; }
+  .sep { font-size:11.5px; color:var(--muted); margin:10px 0 6px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; }
+  button { border:0; border-radius:8px; padding:8px 12px; font:inherit; font-weight:700; cursor:pointer; background:#e8efff; color:var(--brand-deep); transition:transform .08s, filter .15s; }
+  button:hover { filter:brightness(.97); } button:active { transform:translateY(1px); }
+  button.primary { background:linear-gradient(180deg,#4b82ff,#2f6bff); color:#fff; box-shadow:0 6px 16px rgba(47,107,255,.25); }
+  button.ghost { background:#f4f6fa; color:#475467; border:1px solid var(--line); }
+  button.warn { background:#fdecea; color:var(--danger); }
+  button.small { padding:5px 8px; font-size:11.5px; border-radius:6px; }
+  button:disabled { opacity:.42; cursor:not-allowed; transform:none; filter:none; }
+  .msg { min-height:20px; margin-top:8px; font-size:12px; color:var(--warn); line-height:1.5; }
+  .msg.ok { color:var(--ok); }
+  .stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .stats.five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .stat { background:#f7f9ff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  .stat b { display:block; font-size:19px; color:var(--brand-deep); font-variant-numeric:tabular-nums; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stat span { font-size:11.5px; color:var(--muted); }
+  .pipeline { display:flex; align-items:center; gap:3px; flex-wrap:nowrap; margin-bottom:10px; }
+  .pipe-cell { border:1px solid var(--line); background:#f7f9ff; color:var(--muted); border-radius:8px; padding:6px 2px; font-size:11px; font-weight:700; flex:1 1 0; text-align:center; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pipe-cell.active { background:linear-gradient(180deg,#4b82ff,#2f6bff); color:#fff; border-color:#2f6bff; box-shadow:0 6px 14px rgba(47,107,255,.22); }
+  .pipe-arrow { color:#98a2b3; font-size:10px; flex:0 0 auto; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { display:inline-flex; align-items:center; gap:4px; border-radius:999px; padding:3px 9px; font-size:11.5px; font-weight:700; border:1px solid var(--line); background:#f7f9ff; color:#344054; }
+  .chip.ok { background:#e7f6ec; color:var(--ok); border-color:#b7e3c5; }
+  .chip.warn { background:#fff0dd; color:var(--warn); border-color:#f4d2a4; }
+  .chip.danger { background:#fdecea; color:var(--danger); border-color:#f4b9b4; }
+  .chip.brand { background:#e1eaff; color:var(--brand-deep); border-color:#c5d6ff; }
+  .kv { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+  .kv .item { background:#f8faff; border:1px solid #e7eefb; border-radius:9px; padding:8px 10px; min-width:0; }
+  .kv .k { font-size:11px; color:var(--muted); }
+  .kv .v { font-size:12.5px; font-weight:700; margin-top:2px; word-break:break-all; }
+  .list { display:flex; flex-wrap:wrap; gap:6px; min-height:26px; }
+  .empty-inline { color:#98a2b3; font-size:12px; }
+  pre { margin:0; background:#0f172a; color:#dbe7ff; border-radius:10px; padding:12px; font-size:11.5px; line-height:1.55; overflow:auto; max-height:150px; font-family:Consolas,Menlo,monospace; }
+  .log { max-height:210px; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  .log-item { border:1px solid #e7eefb; background:#f8faff; border-radius:8px; padding:7px 9px; font-size:12px; line-height:1.5; display:flex; justify-content:space-between; gap:8px; }
+  .log-item .t { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .log-item.finished { border-left:3px solid #30a46c; }
+  .log-item.level { border-left:3px solid #2f6bff; }
+  .log-item.warnline { border-left:3px solid #e5484d; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:7px 6px; border-bottom:1px solid #eef2f9; text-align:left; font-size:12.5px; vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; background:#f8faff; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.next-row td { background:#f2f7ff; }
+  .table-wrap { overflow-x:auto; }
+  .timeline { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+  .tl-row { display:grid; grid-template-columns:150px 1fr 92px; gap:10px; align-items:center; }
+  .tl-name { font-size:12px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tl-track { background:#eef3fc; border:1px solid #dfe8f8; border-radius:999px; height:22px; position:relative; overflow:hidden; }
+  .tl-bar { height:100%; border-radius:999px; background:linear-gradient(90deg,#7aa5ff,#2f6bff); min-width:8px; transition:width .18s ease; }
+  .tl-row.next .tl-bar { background:linear-gradient(90deg,#35b26b,#137333); }
+  .tl-meta { font-size:11.5px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tl-row.next .tl-name::after { content:" ▶ 下一位"; color:var(--ok); font-size:10.5px; }
+  .hint { font-size:11.5px; color:var(--muted); line-height:1.55; margin-top:6px; }
+  @media (max-width: 1020px) {
+    .stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .stats.five { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns:1fr; }
+    .wrap { padding:18px 12px 36px; }
+    h1 { font-size:20px; }
+    .kv { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tl-row { grid-template-columns:104px 1fr 74px; }
+  }
+  @media (max-width: 620px) {
+    .stats, .stats.five { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width: 520px) {
+    .row, .row3 { grid-template-columns:1fr; }
+    .kv { grid-template-columns:1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GM025 <span>对局流程与全局状态</span></h1>
+      <div class="sub">run.flow（RunState 全局对局状态 + FlowController 阶段状态机）与 turn.schedule（行动时间线调度）· 纯规则底座演示</div>
+    </div>
+    <div class="badge">标准包 v0.1.0 · Python / JS 同算法</div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button id="tab-flow" class="active" type="button" role="tab">对局流程与全局状态</button>
+    <button id="tab-turn" type="button" role="tab">行动时间线调度</button>
+  </div>
+
+  <!-- ======================= 对局流程与全局状态 ======================= -->
+  <section id="pane-flow" role="tabpanel">
+    <div class="stats">
+      <div class="stat"><span>当前阶段</span><b id="flowPhase">-</b></div>
+      <div class="stat"><span>对局状态</span><b id="flowStatus">-</b></div>
+      <div class="stat"><span>种子 seed</span><b id="flowSeed">-</b></div>
+      <div class="stat"><span>深度 / 分支</span><b id="flowDepth">-</b></div>
+      <div class="stat"><span>当前层 level_id</span><b id="flowLevel">-</b></div>
+      <div class="stat"><span>流程步数 seq</span><b id="flowSeq">0</b></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>流程控制台</h2>
+          <div class="pipeline" id="flowPipeline" aria-label="阶段流水线">
+            <div class="pipe-cell" data-phase="title">title</div>
+            <span class="pipe-arrow">→</span>
+            <div class="pipe-cell" data-phase="setup">setup</div>
+            <span class="pipe-arrow">→</span>
+            <div class="pipe-cell" data-phase="playing">playing</div>
+            <span class="pipe-arrow">↔</span>
+            <div class="pipe-cell" data-phase="interlude">interlude</div>
+            <span class="pipe-arrow">→</span>
+            <div class="pipe-cell" data-phase="result">result</div>
+          </div>
+          <div class="chips" style="margin-bottom:10px;">
+            <span class="chip brand" id="flowLocked">未锁定</span>
+            <span class="chip" id="flowModeChip">mode: normal</span>
+            <span class="chip" id="flowRunIdChip">run_id: run-demo</span>
+          </div>
+
+          <div class="sep">开局参数（start_run 读取）</div>
+          <div class="row3">
+            <div><label for="inputSeed">种子 seed</label><input id="inputSeed" type="number" min="0" step="1" value="20261221"></div>
+            <div><label for="inputMode">模式 mode</label>
+              <select id="inputMode"><option value="normal">normal</option><option value="daily">daily</option><option value="custom">custom</option></select>
+            </div>
+            <div><label for="inputDepth">起始深度</label><input id="inputDepth" type="number" min="1" step="1" value="1"></div>
+          </div>
+          <div class="row">
+            <div><label for="inputBranch">目标分支 branch</label><input id="inputBranch" type="number" min="0" step="1" value="0"></div>
+            <div><label for="inputLevelId">自定义层 ID（可选）</label><input id="inputLevelId" type="text" placeholder="如 vault"></div>
+          </div>
+          <label for="inputOutcome">结算说明 outcome（可选）</label>
+          <input id="inputOutcome" type="text" placeholder="如 boss down / hp=0">
+
+          <div class="sep">阶段流转</div>
+          <div class="btn-row">
+            <button id="btnOpenSetup" type="button">open_setup 准备</button>
+            <button id="btnStartRun" type="button" class="primary">start_run 开始新局</button>
+            <button id="btnCancelSetup" type="button" class="ghost">cancel_setup 取消</button>
+            <button id="btnContinueRun" type="button">continue_run 继续对局</button>
+            <button id="btnEnterInterlude" type="button">enter_interlude 层间</button>
+            <button id="btnResumePlaying" type="button">resume_playing 回局内</button>
+          </div>
+          <div class="sep">层数推进（局内 / 层间可用）</div>
+          <div class="btn-row">
+            <button id="btnDescend" type="button">descend 下一层</button>
+            <button id="btnAscend" type="button">ascend 上一层</button>
+            <button id="btnEnterLevel" type="button">enter_level 进入指定层</button>
+          </div>
+          <div class="sep">结算与返回</div>
+          <div class="btn-row">
+            <button id="btnWin" type="button">win 胜利</button>
+            <button id="btnLose" type="button">lose 失败</button>
+            <button id="btnAbandon" type="button" class="warn">abandon 放弃</button>
+            <button id="btnReturnTitle" type="button" class="ghost">return_title 回标题</button>
+          </div>
+          <div class="sep">流程锁与快照</div>
+          <div class="btn-row">
+            <button id="btnLock" type="button" class="ghost">锁定流程</button>
+            <button id="btnSaveFlow" type="button">保存快照</button>
+            <button id="btnRestoreFlow" type="button">恢复快照</button>
+            <button id="btnQuickDemo" type="button">一键演示</button>
+            <button id="btnResetFlow" type="button" class="ghost">重置</button>
+          </div>
+          <div id="flowMsg" class="msg" data-testid="flow-msg"></div>
+        </div>
+
+        <div class="card">
+          <h2>对局状态编辑（RunState）</h2>
+          <div class="sep" style="margin-top:0;">计数器 counters</div>
+          <div class="row3">
+            <div><label for="inputCounterName">名称</label><input id="inputCounterName" type="text" placeholder="gold" value="gold"></div>
+            <div><label for="inputCounterValue">数值</label><input id="inputCounterValue" type="number" step="any" value="10"></div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <button id="btnSetCounter" type="button" class="small">设置</button>
+              <button id="btnAddCounter" type="button" class="small primary">增加</button>
+            </div>
+          </div>
+          <div class="sep">标志 flags</div>
+          <div class="row">
+            <div><label for="inputFlagName">标志名</label><input id="inputFlagName" type="text" placeholder="boss_defeated" value="boss_defeated"></div>
+            <div style="display:flex;align-items:flex-end;"><button id="btnToggleFlag" type="button" class="small">切换布尔值</button></div>
+          </div>
+          <div class="sep">规则 rules</div>
+          <div class="row">
+            <div><label for="inputRuleName">规则 ID</label><input id="inputRuleName" type="text" placeholder="no_food" value="no_food"></div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <button id="btnEnableRule" type="button" class="small primary">启用</button>
+              <button id="btnDisableRule" type="button" class="small ghost">停用</button>
+            </div>
+          </div>
+          <div class="sep">自定义变量 vars（JSON 值）</div>
+          <div class="row">
+            <div><label for="inputVarName">变量名</label><input id="inputVarName" type="text" placeholder="hero" value="hero"></div>
+            <div><label for="inputVarJson">JSON 值</label><textarea id="inputVarJson">{"class":"warrior","hp":20}</textarea></div>
+          </div>
+          <div class="btn-row">
+            <button id="btnSetVar" type="button" class="small primary">写入变量</button>
+            <button id="btnDeleteVar" type="button" class="small ghost">删除变量</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>对局全局状态</h2>
+          <div class="kv">
+            <div class="item"><div class="k">run_id</div><div class="v" id="flowRunId">-</div></div>
+            <div class="item"><div class="k">mode / version</div><div class="v" id="flowModeVersion">-</div></div>
+            <div class="item"><div class="k">status / outcome</div><div class="v" id="flowStatusOutcome">-</div></div>
+            <div class="item"><div class="k">depth / branch / level_id</div><div class="v" id="flowDepthDetail">-</div></div>
+            <div class="item"><div class="k">seed</div><div class="v" id="flowSeedDetail">-</div></div>
+            <div class="item"><div class="k">generated_levels（已生成层）</div><div class="v" id="flowGeneratedCount">0</div></div>
+          </div>
+          <div class="sep" style="margin-top:0;">已生成层列表</div>
+          <div class="list" id="generatedList"></div>
+          <div class="sep">counters</div>
+          <div class="list" id="counterList"></div>
+          <div class="sep">flags</div>
+          <div class="list" id="flagList"></div>
+          <div class="sep">rules</div>
+          <div class="list" id="ruleList"></div>
+          <div class="sep">vars</div>
+          <div class="list" id="varList"></div>
+          <div class="sep">RunState 快照（可续存）</div>
+          <pre id="flowRunSnapshot"></pre>
+        </div>
+
+        <div class="card">
+          <h2>流程历史与事件</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>seq</th><th>from</th><th>action</th><th>to</th></tr></thead>
+              <tbody id="flowHistory"></tbody>
+            </table>
+          </div>
+          <div class="sep">事件队列（drain_events 收集）</div>
+          <div class="log" id="flowEvents"></div>
+          <div class="sep">FlowController 快照</div>
+          <pre id="flowSnapshot"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 行动时间线调度 ======================= -->
+  <section id="pane-turn" class="hidden" role="tabpanel">
+    <div class="stats five">
+      <div class="stat"><span>当前时间 now</span><b id="turnNow">0</b></div>
+      <div class="stat"><span>已走步数 turn_count</span><b id="turnCount">0</b></div>
+      <div class="stat"><span>行动者数量</span><b id="turnActorCount">0</b></div>
+      <div class="stat"><span>下一位 next</span><b id="turnNext">-</b></div>
+      <div class="stat"><span>刚行动者 last</span><b id="turnLast">-</b></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>行动者与调度控制</h2>
+          <div class="row3">
+            <div><label for="inputActorId">行动者 ID</label><input id="inputActorId" type="text" placeholder="bat" value="bat"></div>
+            <div><label for="inputActorTime">初始 time</label><input id="inputActorTime" type="number" min="0" step="any" value="2"></div>
+            <div><label for="inputActorPriority">priority</label><input id="inputActorPriority" type="number" step="1" value="10"></div>
+          </div>
+          <div class="btn-row">
+            <button id="btnAddActor" type="button" class="primary">添加行动者</button>
+            <button id="btnLoadSample" type="button">载入示例</button>
+            <button id="btnClearTurn" type="button" class="ghost">清空时间线</button>
+          </div>
+          <div class="sep">下一步与时间推进</div>
+          <div class="row">
+            <div><label for="inputAmount">时间增量 amount</label><input id="inputAmount" type="number" min="0" step="any" value="1"></div>
+            <div style="display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;">
+              <button id="btnSpendLast" type="button" class="small">刚行动者 spend</button>
+              <button id="btnPostponeLast" type="button" class="small ghost">postpone</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btnStep" type="button" class="primary">next 下一位行动</button>
+          </div>
+          <div class="sep">时间线快照</div>
+          <div class="btn-row">
+            <button id="btnSaveTurn" type="button">保存快照</button>
+            <button id="btnRestoreTurn" type="button">恢复快照</button>
+            <button id="btnResetTurn" type="button" class="ghost">重置示例</button>
+          </div>
+          <div id="turnMsg" class="msg" data-testid="turn-msg"></div>
+          <div class="hint">next() 只选出下一位行动者并推进 now / turn_count，不自动改时间；行动后由调用方 spend 累加时间或 postpone 推迟。time 最小者先动；time 相同 priority 高者先动；再相同按加入序号 seq 小者先动。</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>行动时间线（谁先动）</h2>
+          <div class="timeline" id="turnTimeline"></div>
+          <div class="sep">排序预览 entries()</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>id</th><th class="num">time</th><th class="num">priority</th><th class="num">seq</th><th>状态</th></tr></thead>
+              <tbody id="turnPreview"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>行动者明细与操作</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>id</th><th class="num">time</th><th class="num">priority</th><th class="num">seq</th><th>操作（使用左侧 amount）</th></tr></thead>
+              <tbody id="turnRows"></tbody>
+            </table>
+          </div>
+          <div class="sep">调度日志</div>
+          <div class="log" id="turnLog"></div>
+          <div class="sep">TurnScheduler 快照</div>
+          <pre id="turnSnapshot"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="gm025_run_flow_core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var G = window.GameplugRunFlow;
+  if (!G) { document.getElementById('flowMsg').textContent = '核心脚本 gm025_run_flow_core.js 未加载'; return; }
+
+  var run = null, flow = null, sched = null;
+  var flowSaved = null, turnSaved = null;
+  var flowEvents = [];
+  var turnLog = [];
+  var lastActor = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmt(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return String(n);
+    if (Number.isInteger(n)) return String(n);
+    return n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  function jsonPretty(v) { return JSON.stringify(v, null, 2); }
+  function setMsg(id, text, ok) {
+    var el = $(id);
+    el.textContent = text;
+    el.className = 'msg' + (ok ? ' ok' : '');
+  }
+
+  // ---------------- flow ----------------
+  function resetFlowState(keepMsg) {
+    run = new G.RunState('run-demo', { mode: 'normal', seed: 20261221 });
+    flow = new G.FlowController(run);
+    flowSaved = null;
+    flowEvents = [];
+    if (!keepMsg) setMsg('flowMsg', '已重置到 title 初始阶段', true);
+    renderFlow();
+  }
+
+  function collectFlowEvents() {
+    var evs = flow.drain_events();
+    for (var i = 0; i < evs.length; i += 1) flowEvents.unshift(evs[i]);
+    if (flowEvents.length > 60) flowEvents.length = 60;
+  }
+
+  function renderFlow() {
+    var snapRun = run.snapshot();
+    var snapFlow = flow.snapshot();
+    $('flowPhase').textContent = flow.phase;
+    $('flowStatus').textContent = run.status;
+    $('flowSeed').textContent = String(run.seed);
+    $('flowDepth').textContent = run.depth + ' / ' + run.branch;
+    $('flowLevel').textContent = run.level_id || '—';
+    $('flowSeq').textContent = String(snapFlow.seq);
+    $('flowLocked').textContent = flow.is_locked() ? '已锁定（state_locked）' : '未锁定';
+    $('flowLocked').className = 'chip ' + (flow.is_locked() ? 'danger' : 'brand');
+    $('flowModeChip').textContent = 'mode: ' + run.mode;
+    $('flowRunIdChip').textContent = 'run_id: ' + run.run_id;
+    $('flowRunId').textContent = run.run_id;
+    $('flowModeVersion').textContent = run.mode + ' / v' + run.version;
+    $('flowStatusOutcome').textContent = run.status + (run.outcome ? ' · ' + run.outcome : '');
+    $('flowDepthDetail').textContent = run.depth + ' / ' + run.branch + ' / ' + (run.level_id || '—');
+    $('flowSeedDetail').textContent = String(run.seed);
+    $('flowGeneratedCount').textContent = String(run.generated_levels.length);
+
+    var cells = document.querySelectorAll('#flowPipeline .pipe-cell');
+    for (var i = 0; i < cells.length; i += 1) {
+      cells[i].className = 'pipe-cell' + (cells[i].getAttribute('data-phase') === flow.phase ? ' active' : '');
+    }
+
+    function fillList(id, items) {
+      var host = $(id);
+      if (!items.length) { host.innerHTML = '<span class="empty-inline">（空）</span>'; return; }
+      host.innerHTML = items.map(function (html) { return '<span class="chip">' + html + '</span>'; }).join('');
+    }
+    fillList('generatedList', run.generated_levels.map(function (x) { return esc(x); }));
+    fillList('counterList', Object.keys(snapRun.counters).map(function (k) { return esc(k) + ' = ' + esc(fmt(snapRun.counters[k])); }));
+    fillList('flagList', Object.keys(snapRun.flags).map(function (k) { return esc(k) + ': ' + (snapRun.flags[k] ? 'true' : 'false'); }));
+    fillList('ruleList', snapRun.rules.map(function (x) { return esc(x); }));
+    fillList('varList', Object.keys(snapRun.vars).map(function (k) { return esc(k) + ' = ' + esc(JSON.stringify(snapRun.vars[k])); }));
+
+    $('flowRunSnapshot').textContent = jsonPretty(snapRun);
+    $('flowSnapshot').textContent = jsonPretty(snapFlow);
+
+    var hist = flow.history();
+    if (!hist.length) {
+      $('flowHistory').innerHTML = '<tr><td colspan="4" class="empty-inline">还没有流程迁移，点击 open_setup 或 start_run 开始。</td></tr>';
+    } else {
+      $('flowHistory').innerHTML = hist.slice().reverse().map(function (h) {
+        return '<tr><td class="num">' + h.seq + '</td><td>' + esc(h.from) + '</td><td><b>' + esc(h.action) + '</b></td><td>' + esc(h.to) + '</td></tr>';
+      }).join('');
+    }
+    if (!flowEvents.length) {
+      $('flowEvents').innerHTML = '<div class="empty-inline">（空）</div>';
+    } else {
+      $('flowEvents').innerHTML = flowEvents.map(function (e) {
+        var cls = 'log-item';
+        if (e.type === 'run_finished') cls += ' finished';
+        else if (e.type === 'level_changed') cls += ' level';
+        else if (e.type === 'run_started' || e.type === 'run_continued') cls += ' warnline';
+        var text = e.type;
+        if (e.type === 'flow_transition') text += ' · ' + e.from + ' → ' + e.to + ' (' + e.action + ')';
+        else if (e.type === 'run_started') text += ' · ' + e.run_id + ' seed=' + e.seed + ' depth=' + e.depth + ':' + e.branch;
+        else if (e.type === 'run_continued') text += ' · ' + e.run_id + ' depth=' + e.depth + ':' + e.branch;
+        else if (e.type === 'level_changed') text += ' · ' + e.direction + ' ' + e.from_depth + ':' + e.from_branch + ' → ' + e.depth + ':' + e.branch + ' level=' + e.level_id;
+        else if (e.type === 'run_finished') text += ' · ' + e.status + (e.outcome ? ' (' + e.outcome + ')' : '');
+        return '<div class="' + cls + '"><span>' + esc(text) + '</span><span class="t">' + esc(e.type === 'flow_transition' ? '#' + e.seq : e.type) + '</span></div>';
+      }).join('');
+    }
+
+    var lock = flow.is_locked();
+    $('btnLock').textContent = lock ? '解锁流程' : '锁定流程';
+    $('btnLock').className = lock ? 'ghost' : 'ghost';
+    $('btnOpenSetup').disabled = !flow.can('open_setup');
+    $('btnCancelSetup').disabled = !flow.can('cancel_setup');
+    $('btnStartRun').disabled = !flow.can('start_run');
+    $('btnContinueRun').disabled = !flow.can('continue_run') || run.status !== 'running';
+    $('btnEnterInterlude').disabled = !flow.can('enter_interlude');
+    $('btnResumePlaying').disabled = !flow.can('resume_playing');
+    $('btnDescend').disabled = !flow.can('descend');
+    $('btnAscend').disabled = !flow.can('ascend');
+    $('btnEnterLevel').disabled = !flow.can('enter_level');
+    $('btnWin').disabled = !flow.can('win');
+    $('btnLose').disabled = !flow.can('lose');
+    $('btnAbandon').disabled = !flow.can('abandon');
+    $('btnReturnTitle').disabled = !flow.can('return_title');
+    $('btnRestoreFlow').disabled = flowSaved === null;
+  }
+
+  function flowAction(label, fn) {
+    try {
+      fn();
+      collectFlowEvents();
+      renderFlow();
+      setMsg('flowMsg', label + ' → 当前阶段 ' + flow.phase, true);
+    } catch (e) {
+      if (e instanceof G.RunFlowError) {
+        collectFlowEvents();
+        renderFlow();
+        setMsg('flowMsg', '[' + e.code + '] ' + e.message, false);
+      } else {
+        setMsg('flowMsg', String(e && e.message ? e.message : e), false);
+      }
+    }
+  }
+
+  function readStartOptions() {
+    var seed = Number($('inputSeed').value);
+    if (!Number.isInteger(seed) || seed < 0) throw new G.RunFlowError('invalid_opts', '种子 seed 必须是 >=0 的整数');
+    var depth = Number($('inputDepth').value);
+    if (!Number.isInteger(depth) || depth < 1) throw new G.RunFlowError('invalid_opts', '起始深度必须是 >=1 的整数');
+    var branch = Number($('inputBranch').value);
+    if (!Number.isInteger(branch) || branch < 0) throw new G.RunFlowError('invalid_opts', '目标分支 branch 必须是 >=0 的整数');
+    var opts = { mode: $('inputMode').value, seed: seed, depth: depth, branch: branch };
+    var lid = $('inputLevelId').value.trim();
+    if (lid) opts.level_id = lid;
+    return opts;
+  }
+
+  function readLevelOptions() {
+    var opts = {};
+    var branch = Number($('inputBranch').value);
+    if (!Number.isInteger(branch) || branch < 0) throw new G.RunFlowError('invalid_opts', '目标分支 branch 必须是 >=0 的整数');
+    opts.branch = branch;
+    var lid = $('inputLevelId').value.trim();
+    if (lid) opts.level_id = lid;
+    return opts;
+  }
+
+  function runFlowAction(label, fn) {
+    flowAction(label, function () {
+      try { fn(); } catch (e) { if (e instanceof G.RunFlowError) throw e; throw new G.RunFlowError('invalid_opts', String(e.message || e)); }
+    });
+  }
+
+  $('btnOpenSetup').onclick = function () { flowAction('open_setup', function () { flow.open_setup(); }); };
+  $('btnCancelSetup').onclick = function () { flowAction('cancel_setup', function () { flow.cancel_setup(); }); };
+  $('btnStartRun').onclick = function () {
+    flowAction('start_run', function () {
+      var opts = readStartOptions();
+      flow.start_run(opts);
+    });
+  };
+  $('btnContinueRun').onclick = function () { flowAction('continue_run', function () { flow.continue_run(); }); };
+  $('btnEnterInterlude').onclick = function () { flowAction('enter_interlude', function () { flow.enter_interlude(); }); };
+  $('btnResumePlaying').onclick = function () { flowAction('resume_playing', function () { flow.resume_playing(); }); };
+  $('btnDescend').onclick = function () { runFlowAction('descend', function () { flow.descend(readLevelOptions()); }); };
+  $('btnAscend').onclick = function () { runFlowAction('ascend', function () { flow.ascend(readLevelOptions()); }); };
+  $('btnEnterLevel').onclick = function () { runFlowAction('enter_level', function () { flow.enter_level(readLevelOptions()); }); };
+  $('btnWin').onclick = function () { flowAction('win', function () { flow.win($('inputOutcome').value); }); };
+  $('btnLose').onclick = function () { flowAction('lose', function () { flow.lose($('inputOutcome').value); }); };
+  $('btnAbandon').onclick = function () { flowAction('abandon', function () { flow.abandon($('inputOutcome').value); }); };
+  $('btnReturnTitle').onclick = function () { flowAction('return_title', function () { flow.return_title(); }); };
+  $('btnLock').onclick = function () {
+    if (flow.is_locked()) { flow.unlock(); setMsg('flowMsg', '已解锁流程', true); }
+    else { flow.lock(); setMsg('flowMsg', '已锁定：后续状态迁移会返回 state_locked', true); }
+    renderFlow();
+  };
+  $('btnSaveFlow').onclick = function () {
+    flowSaved = { run: run.snapshot(), flow: flow.snapshot() };
+    renderFlow();
+    setMsg('flowMsg', '已保存快照：phase=' + flow.phase + ' seq=' + flow.snapshot().seq + ' run.status=' + run.status, true);
+  };
+  $('btnRestoreFlow').onclick = function () {
+    if (!flowSaved) { setMsg('flowMsg', '还没有保存过快照', false); return; }
+    try {
+      var newRun = G.RunState.from_snapshot(flowSaved.run);
+      var newFlow = G.FlowController.from_snapshot(newRun, flowSaved.flow);
+      run = newRun; flow = newFlow; flowEvents = [];
+      renderFlow();
+      setMsg('flowMsg', '已恢复快照：phase=' + flow.phase + ' depth=' + run.depth + ' status=' + run.status, true);
+    } catch (e) {
+      setMsg('flowMsg', '[' + (e.code || 'error') + '] ' + e.message, false);
+    }
+  };
+  $('btnResetFlow').onclick = function () { resetFlowState(false); };
+  $('btnQuickDemo').onclick = function () {
+    resetFlowState(true);
+    flow.open_setup();
+    flow.start_run({ mode: $('inputMode').value, seed: Number($('inputSeed').value) || 0, depth: 1, branch: 0 });
+    run.set_counter('gold', 30);
+    run.add_counter('gold', 12);
+    run.set_flag('boss_defeated', false);
+    run.set_var('hero', { class: 'warrior', hp: 20 });
+    run.enable_rule('no_food');
+    flow.enter_interlude();
+    flow.descend();
+    collectFlowEvents();
+    renderFlow();
+    setMsg('flowMsg', '一键演示完成：title→setup→playing→interlude→playing（depth 2），已写入示例状态', true);
+  };
+
+  $('btnSetCounter').onclick = function () {
+    try {
+      var v = Number($('inputCounterValue').value);
+      run.set_counter($('inputCounterName').value.trim(), v);
+      renderFlow(); setMsg('flowMsg', '计数器 ' + $('inputCounterName').value.trim() + ' 已设为 ' + fmt(v), true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+  $('btnAddCounter').onclick = function () {
+    try {
+      var v = Number($('inputCounterValue').value);
+      var n = run.add_counter($('inputCounterName').value.trim(), v);
+      renderFlow(); setMsg('flowMsg', '计数器 ' + $('inputCounterName').value.trim() + ' 增加 ' + fmt(v) + ' → ' + fmt(n), true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+  $('btnToggleFlag').onclick = function () {
+    try {
+      var name = $('inputFlagName').value.trim();
+      var value = run.toggle_flag(name);
+      renderFlow(); setMsg('flowMsg', '标志 ' + name + ' → ' + (value ? 'true' : 'false'), true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+  $('btnEnableRule').onclick = function () {
+    try {
+      var name = $('inputRuleName').value.trim();
+      var added = run.enable_rule(name);
+      renderFlow(); setMsg('flowMsg', added ? '已启用规则 ' + name : '规则 ' + name + ' 已存在', true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+  $('btnDisableRule').onclick = function () {
+    try {
+      var name = $('inputRuleName').value.trim();
+      var removed = run.disable_rule(name);
+      renderFlow(); setMsg('flowMsg', removed ? '已停用规则 ' + name : '规则 ' + name + ' 本来未启用', true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+  $('btnSetVar').onclick = function () {
+    try {
+      var name = $('inputVarName').value.trim();
+      var parsed;
+      try { parsed = JSON.parse($('inputVarJson').value); }
+      catch (err) { throw new G.RunFlowError('invalid_value', 'JSON 解析失败：' + err.message); }
+      run.set_var(name, parsed);
+      renderFlow(); setMsg('flowMsg', '变量 ' + name + ' 已写入', true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + (e.code || 'error') + '] ' + e.message, false); }
+  };
+  $('btnDeleteVar').onclick = function () {
+    try {
+      var name = $('inputVarName').value.trim();
+      var removed = run.delete_var(name);
+      renderFlow(); setMsg('flowMsg', removed ? '变量 ' + name + ' 已删除' : '变量 ' + name + ' 不存在', true);
+    } catch (e) { renderFlow(); setMsg('flowMsg', '[' + e.code + '] ' + e.message, false); }
+  };
+
+  // ---------------- turn ----------------
+  function resetTurnState(msg) {
+    sched = new G.TurnScheduler();
+    sched.add('hero', { time: 0, priority: 0 });
+    sched.add('slime', { time: 0, priority: -20 });
+    sched.add('fx', { time: 0, priority: 100 });
+    turnLog = [];
+    lastActor = null;
+    turnSaved = null;
+    setMsg('turnMsg', msg || '已载入示例：hero(0) / slime(-20) / fx(100)', true);
+    renderTurn();
+  }
+
+  function addTurnLog(text, cls) {
+    turnLog.unshift({ text: text, cls: cls || '' });
+    if (turnLog.length > 60) turnLog.length = 60;
+  }
+
+  function renderTurn() {
+    var snap = sched.snapshot();
+    var entries = sched.entries();
+    var next = sched.peek();
+    $('turnNow').textContent = fmt(snap.now);
+    $('turnCount').textContent = String(snap.turn_count);
+    $('turnActorCount').textContent = String(snap.actors.length);
+    $('turnNext').textContent = next ? next.id : '—';
+    $('turnLast').textContent = lastActor || '—';
+
+    var maxT = Math.max(1, snap.now, 1);
+    entries.forEach(function (a) { if (a.time > maxT) maxT = a.time; });
+    if (!entries.length) {
+      $('turnTimeline').innerHTML = '<div class="empty-inline">时间线为空：在左侧添加行动者，或点击“载入示例”。</div>';
+    } else {
+      $('turnTimeline').innerHTML = entries.map(function (a) {
+        var pct = Math.max(4, Math.min(100, (a.time / maxT) * 100));
+        var isNext = next && next.id === a.id;
+        return '<div class="tl-row' + (isNext ? ' next' : '') + '" data-testid="tl-' + esc(a.id) + '">' +
+          '<div class="tl-name">' + esc(a.id) + '</div>' +
+          '<div class="tl-track"><div class="tl-bar" style="width:' + pct.toFixed(2) + '%"></div></div>' +
+          '<div class="tl-meta">t=' + esc(fmt(a.time)) + ' · P' + a.priority + '</div></div>';
+      }).join('');
+    }
+
+    if (!entries.length) {
+      $('turnPreview').innerHTML = '<tr><td colspan="6" class="empty-inline">（空）</td></tr>';
+    } else {
+      $('turnPreview').innerHTML = entries.map(function (a, idx) {
+        var isNext = next && next.id === a.id;
+        return '<tr class="' + (isNext ? 'next-row' : '') + '"><td>' + (idx + 1) + '</td><td><b>' + esc(a.id) + '</b></td>' +
+          '<td class="num">' + esc(fmt(a.time)) + '</td><td class="num">' + a.priority + '</td><td class="num">' + a.seq + '</td>' +
+          '<td>' + (isNext ? '<span class="chip ok">下一位</span>' : '<span class="chip">待命</span>') + '</td></tr>';
+      }).join('');
+    }
+
+    if (!entries.length) {
+      $('turnRows').innerHTML = '<tr><td colspan="5" class="empty-inline">（空）</td></tr>';
+    } else {
+      $('turnRows').innerHTML = entries.map(function (a) {
+        return '<tr><td><b>' + esc(a.id) + '</b></td><td class="num">' + esc(fmt(a.time)) + '</td><td class="num">' + a.priority + '</td><td class="num">' + a.seq + '</td>' +
+          '<td><div class="btn-row" style="margin:0;">' +
+          '<button type="button" class="small ghost" data-act="spend" data-id="' + esc(a.id) + '" data-testid="actor-spend-' + esc(a.id) + '">spend</button>' +
+          '<button type="button" class="small ghost" data-act="postpone" data-id="' + esc(a.id) + '" data-testid="actor-postpone-' + esc(a.id) + '">postpone</button>' +
+          '<button type="button" class="small ghost" data-act="remove" data-id="' + esc(a.id) + '" data-testid="actor-remove-' + esc(a.id) + '">移除</button>' +
+          '</div></td></tr>';
+      }).join('');
+    }
+
+    if (!turnLog.length) {
+      $('turnLog').innerHTML = '<div class="empty-inline">还没有调度操作，点击“next 下一位行动”。</div>';
+    } else {
+      $('turnLog').innerHTML = turnLog.map(function (x) {
+        return '<div class="log-item ' + x.cls + '"><span>' + esc(x.text) + '</span></div>';
+      }).join('');
+    }
+    $('turnSnapshot').textContent = jsonPretty(snap);
+    $('btnRestoreTurn').disabled = turnSaved === null;
+    $('btnSpendLast').disabled = !lastActor || !sched.has(lastActor);
+    $('btnPostponeLast').disabled = !lastActor || !sched.has(lastActor);
+    $('btnStep').disabled = entries.length === 0;
+  }
+
+  function readAmount() {
+    var v = Number($('inputAmount').value);
+    if (!isFinite(v) || v < 0) throw new G.RunFlowError('invalid_amount', 'amount 必须是 >=0 的有限数字');
+    return v;
+  }
+
+  function turnAction(fn, okPrefix) {
+    try {
+      var msg = fn();
+      renderTurn();
+      setMsg('turnMsg', msg || okPrefix, true);
+    } catch (e) {
+      renderTurn();
+      setMsg('turnMsg', '[' + (e.code || 'error') + '] ' + e.message, false);
+    }
+  }
+
+  $('btnStep').onclick = function () {
+    turnAction(function () {
+      var cur = sched.next();
+      if (!cur) throw new G.RunFlowError('invalid_opts', '没有可行动的行动者');
+      lastActor = cur.id;
+      addTurnLog('step ' + cur.step + ' · ' + cur.id + ' 行动（time=' + fmt(cur.time) + ', P' + cur.priority + '）', '');
+      return 'next → ' + cur.id + ' 行动，now=' + fmt(sched.now) + '，step=' + cur.step;
+    });
+  };
+  $('btnAddActor').onclick = function () {
+    turnAction(function () {
+      var id = $('inputActorId').value.trim();
+      var time = Number($('inputActorTime').value);
+      var prio = Number($('inputActorPriority').value);
+      if (!id) throw new G.RunFlowError('invalid_actor', '行动者 ID 不能为空');
+      if (!isFinite(time) || time < 0) throw new G.RunFlowError('invalid_opts', '初始 time 必须是 >=0 的数字');
+      if (!Number.isInteger(prio)) throw new G.RunFlowError('invalid_opts', 'priority 必须是整数');
+      var a = sched.add(id, { time: time, priority: prio });
+      addTurnLog('add · ' + a.id + ' time=' + fmt(a.time) + ' P' + a.priority + ' seq=' + a.seq, 'level');
+      return '已添加 ' + a.id + '（seq ' + a.seq + '）';
+    });
+  };
+  $('btnLoadSample').onclick = function () { resetTurnState('已载入示例：hero(0) / slime(-20) / fx(100)'); };
+  $('btnResetTurn').onclick = function () { resetTurnState(); };
+  $('btnClearTurn').onclick = function () {
+    sched.clear(); turnLog = []; lastActor = null;
+    addTurnLog('clear · 时间线已清空', 'warnline');
+    renderTurn(); setMsg('turnMsg', '时间线已清空（now=0, turn_count=0）', true);
+  };
+  $('btnSpendLast').onclick = function () {
+    turnAction(function () {
+      var amt = readAmount();
+      var id = lastActor;
+      var t = sched.spend(id, amt);
+      addTurnLog('spend · ' + id + ' +' + fmt(amt) + ' → time=' + fmt(t), '');
+      return id + ' spend ' + fmt(amt) + ' → time=' + fmt(t);
+    });
+  };
+  $('btnPostponeLast').onclick = function () {
+    turnAction(function () {
+      var amt = readAmount();
+      var id = lastActor;
+      var t = sched.postpone(id, amt);
+      addTurnLog('postpone · ' + id + ' 至少到 now+' + fmt(amt) + ' → time=' + fmt(t), '');
+      return id + ' postpone ' + fmt(amt) + ' → time=' + fmt(t);
+    });
+  };
+  $('turnRows').onclick = function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+    if (!btn) return;
+    var id = btn.getAttribute('data-id');
+    var act = btn.getAttribute('data-act');
+    turnAction(function () {
+      if (act === 'remove') {
+        var removed = sched.remove(id);
+        if (lastActor === id) lastActor = null;
+        if (removed) addTurnLog('remove · ' + id, 'warnline');
+        return removed ? '已移除 ' + id : id + ' 不存在';
+      }
+      var amt = readAmount();
+      if (act === 'spend') {
+        var t = sched.spend(id, amt);
+        addTurnLog('spend · ' + id + ' +' + fmt(amt) + ' → time=' + fmt(t), '');
+        return id + ' spend ' + fmt(amt) + ' → time=' + fmt(t);
+      }
+      var p = sched.postpone(id, amt);
+      addTurnLog('postpone · ' + id + ' 至少到 now+' + fmt(amt) + ' → time=' + fmt(p), '');
+      return id + ' postpone ' + fmt(amt) + ' → time=' + fmt(p);
+    });
+  };
+  $('btnSaveTurn').onclick = function () {
+    turnSaved = sched.snapshot();
+    addTurnLog('save · 快照 turn_count=' + turnSaved.turn_count + ' / now=' + fmt(turnSaved.now), 'level');
+    renderTurn(); setMsg('turnMsg', '已保存时间线快照：now=' + fmt(turnSaved.now) + '，turn_count=' + turnSaved.turn_count, true);
+  };
+  $('btnRestoreTurn').onclick = function () {
+    if (!turnSaved) { setMsg('turnMsg', '还没有保存过时间线快照', false); return; }
+    try {
+      sched = G.TurnScheduler.from_snapshot(turnSaved);
+      lastActor = null;
+      addTurnLog('restore · 已恢复快照 now=' + fmt(sched.now) + ' turn_count=' + sched.turn_count, 'level');
+      renderTurn(); setMsg('turnMsg', '已恢复快照：now=' + fmt(sched.now) + '，行动者 ' + sched.snapshot().actors.length + ' 个', true);
+    } catch (e) {
+      renderTurn(); setMsg('turnMsg', '[' + (e.code || 'error') + '] ' + e.message, false);
+    }
+  };
+
+  // ---------------- tabs & init ----------------
+  $('tab-flow').onclick = function () {
+    $('pane-flow').classList.remove('hidden');
+    $('pane-turn').classList.add('hidden');
+    $('tab-flow').classList.add('active'); $('tab-turn').classList.remove('active');
+  };
+  $('tab-turn').onclick = function () {
+    $('pane-turn').classList.remove('hidden');
+    $('pane-flow').classList.add('hidden');
+    $('tab-turn').classList.add('active'); $('tab-flow').classList.remove('active');
+  };
+
+  resetFlowState(true);
+  setMsg('flowMsg', '初始阶段 title：可点击 open_setup 或 start_run', true);
+  resetTurnState('已载入示例：hero(0) / slime(-20) / fx(100)');
+})();
+</script>
+</body>
+</html>

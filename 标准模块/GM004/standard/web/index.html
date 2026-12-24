@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM004 标准包界面 · 玩家角色通用模板</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121926; --panel-2: #172132; --line: #25324a;
+    --text: #e7edf7; --muted: #8da0bc; --accent: #62d6ff; --accent-2: #9d7bff;
+    --hp: #ff6b7a; --mp: #4ca6ff; --gold: #ffcc66; --green: #64e0a3; --warn: #ffb35c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%);
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; padding: 28px;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  code { background: #0d1522; border: 1px solid #23314a; border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 12px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--accent); background: #101a2a; white-space: nowrap; }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .identity { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: linear-gradient(135deg, #2c4a7a, #5b3e8f); color: #fff; }
+  .who strong { font-size: 17px; display: block; }
+  .who .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid #2c405f; color: var(--muted); background: #0e1726; }
+  .tag.ok { color: var(--green); border-color: #2b6650; }
+  .tag.off { color: var(--warn); border-color: #6b4b22; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { background: #16243a; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.gold { border-color: #6c5624; color: var(--gold); }
+  button.green { border-color: #2b6650; color: var(--green); }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .bar-row .meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; color: var(--muted); }
+  .bar-row .meta b { color: var(--text); font-weight: 600; }
+  .bar { height: 11px; border-radius: 999px; background: #0b1320; border: 1px solid #23314a; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: inherit; transition: width .18s ease; }
+  .bar.hp > i { background: linear-gradient(90deg, #d94d63, var(--hp)); }
+  .bar.mp > i { background: linear-gradient(90deg, #2f7ed8, var(--mp)); }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .card { background: #0f1724; border: 1px solid #213049; border-radius: 10px; padding: 12px; min-height: 78px; }
+  .card .k { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .card .v { font-size: 21px; font-weight: 700; letter-spacing: .3px; font-variant-numeric: tabular-nums; }
+  .card .s { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .card.highlight .v { color: var(--gold); }
+  .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 10px; flex-wrap: wrap; }
+  .section-title h2 { font-size: 15px; margin: 0; }
+  .section-title span { color: var(--muted); font-size: 12px; }
+  .slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .slot { display: flex; align-items: flex-start; gap: 9px; background: #0f1724; border: 1px solid #213049; border-radius: 10px; padding: 9px 11px; cursor: pointer; }
+  .slot.on { border-color: #2f6588; background: #101d2e; }
+  .slot input { margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+  .slot .body { min-width: 0; flex: 1; }
+  .slot .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .slot .name { font-size: 13px; font-weight: 600; }
+  .slot .iface { color: var(--accent); font-size: 11px; }
+  .slot .provider { color: var(--muted); font-size: 11px; }
+  .slot .note { color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.4; }
+  .slot .state { font-size: 10px; border-radius: 999px; padding: 1px 6px; border: 1px solid #2c405f; color: var(--muted); white-space: nowrap; }
+  .slot .state.gap { color: var(--warn); border-color: #6b4b22; }
+  .slot .state.on { color: var(--green); border-color: #2b6650; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 7px; border-bottom: 1px solid #1d2a40; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fmt { color: var(--accent); font-size: 11px; }
+  .fmt.gold { color: var(--gold); }
+  .kind { display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 7px; border: 1px solid #2c405f; color: var(--muted); }
+  .kind.action { color: var(--accent); border-color: #2a5a7c; }
+  .kind.sense { color: var(--accent-2); border-color: #51408a; }
+  .kind.buff { color: var(--gold); border-color: #6c5624; }
+  .chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; min-height: 26px; }
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #1d2a44; border: 1px solid #3b5580; color: var(--gold); }
+  .empty { color: var(--muted); font-size: 12px; }
+  .stats-off { color: var(--warn); font-size: 12px; background: #1a1510; border: 1px dashed #6b4b22; border-radius: 9px; padding: 14px; }
+  .log { display: flex; flex-direction: column; gap: 5px; max-height: 190px; overflow: auto; font-size: 12px; }
+  .log-line { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .log-line b { color: var(--accent); font-weight: 500; font-size: 11px; min-width: 122px; }
+  .boundary { display: flex; gap: 8px; align-items: flex-start; border: 1px dashed #334566; border-radius: 10px; padding: 10px 12px; color: var(--muted); font-size: 12px; background: #0d1522; }
+  .boundary b { color: var(--text); }
+  .mini-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mt { margin-top: 12px; }
+  @media (max-width: 860px) {
+    body { padding: 14px; }
+    .cols { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bars { grid-template-columns: 1fr; }
+    .slot-grid { grid-template-columns: 1fr; }
+    .topbar { flex-direction: column; }
+    .pills { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>通用玩家角色面板</h1>
+      <div class="sub">GM004 玩家角色通用模板 · v2.0 标准包界面 · 核心接口 <code>player.unit</code> / <code>player.buff</code> 常开 · 外部能力按插槽打开接上</div>
+    </div>
+    <div class="pills">
+      <span class="pill">核心模板常开</span>
+      <span class="pill">插槽按需启用</span>
+      <span class="pill">万分比整数</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="identity">
+      <div class="who">
+        <div class="avatar" id="avatar">P</div>
+        <div>
+          <strong id="p-name">示例角色</strong>
+          <div class="tags">
+            <span class="tag ok" id="p-alive">存活</span>
+            <span class="tag" id="p-mode">玩家控制角色</span>
+            <span class="tag" id="p-bound" style="display:none">束缚中</span>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-damage" data-act="damage">受伤 -20</button>
+        <button id="btn-heal" data-act="heal">治疗 +30</button>
+        <button id="btn-mana" data-act="mana">回蓝 +40</button>
+        <button id="btn-points" data-act="points">得分 +5</button>
+        <button id="btn-attack" data-act="chooseAttack">选择 Attack</button>
+        <button id="btn-turn" class="gold" data-act="turn">过一回合</button>
+      </div>
+    </div>
+    <div class="bars">
+      <div class="bar-row">
+        <div class="meta"><span>生命值 <code>player.unit.health</code></span><b id="hp-text">120 / 120</b></div>
+        <div class="bar hp"><i id="hp-fill" style="width:100%"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="meta"><span>魔法值 <code>player.unit.mana</code></span><b id="mp-text">30 / 80</b></div>
+        <div class="bar mp"><i id="mp-fill" style="width:37.5%"></i></div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">存活状态 alive</div><div class="v" id="card-alive">存活</div><div class="s" id="card-pos">位置 (0, 0)</div></div>
+      <div class="card"><div class="k">当前回合动作 turn_action</div><div class="v" id="card-action">无</div><div class="s" id="card-turn">已完成 0 回合</div></div>
+      <div class="card highlight"><div class="k">得分 score</div><div class="v" id="card-score">12</div><div class="s" id="card-points">earnPoints / losePoints</div></div>
+      <div class="card"><div class="k">已接插槽</div><div class="v" id="card-slots">1 / 11</div><div class="s" id="card-slots-note">核心接口常开</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">
+      <h2>外接插槽 · 需要的打开接上</h2>
+      <span id="slot-hint">核心接口 player.unit / player.buff 常开；插槽按需启用，不打开不强制连线</span>
+    </div>
+    <div class="slot-grid" id="slots"></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="panel" id="stats-panel-wrap">
+        <div class="section-title">
+          <h2>角色属性 · <code>unit.stats</code></h2>
+          <span id="stats-source">提供方：GM003 · 万分比整数</span>
+        </div>
+        <div id="stats-body"></div>
+        <div class="mini-actions mt" id="stats-actions">
+          <button id="btn-bonus" class="green">应用示例加成</button>
+          <button id="btn-reset-bonus">清空加成</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title">
+          <h2>Buff / 可用技能 · <code>player.buff</code></h2>
+          <span>Action / Sense / Buff 统一列表（getAbilities）</span>
+        </div>
+        <div class="chips" id="effects-list"></div>
+        <div class="mini-actions" style="margin-bottom:10px">
+          <button id="btn-add-buff" class="gold">添加 Rage Buff</button>
+          <button id="btn-trigger-buff">手动触发 Rage</button>
+        </div>
+        <table>
+          <thead><tr><th>名称</th><th>类型</th><th>自动</th><th>可手动触发</th><th>说明</th></tr></thead>
+          <tbody id="abilities-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="section-title">
+          <h2>事件日志</h2>
+          <button id="btn-clear-log" style="padding:4px 9px">清空</button>
+        </div>
+        <div class="log" id="event-log"></div>
+      </div>
+      <div class="boundary">
+        <span>ⓘ</span>
+        <div><b>边界：</b>碰撞体、胶囊体、受击盒、受击判定与无敌帧不在本模板；2D 网格碰撞走 <code>grid.collision</code> 插槽。移动与输入控制走 <code>player.input</code> 插槽（IF-024 已建），按需绑定输入适配器后启用，不强制连线。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./gm004_core.js"></script>
+<script>
+const {
+  createPlayerCharacter,
+  formatBasisPoints,
+  formatMultiplier,
+  BONUS_DEFAULTS
+} = window.GM004Core;
+
+// GM004 标准包界面 · 纯渲染层（经典脚本加载同目录 gm004_core.js，file:// 可直接打开）
+// 只做三件事：读取核心 getPanelModel()/snapshot() → 订阅核心事件刷新 → 渲染 DOM；
+// 不复制、不重写核心逻辑（属性合成、Buff、回合、插槽、事件全部来自 GM004_player_core.js）。
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const BP = 10000;
+
+// 示例玩家角色：配置全部交给核心工厂，渲染层不持有规则状态
+const player = createPlayerCharacter({
+  name: "示例角色",
+  max_health: 120,
+  max_mana: 80,
+  mana: 30,
+  score: 12,
+  attack: 12,
+  defense: 6,
+  crit_rate: 500,
+  crit_damage: 15000,
+  dodge: 300
+});
+
+// 仅渲染层演示用的计数器（Buff 回调由核心触发，这里只记录展示）
+let rageTicks = 0;
+let rageTriggers = 0;
+let turnsDone = 0;
+
+const logs = [];
+const pushLog = (line) => {
+  logs.unshift({ t: new Date().toLocaleTimeString("zh-CN", { hour12: false }), line });
+  if (logs.length > 30) logs.pop();
+  renderLog();
+};
+
+function describeEvent(ev) {
+  const p = ev.payload || {};
+  const snap = player.snapshot();
+  switch (ev.type) {
+    case "health_changed":
+      return `生命值 → ${p.health} / ${snap.max_health}（${p.alive ? "存活" : "离场/阵亡"}）`;
+    case "mana_changed":
+      return `魔法值 → ${p.mana} / ${p.max_mana}`;
+    case "score_changed":
+      return `得分 → ${p.score}（${p.reason === "earn" ? "+" : "-"}${p.points}）`;
+    case "ability_selected":
+      return `已选择动作技能：${p.name}`;
+    case "ability_used":
+      return `执行 ${p.kind === "sense" ? "感知" : "动作"}技能：${p.name}`;
+    case "buff_added":
+      return `添加 Buff：${p.name}（自动=${p.auto}，可触发=${p.triggerable}）`;
+    case "buff_pass_turn":
+      return `Buff 自动结算：${p.name}`;
+    case "buff_triggered":
+      return `手动触发 Buff：${p.name}`;
+    case "turn_performed":
+      return `回合结算：第 ${p.turn} 回合${p.skipped === "dead" ? "（离场/阵亡，跳过）" : ""}`;
+    case "slot_changed":
+      return `插槽 ${p.key}（${p.interface}）→ ${p.enabled ? "已启用" : "已关闭"}`;
+    case "stats_changed":
+      return `属性变更：${p.reason === "add_bonus" ? "添加示例加成" : "重置加成"}`;
+    case "idle":
+      return "被束缚，本回合发呆";
+    default:
+      return ev.type;
+  }
+}
+
+function renderLog() {
+  const el = $("event-log");
+  if (!logs.length) {
+    el.innerHTML = '<div class="empty">暂无事件，点击上方按钮试试。</div>';
+    return;
+  }
+  el.innerHTML = logs.map((x) => `<div class="log-line"><b>${esc(x.t)}</b><span>${esc(x.line)}</span></div>`).join("");
+}
+
+function renderVitals(model) {
+  const snap = model.unit;
+  $("p-name").textContent = snap.name;
+  $("avatar").textContent = snap.name.slice(0, 1).toUpperCase();
+  $("hp-text").textContent = `${snap.health} / ${snap.max_health}`;
+  $("mp-text").textContent = `${snap.mana} / ${snap.max_mana}`;
+  $("hp-fill").style.width = (snap.max_health > 0 ? Math.round((snap.health / snap.max_health) * 1000) / 10 : 0) + "%";
+  $("mp-fill").style.width = (snap.max_mana > 0 ? Math.round((snap.mana / snap.max_mana) * 1000) / 10 : 0) + "%";
+  $("p-alive").textContent = snap.alive ? "存活" : "离场/阵亡";
+  $("p-alive").className = "tag " + (snap.alive ? "ok" : "off");
+  $("p-bound").style.display = snap.bound ? "" : "none";
+  $("card-alive").textContent = snap.alive ? "存活" : "离场/阵亡";
+  $("card-pos").textContent = snap.position ? `位置 (${snap.position.x}, ${snap.position.y})` : "位置 —（已离场）";
+  $("card-action").textContent = snap.turn_action ? snap.turn_action.name : "无";
+  $("card-turn").textContent = `已完成 ${turnsDone} 回合`;
+  $("card-score").textContent = snap.score;
+  const enabled = model.slots.filter((s) => s.enabled).length;
+  const statsOn = !!(model.slots.find((s) => s.key === "stats") || {}).enabled;
+  $("card-slots").textContent = `${enabled} / ${model.slots.length}`;
+  $("card-slots-note").textContent = "核心接口常开 · " + (statsOn ? "unit.stats 已接" : "unit.stats 未接");
+}
+
+function renderSlots(model) {
+  const grid = $("slots");
+  grid.innerHTML = model.slots.map((s) => {
+    const stateLabel = s.status === "gap" ? "接口待建" : (s.enabled ? "已接" : "可接");
+    return `<label class="slot ${s.enabled ? "on" : ""}" data-slot-card="${esc(s.key)}">
+      <input type="checkbox" data-slot="${esc(s.key)}" ${s.enabled ? "checked" : ""}>
+      <div class="body">
+        <div class="line"><span class="name">${esc(s.name)}</span><span class="iface">${esc(s.interface)}</span><span class="state ${s.status === "gap" ? "gap" : (s.enabled ? "on" : "")}">${stateLabel}</span></div>
+        <div class="line"><span class="provider">提供方：${esc(s.provider || "—")}</span></div>
+        <div class="note">${esc(s.note)}</div>
+      </div>
+    </label>`;
+  }).join("");
+}
+
+function renderStats(model) {
+  const box = $("stats-body");
+  const statsSlot = model.slots.find((s) => s.key === "stats");
+  if (!statsSlot || !statsSlot.enabled) {
+    box.innerHTML = '<div class="stats-off" id="stats-off-msg">unit.stats 插槽未启用 —— 勾选上方「角色属性」插槽即可接上 GM003 属性面板。</div>';
+    $("stats-actions").style.display = "none";
+    $("stats-source").textContent = "提供方：GM003 · 插槽未启用";
+    return;
+  }
+  $("stats-actions").style.display = "";
+  $("stats-source").textContent = "提供方：GM003 · 万分比整数";
+  const st = model.stats;
+  if (!st) return;
+  const rows = [
+    ["attack", "攻击", "int"], ["defense", "防御", "int"], ["max_health", "最大生命", "int"], ["max_mana", "最大魔法", "int"],
+    ["crit_rate", "暴击率", "bp"], ["crit_damage", "暴击伤害（倍率）", "mul"], ["tenacity", "韧性", "bp"], ["dodge", "闪避", "bp"]
+  ];
+  box.innerHTML = `<table><thead><tr><th>属性</th><th class="num">基础 base</th><th class="num">加成 bonus</th><th class="num">最终 final</th><th>格式化</th></tr></thead><tbody>` + rows.map(([k, label, kind]) => {
+    const b = st.base[k], bo = st.bonus[k], f = st.final[k];
+    let fmt = "";
+    if (kind === "int") {
+      const pct = st.final[k + "_pct"];
+      fmt = pct !== BP ? `<span class="fmt">${formatBasisPoints(pct)}</span>` : "";
+    } else if (kind === "bp") fmt = `<span class="fmt">${formatBasisPoints(f)}</span>`;
+    else fmt = `<span class="fmt gold">${formatBasisPoints(f)} / ${formatMultiplier(f)}</span>`;
+    return `<tr data-stat-row="${k}"><td>${esc(label)} <span class="fmt" style="color:var(--muted)">${k}</span></td><td class="num" data-col="base">${b}</td><td class="num" data-col="bonus">${bo}</td><td class="num" data-col="final">${f}</td><td>${fmt}</td></tr>`;
+  }).join("") + `</tbody></table><div class="note mt">口径：${esc(st.rules[1])} 概率类封顶 0..10000；crit_damage 可超过 10000。</div>`;
+}
+
+function renderAbilities(model) {
+  const chips = model.effects;
+  $("effects-list").innerHTML = chips.length
+    ? chips.map((e) => `<span class="chip">${esc(e.name)}${e.auto ? " · 自动" : ""}${e.triggerable ? " · 可触发" : ""}</span>`).join("")
+    : '<span class="empty">尚未挂载 Buff —— 点下方「添加 Rage Buff」加入示例。</span>';
+  $("abilities-body").innerHTML = model.abilities.map((a) => `<tr data-ability="${esc(a.name)}"><td><b>${esc(a.name)}</b></td><td><span class="kind ${esc(a.kind)}">${a.kind === "action" ? "动作 Action" : a.kind === "sense" ? "感知 Sense" : "Buff"}</span></td><td>${a.auto ? "是" : "—"}</td><td>${a.triggerable ? "是" : "—"}</td><td>${esc(a.description)}</td></tr>`).join("");
+}
+
+function renderAll() {
+  const model = player.getPanelModel();
+  renderVitals(model);
+  renderSlots(model);
+  renderStats(model);
+  renderAbilities(model);
+}
+
+// 核心事件 → 日志 + 按新模型重绘；渲染层不直接改角色状态
+player.subscribe((ev) => {
+  if (ev.type === "turn_performed") turnsDone = Number(ev.payload && ev.payload.turn) || 0;
+  pushLog(describeEvent(ev));
+  renderAll();
+});
+
+// ---------- 交互：只转发到核心公开方法 / dispatch ----------
+$("btn-damage").addEventListener("click", () => player.dispatch({ type: "damage", amount: 20 }));
+$("btn-heal").addEventListener("click", () => player.dispatch({ type: "heal", amount: 30 }));
+$("btn-mana").addEventListener("click", () => player.dispatch({ type: "setMana", value: player.snapshot().mana + 40 }));
+$("btn-points").addEventListener("click", () => player.dispatch({ type: "earnPoints", points: 5 }));
+
+function safeRun(fn) {
+  try { fn(); } catch (err) { pushLog("操作失败：" + err.message); }
+}
+
+$("btn-attack").addEventListener("click", () => safeRun(() => player.chooseAction("Attack")));
+$("btn-turn").addEventListener("click", () => safeRun(() => player.performTurn()));
+$("slots").addEventListener("change", (e) => {
+  const key = e.target && e.target.getAttribute("data-slot");
+  if (!key) return;
+  safeRun(() => {
+    if (e.target.checked) player.enableSlot(key);
+    else player.disableSlot(key);
+  });
+});
+$("btn-bonus").addEventListener("click", () => safeRun(() => {
+  player.addStatsBonus({
+    attack: 8, defense: 4, max_health: 20,
+    attack_bonus_pct: 1000, defense_bonus_pct: 500, max_health_bonus_pct: 500,
+    crit_rate: 300, crit_damage: 2500, dodge: 200
+  });
+}));
+$("btn-reset-bonus").addEventListener("click", () => safeRun(() => {
+  const zeros = {};
+  for (const key of Object.keys(BONUS_DEFAULTS)) zeros[key] = 0;
+  player.setStatsBonus(zeros);
+}));
+$("btn-add-buff").addEventListener("click", () => safeRun(() => {
+  player.addBuff("Rage", {
+    description: "每回合自动：攻击准备 +1；可手动触发",
+    passTurn: () => { rageTicks += 1; return { ticks: rageTicks }; },
+    trigger: () => { rageTriggers += 1; return { bonus: 5 }; }
+  });
+}));
+$("btn-trigger-buff").addEventListener("click", () => safeRun(() => player.triggerBuff("Rage")));
+$("btn-clear-log").addEventListener("click", () => { logs.length = 0; renderLog(); });
+
+window.__gm004 = { player, renderAll };
+
+pushLog("初始化：核心接口 player.unit / player.buff 常开；渲染层只读核心快照并订阅事件；默认启用 unit.stats 插槽");
+renderAll();
+renderLog();
+</script>
+</body>
+</html>

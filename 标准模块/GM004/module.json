@@ -1,0 +1,52 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:player-character",
+  "name": "GM004 玩家角色",
+  "version": "1.1.0",
+  "description": "所有玩家控制角色的综合性标准模板 GM004：核心接口 player.unit / player.buff 常开，统一可用技能列表 getAbilities（Action / Sense / Buff，支持自动与手动触发），魔法值接口预留默认 0，属性数值默认接 unit.stats（GM003，万分比整数，含 base / bonus / final 三段），其余移动（IF-024 player.input，参考输入适配器内置通用跳跃：platformer / side_racer / side_rpg 预设，支持可变跳高、多段跳、土狼时间、输入缓冲）、碰撞、武器、伤害、异常、成长、存档、HUD、音频共 11 个插槽按需 bindSlot 绑定适配器并启用；提供纯 Python 无界面逻辑入口、slot_adapters.py 参考适配器、单元测试与可双击打开的 HTML 演示界面。",
+  "origin": "plugin",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM004",
+    "module_code": "GM004",
+    "rel": "通用模块/GM004",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "player.unit",
+      "player.buff"
+    ],
+    "requires": []
+  },
+  "params": {
+    "name": "Player",
+    "max_health": 100,
+    "mana": 0,
+    "max_mana": 0,
+    "seed": 0
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/python/slot_adapters.py",
+    "standard/web/index.html",
+    "standard/web/gm004_core.js",
+    "tests/test_player_character.py"
+  ],
+  "updated_at": "2026-12-24 18:32:23"
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:scene-render-2d",
+  "name": "GM009 场景表现",
+  "version": "0.2.0",
+  "description": "2D 场景表现层通用模板 GM009：只读消费 GM008 scene.view 快照与场景事件，把 SceneViewState 归一化为可渲染的 SceneRenderState（几何 / 网格 / 障碍格 / 区域 / 巡逻路线 / 出生点·传送门·交互点标记 / 实体显示位置 / 事件 cue / 横版 2D 纵深 / 统计 / 预留）。负责固定 8 层绘制顺序、实体显示坐标线性插值（默认 0.18s）、5 类事件反馈 cue 与衰减、可选横版 2D 纵深（四层视差 far/mid/near/foreground、大气透视、大小与细节、按 draw_z 与矩形重叠判断前后遮挡）与只读快照输出；不碰寻路 / 视线 / 物理 / 伤害 / 正式摄像机（视口裁剪·缩放·跟随）/ 光照 / 迷雾 / 动画状态机 / HUD / 音效 / 3D，不回写场景运行时。",
+  "origin": "plugin",
+  "type": "logic",
+  "layer": "presentation",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM009",
+    "module_code": "GM009",
+    "rel": "通用模块/GM009",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "scene.render2d"
+    ],
+    "requires": [
+      "scene.view"
+    ]
+  },
+  "params": {
+    "interpolation_seconds": 0.18,
+    "cue_ttl_seconds": 0.6,
+    "show_grid": true,
+    "show_routes": true,
+    "show_labels": true,
+    "layer_order": [
+      "floor",
+      "grid",
+      "areas",
+      "patrol_routes",
+      "markers",
+      "obstacles",
+      "entities",
+      "cues"
+    ],
+    "depth_enabled_default": false,
+    "depth_preset": "side_scroll",
+    "depth_roles": [
+      "far",
+      "mid",
+      "near",
+      "foreground"
+    ],
+    "depth_entity_layer_default": "near",
+    "depth_entity_width": 24,
+    "depth_entity_height": 32,
+    "depth_layers_default": [
+      {
+        "id": "far",
+        "role": "far",
+        "depth": 0.1,
+        "parallax_x": 0.25,
+        "scale": 0.7
+      },
+      {
+        "id": "mid",
+        "role": "mid",
+        "depth": 0.4,
+        "parallax_x": 0.6,
+        "scale": 0.88
+      },
+      {
+        "id": "near",
+        "role": "near",
+        "depth": 0.75,
+        "parallax_x": 1.0,
+        "scale": 1.0
+      },
+      {
+        "id": "foreground",
+        "role": "foreground",
+        "depth": 1.0,
+        "parallax_x": 1.45,
+        "scale": 1.15
+      }
+    ]
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm009_scene_render_core.js",
+    "tests/test_scene_render.py",
+    "tests/test_scene_render_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

@@ -1,0 +1,187 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:enemy-behavior",
+  "name": "GM020 怪物感知与行为",
+  "version": "0.3.0",
+  "tags": [
+    "怪物",
+    "移动AI",
+    "核心底座"
+  ],
+  "description": "GM020 怪物感知与行为 v0.3.0 标准包（完整 P0+P1）：提供 enemy.behavior / enemy.behavior.view 接口（IF-063 / IF-064），纯数据 2D 行为决策内核。P0 支持主动 / 被动怪、none / radius / route 三种巡逻（pingpong / loop）、警戒半径与反应延迟 alert_delay、追击半径、脱战半径 leash_radius、丢失宽限 forget_delay、攻击范围提示 in_attack_range、阵营 / 存活过滤、受击挑衅 on_damaged、强制目标 force_target、清除目标 clear_target、死亡终态 mark_dead；v0.2 P1 子集支持视锥视野 perception（circle / cone + fov_degrees + requires_los + 朝向 facing + set_facing + set_los_provider 遮挡槽）、仇恨表 threat_table（add_threat / get_threat_table / on_damaged(amount) / force_target 自动威胁 / 衰减 / switch_ratio 目标切换 / threat_changed 事件）、群体呼叫 social_aggro（自动或受击 / 强制目标时发 call_for_help 唤醒附近同队同伴进入追击）；v0.3.0 完整 P1 新增：听觉与潜行（perception.hearing_radius，目标 noise_level / stealth，有效听觉半径 = hearing_radius * noise_level / (1 + stealth)，忽略 FOV/LOS）、investigate / search 搜索状态（search.enabled / duration，noise_heard / search_started / search_finished 事件，追击失联按 last_known_position 转调查或搜索）、目标优先级槽（set_target_selector，nearest / lowest_hp / highest_threat / tag_priority，目标 hp / tags / priority 字段）、Boss 阶段 set_profile(behavior_id, profile_id, options={phase_tag}) 与 profile_switched 事件、完整状态快照 export_snapshot / import_snapshot（schema=gameplug.enemy_behavior_snapshot/1.0，严格字段级校验、失败零副作用）、巡逻路点到达事件 patrol_waypoint_reached（单次去重）、寻路槽 set_path_provider(provider) 输出 decision.path（不自行寻路）。输出 8 状态（idle / alert / patrol / investigate / search / chase / return / dead）与统一决策对象（mode / move_goal / speed_kind / reason / distance_* / path），只发移动意图与 15 类事件，由宿主移动角色并回写 set_position。内置 4 个默认档案（主动骷髅、主动精英骷髅、被动蝙蝠、训练木桩）与旧怪物定义映射 from_legacy_monster / from_legacy_behavior；21 个失败码且运行期失败零副作用；Python 71 项 / JS 70 项测试双核同口径（含 Python/JS demo_run 逐键对拍），附原生 Canvas 演示页（13 档案 / 11 实例、v0.3.0 完整 P1 实验室：听觉潜行 / 目标优先级 / Boss 阶段 / 快照往返 / 巡逻路点 / 寻路槽）与 GM005 / GM021 / GM022 / GM007 适配边界。不做真实寻路 / 碰撞 / 伤害 / 动画 / 渲染 / 真实时钟 / 持久化 / 联机 / 3D；requires=[]。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM020",
+    "module_code": "GM020",
+    "rel": "通用模块/GM020",
+    "sha256": ""
+  },
+  "language": {
+    "source": "Python / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "enemy.behavior",
+      "enemy.behavior.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "enemy_behavior_config_schema": "gameplug.enemy_behavior_config/1.0",
+    "enemy_behavior_view_schema": "gameplug.enemy_behavior_view/1.0",
+    "states": [
+      "idle",
+      "alert",
+      "patrol",
+      "investigate",
+      "search",
+      "chase",
+      "return",
+      "dead"
+    ],
+    "initiatives": [
+      "active",
+      "passive"
+    ],
+    "patrol_modes": [
+      "none",
+      "radius",
+      "route"
+    ],
+    "patrol_loops": [
+      "pingpong",
+      "loop"
+    ],
+    "event_types": [
+      "state_changed",
+      "alerted",
+      "target_acquired",
+      "target_lost",
+      "provoked",
+      "leash_exceeded",
+      "return_started",
+      "home_reached",
+      "threat_changed",
+      "call_for_help",
+      "noise_heard",
+      "search_started",
+      "search_finished",
+      "patrol_waypoint_reached",
+      "profile_switched"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_profile",
+      "duplicate_profile",
+      "unknown_profile",
+      "profile_limit_reached",
+      "invalid_behavior",
+      "behavior_exists",
+      "unknown_behavior",
+      "invalid_position",
+      "invalid_target",
+      "invalid_dt",
+      "behavior_dead",
+      "invalid_legacy_definition",
+      "behavior_limit_reached",
+      "invalid_facing",
+      "invalid_los_provider",
+      "invalid_threat",
+      "invalid_selector",
+      "invalid_snapshot",
+      "invalid_phase_tag",
+      "invalid_path_provider"
+    ],
+    "default_templates": [
+      "skeleton_active",
+      "skeleton_elite_active",
+      "cave_bat_passive",
+      "training_dummy_static"
+    ],
+    "template_count": 4,
+    "defaults": {
+      "config": {
+        "schema": "gameplug.enemy_behavior_config/1.0",
+        "max_profiles": 64,
+        "max_behaviors": 512,
+        "max_events": 512,
+        "arrive_epsilon": 2.0,
+        "strict_unknown_fields": true
+      },
+      "coordinates": "世界坐标 x 右 y 下；距离 / 计时输出统一保留 6 位小数；EPS=1e-9",
+      "decision_fields": [
+        "id",
+        "profile_id",
+        "mode",
+        "target_id",
+        "alert_target_id",
+        "move_goal",
+        "in_attack_range",
+        "speed_kind",
+        "reason",
+        "distance_to_target",
+        "distance_from_home",
+        "path",
+        "revision",
+        "tick_count"
+      ],
+      "facing": {
+        "x": 1.0,
+        "y": 0.0
+      }
+    },
+    "perception_shapes": [
+      "circle",
+      "cone"
+    ],
+    "threat_table_defaults": {
+      "enabled": false,
+      "decay_per_second": 0.0,
+      "switch_ratio": 1.2,
+      "max_entries": 16
+    },
+    "social_aggro_defaults": {
+      "enabled": false,
+      "radius": 0.0
+    },
+    "target_selector_modes": [
+      "nearest",
+      "lowest_hp",
+      "highest_threat",
+      "tag_priority"
+    ],
+    "snapshot_schema": "gameplug.enemy_behavior_snapshot/1.0",
+    "search_defaults": {
+      "enabled": false,
+      "duration": 2.0
+    },
+    "target_selector_defaults": {
+      "mode": "nearest",
+      "tag_order": []
+    },
+    "hearing_defaults": {
+      "hearing_radius": 0.0
+    }
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm020_enemy_behavior_core.js",
+    "tests/test_enemy_behavior_core.py",
+    "tests/test_enemy_behavior_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

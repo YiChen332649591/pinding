@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM028 中英文文案表 · 标准包演示</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--ok:#3fb950;--accent:#58a6ff;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#172133 0,#0d1117 42%);color:var(--txt);font:14px/1.55 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 40px}header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#1f6feb;color:#fff;font-weight:700;font-size:12px;letter-spacing:.5px}h1{font-size:24px;margin:8px 0 4px}.sub{margin:0;color:var(--muted)}.sub code{color:#79c0ff}
+.hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;color:#c9d1d9;margin:14px 0}
+.status{font-size:12px;color:var(--ok);border:1px solid #2ea04355;background:#2ea04315;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0 16px}
+.toolbar label{color:var(--muted);font-size:13px}
+select.gm028-lang-switch{background:#0b0f14;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font:inherit;min-width:130px;cursor:pointer}
+select.gm028-lang-switch:hover{border-color:var(--accent)}
+.cur-lang{color:var(--gold);font-weight:700;font-size:13px}
+.game{background:linear-gradient(180deg,#1b2536,#121821);border:1px solid #2e3f58;border-radius:12px;padding:16px;margin-bottom:14px}
+.game-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.game-title{font-size:18px;font-weight:800;margin:0}.game-day{color:var(--gold);font-size:13px;border:1px solid #ffd16655;border-radius:999px;padding:2px 9px}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}
+.hud-cell{background:#0b0f14aa;border:1px solid #263246;border-radius:8px;padding:8px 10px}.hud-label{color:var(--muted);font-size:12px}.hud-val{font-size:18px;font-weight:800;color:#fff}
+.game-actions{display:flex;gap:8px;flex-wrap:wrap}
+button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px 12px;cursor:pointer;font:inherit}button:hover{border-color:var(--accent);background:#1c2a3a}button:active{transform:translateY(1px)}
+button.primary{background:#1f6feb;border-color:#388bfd;font-weight:700}.game-actions button{min-width:120px}
+.mail-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.mail-row input{flex:1;min-width:180px;background:#0b0f14;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+section.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}h2{font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:600;letter-spacing:.5px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word;background:#0b0f14;border:1px solid #21262d;border-radius:8px;padding:10px;min-height:120px;max-height:360px;overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d2e3ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><span class="badge">GM028 · v1.1.0</span><h1 data-i18n="demo.title">中英文文案表</h1><p class="sub" data-i18n="demo.subtitle">接口 i18n.text · 文案键值表 / 运行中切换 / 持久化 / DOM 绑定 / 语言开关</p></div>
+    <span class="status" id="status">就绪</span>
+  </header>
+  <div class="hint" data-i18n="demo.hint">点右上角语言下拉框或下方按钮切换语言：页面上的文案、输入框提示和按钮标题会立即刷新；刷新页面后仍保留上次选择的语言。</div>
+
+  <div class="toolbar">
+    <label for="langSel" data-i18n="demo.languageLabel">界面语言</label>
+    <span id="langSlot"></span>
+    <span class="cur-lang" id="curLang"></span>
+  </div>
+
+  <div class="game" id="gameCard">
+    <div class="game-top">
+      <h2 class="game-title" data-i18n="game.title">小镇广场 · 萌怪围城</h2>
+      <span class="game-day" data-i18n="game.day">第 3 天 · 黄昏</span>
+    </div>
+    <div class="hud">
+      <div class="hud-cell"><div class="hud-label" data-i18n="hud.hp">生命</div><div class="hud-val">86 / 100</div></div>
+      <div class="hud-cell"><div class="hud-label" data-i18n="hud.gold">金币</div><div class="hud-val">1,280</div></div>
+      <div class="hud-cell"><div class="hud-label" data-i18n="hud.kills">击杀</div><div class="hud-val">147</div></div>
+    </div>
+    <div class="game-actions">
+      <button type="button" class="primary" data-i18n="game.start">开始游戏</button>
+      <button type="button" data-i18n="game.shop">商店</button>
+      <button type="button" data-i18n="game.settings">设置</button>
+    </div>
+    <div class="mail-row">
+      <input id="mailInput" type="text" data-i18n-placeholder="game.mailPlaceholder" placeholder="输入兑换码…">
+      <button type="button" id="mailBtn" data-i18n="game.redeem">兑换</button>
+    </div>
+    <p class="sub" id="scoreText" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="btns" id="btns">
+    <button type="button" id="btnZh">切到中文</button>
+    <button type="button" id="btnEn">Switch to English</button>
+    <button type="button" id="btnToggle" data-i18n="demo.toggleBtn">中英互切</button>
+    <button type="button" id="btnVars">带变量文案</button>
+    <button type="button" id="btnMiss">缺失键回退</button>
+    <button type="button" id="btnExport">导出文案表</button>
+    <button type="button" id="btnReset">重置语言</button>
+  </div>
+
+  <div class="grid">
+    <section class="panel"><h2 data-i18n="demo.stateTitle">实时状态</h2><pre id="state"></pre></section>
+    <section class="panel"><h2 data-i18n="demo.outTitle">操作结果</h2><pre id="out">点击上方按钮开始演示。</pre></section>
+  </div>
+</div>
+<script src="gm028_i18n_text_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  const ns = window.GM028;
+  const STORAGE_KEY = "gm028.demo.lang";
+  const c = new ns.TextTable({ "zh-CN": "中文", en: "English" }, "zh-CN", { storage: window.localStorage, storageKey: STORAGE_KEY });
+  c.registerBatch({
+    "demo.title": { "zh-CN": "中英文文案表", en: "Chinese / English Text Table" },
+    "demo.subtitle": { "zh-CN": "接口 i18n.text · 文案键值表 / 运行中切换 / 持久化 / DOM 绑定 / 语言开关", en: "API i18n.text · text table / live switching / persistence / DOM binding / language switcher" },
+    "demo.hint": { "zh-CN": "点右上角语言下拉框或下方按钮切换语言：页面上的文案、输入框提示和按钮标题会立即刷新；刷新页面后仍保留上次选择的语言。", en: "Use the language dropdown or the buttons below: labels, placeholders and button titles refresh immediately, and your choice is remembered after reload." },
+    "demo.languageLabel": { "zh-CN": "界面语言", en: "Language" },
+    "demo.toggleBtn": { "zh-CN": "中英互切", en: "Toggle language" },
+    "demo.stateTitle": { "zh-CN": "实时状态", en: "Live state" },
+    "demo.outTitle": { "zh-CN": "操作结果", en: "Action result" },
+    "demo.score": { "zh-CN": "本局得分：{score} · 剩余生命：{hp}", en: "Score: {score} · HP left: {hp}" },
+    "game.title": { "zh-CN": "小镇广场 · 萌怪围城", en: "Town Square · Monster Siege" },
+    "game.day": { "zh-CN": "第 3 天 · 黄昏", en: "Day 3 · Dusk" },
+    "hud.hp": { "zh-CN": "生命", en: "HP" },
+    "hud.gold": { "zh-CN": "金币", en: "Gold" },
+    "hud.kills": { "zh-CN": "击杀", en: "Kills" },
+    "game.start": { "zh-CN": "开始游戏", en: "Start Game" },
+    "game.shop": { "zh-CN": "商店", en: "Shop" },
+    "game.settings": { "zh-CN": "设置", en: "Settings" },
+    "game.mailPlaceholder": { "zh-CN": "输入兑换码…", en: "Enter redemption code…" },
+    "game.redeem": { "zh-CN": "兑换", en: "Redeem" }
+  });
+
+  const $ = id => document.getElementById(id);
+  const stateEl = $("state"), outEl = $("out"), statusEl = $("status"), curEl = $("curLang"), scoreEl = $("scoreText");
+
+  function langLabel(code) { return c.languages[code] ? c.languages[code] + " (" + code + ")" : code; }
+  function renderState() {
+    stateEl.textContent = JSON.stringify(c.viewState(), null, 2);
+    curEl.textContent = "当前：" + langLabel(c.language);
+    scoreEl.textContent = c.t("demo.score", { score: 1280, hp: 86 });
+    document.documentElement.lang = c.language;
+    $("mailInput").setAttribute("title", c.getText("game.mailPlaceholder"));
+    $("mailBtn").setAttribute("title", c.getText("game.redeem"));
+    statusEl.textContent = "就绪 · " + c.language;
+  }
+
+  const domBind = c.bindDom(document);
+  const select = c.mountSwitcher($("langSlot"), { id: "langSel", ariaLabel: "Language / 语言" });
+  c.onChange(function (ev) {
+    outEl.textContent = "语言切换：" + ev.previous + " → " + ev.language + "（DOM 已刷新）";
+    renderState();
+  });
+
+  $("btnZh").addEventListener("click", function () { outEl.textContent = JSON.stringify(c.setLanguage("zh-CN"), null, 2); renderState(); });
+  $("btnEn").addEventListener("click", function () { outEl.textContent = JSON.stringify(c.setLanguage("en"), null, 2); renderState(); });
+  $("btnToggle").addEventListener("click", function () { outEl.textContent = JSON.stringify(c.toggleLanguage(), null, 2); renderState(); });
+  $("btnVars").addEventListener("click", function () { outEl.textContent = c.t("demo.score", { score: 2560, hp: 72 }); });
+  $("btnMiss").addEventListener("click", function () { outEl.textContent = c.getText("demo.missing.key") + "\nmisses=" + c.viewState().misses; });
+  $("btnExport").addEventListener("click", function () { outEl.textContent = JSON.stringify(c.exportTexts(), null, 2); });
+  $("btnReset").addEventListener("click", function () {
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    c.setLanguage("zh-CN", { persist: false });
+    outEl.textContent = "已重置为中文（并清除本地保存）";
+    renderState();
+  });
+
+  renderState();
+  window.GM028Demo = { table: c, bind: domBind, select: select, storageKey: STORAGE_KEY };
+})();
+</script>
+</body>
+</html>

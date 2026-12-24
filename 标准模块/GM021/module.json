@@ -1,0 +1,143 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:actor-action",
+  "name": "GM021 角色动作状态机",
+  "version": "0.1.0",
+  "tags": [
+    "玩家角色",
+    "怪物",
+    "核心底座"
+  ],
+  "description": "GM021 角色动作状态机 v0.1.0 标准包（P0）：提供 actor.action / actor.action.view 接口（IF-059 / IF-060），纯数据内核实现动作集登记与校验（8 必选态 + 6 可选态、默认 14 态 ARPG 模板）、角色动作实例绑定、优先级 / 打断 / 取消窗口 / 无敌帧 / 霸体 / 输入缓冲、确定性的帧推进与 10 类事件（state_changed / action_started / action_finished / frame_changed / frame_event / window_entered / window_exited / action_buffered / action_rejected / action_buffer_expired）、朝向与移动许可、只读 ActionSnapshot 与诊断摘要；Python / JS 双核同口径，附原生 Canvas 演示页。不移动角色 / 物理 / 碰撞 / 寻路 / 命中判定 / 伤害 / 渲染 / 输入监听 / 持久化 / 联机 / 3D / 骨骼；简单三间地牢可不用。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM021",
+    "module_code": "GM021",
+    "rel": "通用模块/GM021",
+    "sha256": ""
+  },
+  "language": {
+    "source": "GDScript / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "actor.action",
+      "actor.action.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "actor_action_view_schema": "gameplug.actor_action_view/1.0",
+    "categories": [
+      "locomotion",
+      "airborne",
+      "attack",
+      "reaction",
+      "downed",
+      "dead",
+      "other"
+    ],
+    "loop_modes": [
+      "loop",
+      "once_return",
+      "once_hold"
+    ],
+    "facings": [
+      "left",
+      "right",
+      "up",
+      "down"
+    ],
+    "mandatory_states": [
+      "idle",
+      "walk",
+      "run",
+      "jump",
+      "attack",
+      "hit",
+      "knockdown",
+      "dead"
+    ],
+    "optional_states": [
+      "getup",
+      "cast",
+      "guard",
+      "dodge",
+      "fall",
+      "land"
+    ],
+    "event_types": [
+      "state_changed",
+      "action_started",
+      "action_finished",
+      "frame_changed",
+      "frame_event",
+      "window_entered",
+      "window_exited",
+      "action_buffered",
+      "action_rejected",
+      "action_buffer_expired"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_action_set",
+      "invalid_action_def",
+      "duplicate_action",
+      "missing_default_state",
+      "action_set_exists",
+      "unknown_action_set",
+      "action_set_in_use",
+      "action_set_limit_reached",
+      "invalid_actor",
+      "unknown_state",
+      "unknown_target",
+      "actor_exists",
+      "unknown_actor",
+      "actor_limit_reached",
+      "invalid_facing",
+      "invalid_dt",
+      "invalid_argument",
+      "actor_dead",
+      "super_armor",
+      "action_locked"
+    ],
+    "defaults": {
+      "config": {
+        "schema": "gameplug.actor_action_config/1.0",
+        "max_action_sets": 64,
+        "max_actors": 512,
+        "max_events": 512,
+        "default_fps": 12,
+        "default_buffer_seconds": 0.15,
+        "max_buffered": 1,
+        "strict_unknown_fields": true
+      },
+      "default_action_set_id": "arpg_hero_default",
+      "default_action_set_name": "ARPG 主角默认动作集",
+      "state_count": 14,
+      "priority_min": 0,
+      "priority_max": 1000
+    }
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm021_actor_action_core.js",
+    "tests/test_actor_action_core.py",
+    "tests/test_actor_action_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

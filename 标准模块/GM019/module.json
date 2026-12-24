@@ -1,0 +1,156 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:scene-art",
+  "name": "GM019 场景美术表现",
+  "version": "0.2.0",
+  "tags": [
+    "渲染表现",
+    "场景关卡"
+  ],
+  "description": "GM019 场景美术表现 v0.2.0 标准包（P0 + P1）：提供 scene.art / scene.art.view 接口（IF-065 / IF-066），纯数据 2D 场景绘制描述内核。P0 能力：场景素材包 SceneAssetPackDef（assets / tilesets / themes，整包原子校验）登记、bind_scene / rebind_scene / unbind_scene、按场景几何 build_draw_list 生成有序 SceneDrawItem（background → floor → floor_decor → obstacle → overlay）；tile_rect 行优先切图，逐格优先级 scene.tiles > tile_overrides > border > blocked_tiles 墙 / 其余地板，null / \"empty\" / \"-1\" 显式留空；背景 stretch / cover / contain / center，装饰锚点 / 翻转 / 透明度 / tint / sort_order，纯色覆盖层；visible_rect 视口裁剪与 always_visible；缺素材兜底永不黑屏；5 类事件与 get_summary 诊断；失败零副作用。P1 新增：主题组 theme_sets（get / list / resolve / apply_theme_set 昼夜切换）、tile_overrides_by_scene 场景级覆盖、auto_tile_rules 自动图块（wang16 / wall_corner 16 邻域掩码，北 1 东 2 南 4 西 8）、图块集 animations 动画图块（@动画别名、tile.animation_id / animation_frame、tick(dt) 推进 animation_time，loop 循环 / 非 loop 停在末帧）、背景 fit 扩到 8 种（新增 repeat / repeat_x / repeat_y / nine_slice 九宫格拆 9 项）、parallax 视差（x_factor / y_factor / scroll_x / scroll_y + options.parallax_offset）、lighting_masks 光照 / 迷雾遮罩（lighting 通道输出 light:<id> + mask{kind,blend}，默认 light→screen 其余→multiply）、preload_plan 预加载资源清单（gameplug.scene_art_preload/1.0）；28 个失败码（新增 invalid_dt / invalid_theme_set / duplicate_theme_set / unknown_theme_set / unknown_theme_key）；输出顺序追加 lighting，view 带 time / parallax_offset，summary 带 lighting_items / auto_tiled_items / animated_items / time。Python / JS 双核同口径，附原生 Canvas 演示页（P0 全场景 + P1 动态房：昼夜 / 动画 / 视差 / 自动图块 / 九宫格 / 重复带 / 光照遮罩 / 预加载卡片）。不加载图片 / 不绘制 / 不做场景逻辑 / 不做碰撞与寻路 / 不做 8 层排序 / 不做相机算法 / 不做角色与动态实体 / 不持久化 / 不联机 / 不做 3D；requires=[]。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM019",
+    "module_code": "GM019",
+    "rel": "通用模块/GM019",
+    "sha256": ""
+  },
+  "language": {
+    "source": "Python / JavaScript / HTML",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "scene.art",
+      "scene.art.view"
+    ],
+    "requires": []
+  },
+  "params": {
+    "scene_art_config_schema": "gameplug.scene_art_config/1.0",
+    "scene_asset_pack_schema": "gameplug.scene_asset_pack/1.0",
+    "scene_art_view_schema": "gameplug.scene_art_view/1.0",
+    "scene_art_preload_schema": "gameplug.scene_art_preload/1.0",
+    "fit_modes": [
+      "stretch",
+      "cover",
+      "contain",
+      "center",
+      "repeat",
+      "repeat_x",
+      "repeat_y",
+      "nine_slice"
+    ],
+    "channels": [
+      "background",
+      "floor",
+      "floor_decor",
+      "obstacle",
+      "overlay",
+      "lighting"
+    ],
+    "blend_modes": [
+      "normal",
+      "multiply",
+      "screen",
+      "add",
+      "overlay"
+    ],
+    "light_kinds": [
+      "light",
+      "fog",
+      "darkness"
+    ],
+    "auto_tile_kinds": [
+      "wang16",
+      "wall_corner"
+    ],
+    "fallback_reason_order": [
+      "placeholder_binding",
+      "missing_pack",
+      "missing_theme",
+      "missing_tileset",
+      "missing_asset",
+      "tile_out_of_range"
+    ],
+    "event_types": [
+      "pack_registered",
+      "pack_unregistered",
+      "scene_bound",
+      "scene_unbound",
+      "fallback_used"
+    ],
+    "fail_reasons": [
+      "invalid_config",
+      "invalid_pack",
+      "duplicate_pack",
+      "unknown_pack",
+      "pack_in_use",
+      "invalid_asset",
+      "duplicate_asset",
+      "unknown_asset",
+      "invalid_tileset",
+      "duplicate_tileset",
+      "unknown_tileset",
+      "frame_out_of_bounds",
+      "invalid_theme",
+      "duplicate_theme",
+      "unknown_theme",
+      "theme_not_in_pack",
+      "invalid_scene_binding",
+      "scene_already_bound",
+      "unknown_scene_binding",
+      "invalid_scene",
+      "invalid_option",
+      "tile_out_of_range",
+      "registry_limit_reached",
+      "invalid_dt",
+      "invalid_theme_set",
+      "duplicate_theme_set",
+      "unknown_theme_set",
+      "unknown_theme_key"
+    ],
+    "defaults": {
+      "config": {
+        "schema": "gameplug.scene_art_config/1.0",
+        "max_packs": 32,
+        "max_assets": 1024,
+        "max_tilesets": 256,
+        "max_themes": 256,
+        "max_events": 256,
+        "strict_unknown_fields": true,
+        "default_fallback": null
+      },
+      "fallback": {
+        "background_fill": "#0a1222",
+        "floor_even": "#101b2f",
+        "floor_odd": "#0e182a",
+        "grid_line": null,
+        "wall_fill": "#1b2942",
+        "wall_stroke": "#3e577b",
+        "stroke_width": 1
+      },
+      "coordinates": "世界坐标 x 右 y 下；场景像素尺寸 width_px = width * tile_size、height_px = height * tile_size；浮点输出统一保留 6 位小数；EPS=1e-9"
+    }
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm019_scene_art_core.js",
+    "standard/web/index.html",
+    "tests/test_scene_art_core.py",
+    "tests/test_scene_art_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

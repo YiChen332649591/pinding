@@ -1,0 +1,50 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:muzzle-sync",
+  "name": "GM056 枪口锚点与投射物同步",
+  "version": "1.0.0",
+  "description": "GM056 枪口锚点与投射物同步 v2.0 标准包：提供 combat.muzzle 接口（握把→枪口→子弹头唯一几何来源，含后坐力/火光/贴脸截取/多枪管/霰弹扇形/光束起点），含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "武器弹道",
+    "战斗射击",
+    "渲染表现"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM056",
+    "module_code": "GM056",
+    "rel": "通用模块/GM056",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "combat.muzzle"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm056_muzzle_sync_core.js",
+    "standard/web/index.html",
+    "tests/test_muzzle_sync.py",
+    "tests/test_muzzle_sync_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

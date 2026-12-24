@@ -1,0 +1,49 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:save-core",
+  "name": "GM001 本地存档系统",
+  "version": "1.0.0",
+  "description": "GM001 本地存档系统 v2.0 标准包：本地 JSON 存档底座，提供 save.state 接口（load / save / clear / listSlots），支持单存档与多存档槽、缺档/损坏回默认值不崩、写失败返回失败不抛异常；提供纯 Python 无界面逻辑入口、单元测试、HTML 演示界面与浏览器/Node 通用经典 JS 核心。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "source": {
+    "game_id": "",
+    "game_code": "GM001",
+    "module_code": "GM001",
+    "rel": "通用模块/GM001",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "save.state"
+    ],
+    "requires": []
+  },
+  "params": {
+    "key": "game_save",
+    "slot_mode": "single",
+    "version": 1
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/index.html",
+    "standard/web/gm001_save_core.js",
+    "tests/test_save_store.py",
+    "tests/test_save_store_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

@@ -1,0 +1,49 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:audio-synth",
+  "name": "GM027 音效合成与播放",
+  "version": "1.0.0",
+  "description": "GM027 音效合成与播放 v2.0 标准包：提供 audio.synth 接口（registerSound / playSound / stopSound / setVolume / setMuted、合成音效与文件音频统一播放入口、音效缺），含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "音频反馈",
+    "核心底座"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM027",
+    "module_code": "GM027",
+    "rel": "通用模块/GM027",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "audio.synth"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm027_audio_synth_core.js",
+    "standard/web/index.html",
+    "tests/test_audio_synth.py",
+    "tests/test_audio_synth_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

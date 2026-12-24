@@ -1,0 +1,390 @@
+{
+  "schema": "gameplug.release_standard_modules/1.0",
+  "built_at": "2026-12-25 04:09:54",
+  "items": [
+    {
+      "code": "GM001",
+      "name": "GM001 本地存档系统",
+      "version": "1.0.0",
+      "desc": "把游戏进度序列化成 JSON 存到本地存储、下次启动读回。覆盖单存档 / 多存档槽 / 中途快照三种用法；缺档或损坏回默认值不崩，写失败返回失败不抛异常。",
+      "tags": [
+        "存档进度",
+        "核心底座"
+      ],
+      "provides": [
+        "save.state"
+      ],
+      "path": "standard-modules/GM001",
+      "meta_path": "standard-modules/GM001.json",
+      "files": 7,
+      "size": 52831
+    },
+    {
+      "code": "GM003",
+      "name": "GM003 角色属性",
+      "version": "1.0.0",
+      "desc": "角色数值属性的通用底座：把生命上限、魔法上限、攻击、防御、暴击率、暴击伤害、韧性、闪避统一成 base（基础）/ bonus（加成）/ final（最终）三段，所有百分比、概率、倍率都用万分比整数（分母 10000，禁止小数），由纯函数按 (基础 + 加法加成) × 总倍率 合…",
+      "tags": [
+        "升级成长",
+        "核心底座"
+      ],
+      "provides": [
+        "unit.stats"
+      ],
+      "path": "standard-modules/GM003",
+      "meta_path": "standard-modules/GM003.json",
+      "files": 7,
+      "size": 48330
+    },
+    {
+      "code": "GM004",
+      "name": "GM004 玩家角色",
+      "version": "1.1.0",
+      "desc": "所有玩家控制角色的综合性标准化模板：核心接口常开——player.unit（名字、生命/魔法、得分、存活、位置、当前回合动作、统一可用技能列表）与 player.buff（Buff/效果，每回合自动 passTurn、可手动 trigger）；默认启用并内置绑定 GM003 口…",
+      "tags": [
+        "玩家角色",
+        "核心底座"
+      ],
+      "provides": [
+        "player.unit",
+        "player.buff"
+      ],
+      "path": "standard-modules/GM004",
+      "meta_path": "standard-modules/GM004.json",
+      "files": 7,
+      "size": 188125
+    },
+    {
+      "code": "GM005",
+      "name": "GM005 敌人角色",
+      "version": "1.0.0",
+      "desc": "所有敌人 / 怪物角色的通用标准模板：定义（EnemyDef）进 monster.catalog，运行时实例给 enemy.unit，AI 状态机固定 idle / patrol / chase / attack / stunned / dead 并输出 intent（mons…",
+      "tags": [
+        "怪物",
+        "移动AI",
+        "核心底座"
+      ],
+      "provides": [
+        "monster.catalog",
+        "monster.ai",
+        "enemy.unit",
+        "enemy.view"
+      ],
+      "path": "standard-modules/GM005",
+      "meta_path": "standard-modules/GM005.json",
+      "files": 6,
+      "size": 154059
+    },
+    {
+      "code": "GM007",
+      "name": "GM007 战斗结算",
+      "version": "1.1.0",
+      "desc": "所有战斗伤害 / 治疗 / 护盾 / 受击状态的通用结算底座：伤害暂定池 = 物理伤害 + 法术伤害 + 真实伤害（固定伤害，base_damage 按物理兼容）；结算顺序不是永久写死，可按系统或单次调用传入 pipeline 排列 crit / dodge / defense…",
+      "tags": [
+        "战斗射击",
+        "核心底座"
+      ],
+      "provides": [
+        "combat.damage",
+        "combat.unit",
+        "combat.view"
+      ],
+      "path": "standard-modules/GM007",
+      "meta_path": "standard-modules/GM007.json",
+      "files": 6,
+      "size": 192085
+    },
+    {
+      "code": "GM008",
+      "name": "GM008 场景",
+      "version": "0.2.0",
+      "desc": "2D 场景空间逻辑与场景运行时通用底座：第一版只做 2D 矩形场景 + 网格（width / height 为格数，tile_size 为像素/格），分为「场景定义（scene.catalog 静态数据）/ 场景运行时（scene.runtime 逻辑 + 事件）/ 场景表现（…",
+      "tags": [
+        "场景关卡",
+        "核心底座"
+      ],
+      "provides": [
+        "scene.catalog",
+        "scene.runtime",
+        "scene.view"
+      ],
+      "path": "standard-modules/GM008",
+      "meta_path": "standard-modules/GM008.json",
+      "files": 7,
+      "size": 197992
+    },
+    {
+      "code": "GM009",
+      "name": "GM009 场景表现",
+      "version": "0.2.0",
+      "desc": "2D 场景只读表现层通用模板：只消费 GM008 的 scene.view 快照与场景事件，把 SceneViewState 归一化为纯数据 SceneRenderState（几何 / 网格 / 障碍格 / 区域 / 巡逻路线线段 / 出生点·传送门·交互点标记 / 实体显示位…",
+      "tags": [
+        "渲染表现",
+        "场景关卡"
+      ],
+      "provides": [
+        "scene.render2d"
+      ],
+      "path": "standard-modules/GM009",
+      "meta_path": "standard-modules/GM009.json",
+      "files": 7,
+      "size": 273585
+    },
+    {
+      "code": "GM016",
+      "name": "GM016 通用面板",
+      "version": "0.1.0",
+      "desc": "通用面板壳与页面栈：把界面面板抽象成可注册的 PanelDef + 运行时单栈 PanelHost，统一管理面板定义、打开/关闭/聚焦/toggle、modal/drawer/floating 三形态、模态阻断、焦点回退、标题栏/内容插槽/动作栏、closable/backdr…",
+      "tags": [
+        "UI交互",
+        "核心底座"
+      ],
+      "provides": [
+        "panel.host",
+        "panel.stack",
+        "panel.view"
+      ],
+      "path": "standard-modules/GM016",
+      "meta_path": "standard-modules/GM016.json",
+      "files": 8,
+      "size": 217477
+    },
+    {
+      "code": "GM017",
+      "name": "GM017 摄像机",
+      "version": "0.1.0",
+      "desc": "2D 镜头与视口裁剪通用模板（P0，纯数据内核）：以相机中心（base）为逻辑位置，统一管理 viewport、zoom、可见世界矩形 visible_rect、世界↔屏幕投影 render（scale=zoom、offset=viewport/2-effective*zoom…",
+      "tags": [
+        "渲染表现",
+        "场景关卡"
+      ],
+      "provides": [
+        "camera.control",
+        "camera.view",
+        "camera.cull"
+      ],
+      "path": "standard-modules/GM017",
+      "meta_path": "standard-modules/GM017.json",
+      "files": 7,
+      "size": 217209
+    },
+    {
+      "code": "GM018",
+      "name": "GM018 角色美术表现",
+      "version": "0.1.0",
+      "desc": "角色与怪物美术表现通用模板（P0，纯数据内核）：用 AssetDef（元数据 + 不透明 src）描述素材，用 AppearanceDef（单图 / 网格精灵表 / 显式帧列表 + 状态映射 + 优先级 / interruptible + 兜底样式）描述外观，用 bind_ac…",
+      "tags": [
+        "渲染表现",
+        "玩家角色",
+        "怪物"
+      ],
+      "provides": [
+        "actor.art",
+        "actor.art.view"
+      ],
+      "path": "standard-modules/GM018",
+      "meta_path": "standard-modules/GM018.json",
+      "files": 7,
+      "size": 281818
+    },
+    {
+      "code": "GM019",
+      "name": "GM019 场景美术表现",
+      "version": "0.2.0",
+      "desc": "场景美术表现通用模板（P0 + P1，纯数据 2D 场景绘制描述内核）：P0 提供 SceneAssetPackDef 原子登记（assets / tilesets / themes，跨包全局 ID 唯一）、SceneAssetDef（src 不透明元数据）、TilesetDe…",
+      "tags": [
+        "渲染表现",
+        "场景关卡"
+      ],
+      "provides": [
+        "scene.art",
+        "scene.art.view"
+      ],
+      "path": "standard-modules/GM019",
+      "meta_path": "standard-modules/GM019.json",
+      "files": 7,
+      "size": 426371
+    },
+    {
+      "code": "GM020",
+      "name": "GM020 怪物感知与行为",
+      "version": "0.3.0",
+      "desc": "GM020 怪物感知与行为 v0.3.0 标准包（完整 P0+P1）：提供 enemy.behavior / enemy.behavior.view 接口（IF-063 / IF-064），纯数据 2D 行为决策内核。P0 支持主动 / 被动怪、none / radius / …",
+      "tags": [
+        "怪物",
+        "移动AI",
+        "核心底座"
+      ],
+      "provides": [
+        "enemy.behavior",
+        "enemy.behavior.view"
+      ],
+      "path": "standard-modules/GM020",
+      "meta_path": "standard-modules/GM020.json",
+      "files": 7,
+      "size": 584034
+    },
+    {
+      "code": "GM021",
+      "name": "GM021 角色动作状态机",
+      "version": "0.1.0",
+      "desc": "角色动作状态机通用模板（P0，纯数据内核）：登记 ActionSetDef（8 个必选态 idle / walk / run / jump / attack / hit / knockdown / dead + 6 个可选态 getup / cast / guard / dod…",
+      "tags": [
+        "玩家角色",
+        "怪物",
+        "核心底座"
+      ],
+      "provides": [
+        "actor.action",
+        "actor.action.view"
+      ],
+      "path": "standard-modules/GM021",
+      "meta_path": "standard-modules/GM021.json",
+      "files": 7,
+      "size": 323579
+    },
+    {
+      "code": "GM022",
+      "name": "GM022 攻击判定",
+      "version": "0.2.0",
+      "desc": "GM022 攻击判定 v0.2.0 标准包（P0+P1）：提供 combat.hit / combat.hit.view 接口（IF-061 / IF-062），纯数据 2D/3D 命中判定内核。P0：AttackDef 登记（4 种 2D 攻击形状 circle/rect/s…",
+      "tags": [
+        "战斗射击",
+        "武器弹道",
+        "核心底座"
+      ],
+      "provides": [
+        "combat.hit",
+        "combat.hit.view"
+      ],
+      "path": "standard-modules/GM022",
+      "meta_path": "standard-modules/GM022.json",
+      "files": 7,
+      "size": 538156
+    },
+    {
+      "code": "GM025",
+      "name": "GM025 对局流程与全局状态",
+      "version": "1.0.0",
+      "desc": "对局流程与全局状态的通用底座，打包两个接口：run.flow 用 RunState 管整局全局数据（深度/分支/种子/已生成层/计数器/标志/变量/规则/结算），用 FlowController 管 title→setup→playing↔interlude→result 的阶…",
+      "tags": [
+        "核心底座",
+        "场景关卡",
+        "难度节奏"
+      ],
+      "provides": [
+        "run.flow",
+        "turn.schedule"
+      ],
+      "path": "standard-modules/GM025",
+      "meta_path": "standard-modules/GM025.json",
+      "files": 7,
+      "size": 200313
+    },
+    {
+      "code": "GM026",
+      "name": "GM026 美术资源登记与加载",
+      "version": "1.0.0",
+      "desc": "统一登记并加载项目的美术资源：按资源键登记背景、角色、敌人、卡牌、零件、图标、字体等贴图，向渲染与界面层提供只读资源清单和按需加载入口；资源加载失败不阻断主流程，缺失资源走默认占位。",
+      "tags": [
+        "渲染表现",
+        "数据配置"
+      ],
+      "provides": [
+        "asset.registry"
+      ],
+      "path": "standard-modules/GM026",
+      "meta_path": "standard-modules/GM026.json",
+      "files": 7,
+      "size": 16749
+    },
+    {
+      "code": "GM027",
+      "name": "GM027 音效合成与播放",
+      "version": "1.0.0",
+      "desc": "统一管理游戏音效：支持使用 Web Audio 合成短音效（出牌、受击、火焰、旋转、通电、过关等）以及加载播放环境音/物种叫声等音频素材；提供音效键注册、播放、停止、音量与静音控制。",
+      "tags": [
+        "音频反馈",
+        "核心底座"
+      ],
+      "provides": [
+        "audio.synth"
+      ],
+      "path": "standard-modules/GM027",
+      "meta_path": "standard-modules/GM027.json",
+      "files": 7,
+      "size": 19013
+    },
+    {
+      "code": "GM028",
+      "name": "GM028 中英文文案表",
+      "version": "1.1.0",
+      "desc": "集中维护游戏内界面文案、卡牌/敌人名称、HUD 提示、技能说明等中英文文本；按文本键查询，支持运行中切换语言并即时刷新 DOM、记住玩家上次语言、批量注册/导出、缺失回退与占位符替换。业务代码只引用文本键，不直接写死文案。",
+      "tags": [
+        "数据配置",
+        "UI交互"
+      ],
+      "provides": [
+        "i18n.text"
+      ],
+      "path": "standard-modules/GM028",
+      "meta_path": "standard-modules/GM028.json",
+      "files": 7,
+      "size": 48730
+    },
+    {
+      "code": "GM056",
+      "name": "GM056 枪口锚点与投射物同步",
+      "version": "1.0.0",
+      "desc": "2D 俯视角下「握把 → 枪口 → 子弹头」的唯一几何来源：muzzle_world / get_view / fire 共用同一枪口点，内置手枪/步枪/霰弹枪/双管机炮/法杖模板，支持自定义武器、后坐力回缩与火光状态、贴脸截取、多枪管交替、霰弹扇形和光束起点对齐。",
+      "tags": [
+        "武器弹道",
+        "战斗射击",
+        "渲染表现"
+      ],
+      "provides": [
+        "combat.muzzle"
+      ],
+      "path": "standard-modules/GM056",
+      "meta_path": "standard-modules/GM056.json",
+      "files": 7,
+      "size": 119315
+    },
+    {
+      "code": "GM057",
+      "name": "GM057 通用设置面板",
+      "version": "1.0.0",
+      "desc": "把《暗潮地牢》的设置面板做成跨游戏可复用的通用模块：默认四项（音效/伤害数字/华丽特效/自动释放主动道具）与暗潮地牢 showSettings 逐项一致，金色标题 + 开关行 + 返回 + 底部说明同款视觉；纯函数归一化/切换/设值、Web Storage 持久化 store、…",
+      "tags": [
+        "UI交互",
+        "存档进度",
+        "音频反馈"
+      ],
+      "provides": [
+        "settings.panel"
+      ],
+      "path": "standard-modules/GM057",
+      "meta_path": "standard-modules/GM057.json",
+      "files": 7,
+      "size": 70911
+    },
+    {
+      "code": "GM058",
+      "name": "GM058 数据表装载与索引",
+      "version": "1.0.0",
+      "desc": "把各游戏重复写的 CSV 读取、单元格类型归一化、短 ID/source_id 双索引、按表/字段查询、二级索引、配置校验与 tables.js 打包统一成可复用底座；不绑定具体游戏表结构，不决定数值平衡。",
+      "tags": [
+        "数据配置",
+        "素材文档工具",
+        "核心底座"
+      ],
+      "provides": [
+        "data.table"
+      ],
+      "path": "standard-modules/GM058",
+      "meta_path": "standard-modules/GM058.json",
+      "files": 7,
+      "size": 58163
+    }
+  ]
+}

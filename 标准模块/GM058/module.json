@@ -1,0 +1,51 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:data-table",
+  "name": "GM058 数据表装载与索引",
+  "version": "1.0.0",
+  "description": "GM058 数据表装载与索引 v2.0 标准包：提供 data.table 接口。统一负责 CSV 解析、单元格类型归一化、短 ID 与 source_id 双索引、按表/按字段查询与二级索引、配置整行值索引、兼容旧版 buildIndex 的 Map 结构、校验与重新打包 tables.js。含纯 Python 标准逻辑入口、浏览器/Node 通用 JS 核心、HTML 演示页与双语言单元测试，并接入《萌怪围城》。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "数据表",
+    "配置加载",
+    "CSV",
+    "工具"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM058",
+    "module_code": "GM058",
+    "rel": "通用模块/GM058",
+    "sha256": ""
+  },
+  "language": {
+    "source": "JavaScript / Python / HTML / CSS",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "data.table"
+    ],
+    "requires": []
+  },
+  "params": {},
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm058_data_table_core.js",
+    "standard/web/index.html",
+    "tests/test_data_table.py",
+    "tests/test_data_table_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}

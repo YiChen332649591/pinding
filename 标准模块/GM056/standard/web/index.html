@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GM056 枪口锚点与投射物同步 · 标准包演示</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--muted:#8b949e;--ok:#3fb950;--accent:#58a6ff;--warn:#f0b429}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#172133 0,#0d1117 42%);color:var(--txt);font:14px/1.55 ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 18px 36px}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#1f6feb;color:#fff;font-weight:700;font-size:12px;letter-spacing:.5px}
+h1{font-size:23px;margin:8px 0 4px}.sub{margin:0;color:var(--muted)}.sub code{color:#79c0ff}
+.status{font-size:12px;color:var(--ok);border:1px solid #2ea04355;background:#2ea04315;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.hint{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:9px 12px;color:#c9d1d9;margin:10px 0;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 12px}
+.bar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--accent);background:#1c2a3a}button:active{transform:translateY(1px)}
+button.wbtn.active{border-color:#58a6ff;background:#1f6feb33;color:#cfe6ff;font-weight:600}
+label.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#c9d1d9;cursor:pointer;user-select:none}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:14px}@media(max-width:980px){.layout{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0b1016;border:1px solid #21262d;cursor:crosshair}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;color:#c9d1d9;background:#0b0f14}
+.chip b{color:#fff}.chip.ok{border-color:#2ea04366;color:#7ee787}.chip.warn{border-color:#f0b42966;color:#f8d477}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+h2{font-size:13px;color:var(--muted);margin:0 0 8px;font-weight:600;letter-spacing:.5px}
+pre{margin:0 0 10px;white-space:pre-wrap;word-break:break-word;background:#0b0f14;border:1px solid #21262d;border-radius:8px;padding:9px;min-height:96px;max-height:240px;overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d2e3ff}
+pre:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><span class="badge">GM056 · v1.0.0</span><h1>枪口锚点与投射物同步</h1><p class="sub">接口 <code>combat.muzzle</code> · 握把 → 枪口 → 子弹头唯一几何来源 · 2D 俯视角</p></div>
+    <span class="status" id="status">就绪</span>
+  </header>
+  <div class="hint">鼠标移动 = 瞄准 &amp; 靶子（红圈半径 14），按住左键连射；<b>WASD</b> 移动、<b>Q / E</b> 左右转身、<b>1–5</b> 换武器。绿色十字 = 枪口静止位（子弹头出生点），黄色圆点 = 当前画出的枪口（含后坐力/火光），把鼠标贴近人物看「贴脸截取」。</div>
+  <div class="bar">
+    <span style="color:var(--muted);font-size:12px">武器</span>
+    <span id="weaponBtns"></span>
+    <span class="sep"></span>
+    <button type="button" id="faceRight">面朝右 →</button>
+    <button type="button" id="faceLeft">← 面朝左</button>
+    <span class="sep"></span>
+    <label class="chk"><input type="checkbox" id="clampChk" checked> 贴脸截取到目标身前</label>
+    <button type="button" id="clearBtn">清空子弹</button>
+  </div>
+  <div class="layout">
+    <section>
+      <canvas id="stage" width="960" height="600"></canvas>
+      <div class="chips">
+        <span class="chip ok" id="errChip">枪口 ↔ 子弹头 误差 <b>—</b></span>
+        <span class="chip" id="weaponChip">武器 <b>—</b></span>
+        <span class="chip" id="angleChip">瞄准角 <b>—</b></span>
+        <span class="chip" id="clampChip">贴脸截取 <b>关</b></span>
+        <span class="chip" id="flashChip">火光 <b>无</b></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:#3fb950"></i>枪口静止位（= 子弹出生点）</span>
+        <span><i style="background:#ffd76a"></i>当前枪口（后坐/火光锚点）</span>
+        <span><i style="background:#ff5b5b"></i>子弹头</span>
+        <span><i style="background:#ff5b5b;opacity:.35"></i>靶子（鼠标）</span>
+      </div>
+    </section>
+    <aside>
+      <section style="margin-bottom:14px">
+        <h2>实时几何（getView）</h2>
+        <pre id="readout"></pre>
+      </section>
+      <section style="margin-bottom:14px">
+        <h2>最近一次开火（fire）</h2>
+        <pre id="bulletOut">还没开火：移动鼠标瞄准，按住左键开一枪。</pre>
+      </section>
+      <section>
+        <h2>事件流（drainEvents）</h2>
+        <pre id="eventOut"></pre>
+      </section>
+    </aside>
+  </div>
+</div>
+<script src="gm056_muzzle_sync_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var W = 960, H = 600;
+  var sync = GM056.createMuzzleSync();
+  var heroId = "hero";
+  var actor = { x: 470, y: 400, facing: 1 };
+  sync.setActor(heroId, { x: actor.x, y: actor.y, facing: 1, weapon_id: "pistol" });
+  var state = {
+    mouse: { x: 720, y: 250 },
+    firing: false,
+    fireCd: 0,
+    clamp: true,
+    weapon: "pistol",
+    bullets: [],
+    lastShot: null,
+    lastEvents: [],
+    keys: {},
+    frame: 0
+  };
+  var statusEl = document.getElementById("status");
+  var canvas = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+  var readoutEl = document.getElementById("readout");
+  var bulletOutEl = document.getElementById("bulletOut");
+  var eventOutEl = document.getElementById("eventOut");
+  var errChip = document.getElementById("errChip");
+  var weaponChip = document.getElementById("weaponChip");
+  var angleChip = document.getElementById("angleChip");
+  var clampChip = document.getElementById("clampChip");
+  var flashChip = document.getElementById("flashChip");
+  var clampChk = document.getElementById("clampChk");
+  var weaponBtns = document.getElementById("weaponBtns");
+
+  var WEAPONS = ["pistol", "rifle", "shotgun", "twin_cannon", "staff"];
+  var WEAPON_LABEL = { pistol: "手枪", rifle: "步枪", shotgun: "霰弹枪", twin_cannon: "双管机炮", staff: "法杖" };
+  WEAPONS.forEach(function (id, idx) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "wbtn" + (id === "pistol" ? " active" : "");
+    b.textContent = (idx + 1) + " " + WEAPON_LABEL[id];
+    b.setAttribute("data-weapon", id);
+    b.addEventListener("click", function () { selectWeapon(id); });
+    weaponBtns.appendChild(b);
+  });
+  function selectWeapon(id) {
+    if (!sync.getWeapon(id)) return;
+    sync.equip(heroId, id);
+    state.weapon = id;
+    Array.prototype.forEach.call(weaponBtns.children, function (b) { b.classList.toggle("active", b.getAttribute("data-weapon") === id); });
+    statusEl.textContent = "武器 → " + WEAPON_LABEL[id];
+    paintPanels();
+  }
+  function setFacing(f) {
+    actor.facing = f < 0 ? -1 : 1;
+    sync.setFacing(heroId, actor.facing);
+    statusEl.textContent = actor.facing < 0 ? "面朝左（握把镜像 + 枪口翻转）" : "面朝右";
+    paintPanels();
+  }
+  document.getElementById("faceLeft").addEventListener("click", function () { setFacing(-1); });
+  document.getElementById("faceRight").addEventListener("click", function () { setFacing(1); });
+  clampChk.addEventListener("change", function () { state.clamp = !!clampChk.checked; statusEl.textContent = state.clamp ? "贴脸截取：开" : "贴脸截取：关"; paintPanels(); });
+  document.getElementById("clearBtn").addEventListener("click", function () { state.bullets = []; state.lastShot = null; bulletOutEl.textContent = "已清空子弹与开火记录。"; paintPanels(); });
+
+  function toWorld(ev) {
+    var r = canvas.getBoundingClientRect();
+    var sx = (ev.clientX - r.left) / r.width * W;
+    var sy = (ev.clientY - r.top) / r.height * H;
+    return { x: Math.max(0, Math.min(W, sx)), y: Math.max(0, Math.min(H, sy)) };
+  }
+  canvas.addEventListener("mousemove", function (ev) {
+    state.mouse = toWorld(ev);
+    sync.setAim(heroId, { target: { x: state.mouse.x, y: state.mouse.y } });
+  });
+  canvas.addEventListener("mousedown", function (ev) {
+    ev.preventDefault();
+    state.mouse = toWorld(ev);
+    state.firing = true;
+    fireAt(state.mouse.x, state.mouse.y);
+  });
+  window.addEventListener("mouseup", function () { state.firing = false; });
+  canvas.addEventListener("mouseleave", function () { state.firing = false; });
+  canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+
+  window.addEventListener("keydown", function (ev) {
+    var k = ev.key.toLowerCase();
+    state.keys[k] = true;
+    if (k === "q") setFacing(-1);
+    if (k === "e") setFacing(1);
+    if (k === " ") { ev.preventDefault(); fireAt(state.mouse.x, state.mouse.y); }
+    if (k >= "1" && k <= "5") selectWeapon(WEAPONS[Number(k) - 1]);
+  });
+  window.addEventListener("keyup", function (ev) { state.keys[ev.key.toLowerCase()] = false; });
+  window.addEventListener("blur", function () { state.keys = {}; state.firing = false; });
+
+  function fireAt(mx, my) {
+    var shot = sync.fire(heroId, {
+      target: { x: mx, y: my, radius: 14 },
+      near_clamp: state.clamp
+    });
+    if (!shot.ok) { statusEl.textContent = "ERR · " + shot.reason; return shot; }
+    var w = sync.getWeapon(shot.weapon_id);
+    var muzzleAtShot = { x: shot.muzzle.x, y: shot.muzzle.y };
+    // 每根枪管各自的静止枪口（子弹头出生点）：多枪管武器按 bullet.barrel 逐根对位，误差不能拿主枪口一刀切
+    var mwAtShot = sync.muzzleWorld(heroId, { angle: shot.angle });
+    var muzzlesAtShot = mwAtShot.ok ? mwAtShot.muzzles.map(function (m) { return { x: m.x, y: m.y }; }) : [muzzleAtShot];
+    var maxErr = 0;
+    shot.bullets.forEach(function (b) {
+      if (!b.clamped) {
+        var bm = muzzlesAtShot[b.barrel] || muzzleAtShot;
+        maxErr = Math.max(maxErr, Math.sqrt(Math.pow(b.x - bm.x, 2) + Math.pow(b.y - bm.y, 2)));
+      }
+      state.bullets.push({
+        x: b.x, y: b.y, vx: b.vx, vy: b.vy, angle: b.angle, life: 1.1, r: w.bullet_radius,
+        color: w.color, barrel: b.barrel, clamped: b.clamped, spawnX: b.x, spawnY: b.y,
+        muzzleX: b.muzzle.x, muzzleY: b.muzzle.y
+      });
+    });
+    if (state.bullets.length > 120) state.bullets.splice(0, state.bullets.length - 120);
+    state.lastShot = { shot: shot, weapon: w, muzzleAtShot: muzzleAtShot, muzzlesAtShot: muzzlesAtShot, maxSpawnError: maxErr, clamp: state.clamp };
+    if (shot.clamped > 0) statusEl.textContent = "贴脸截取 · " + shot.clamped + " 发子弹截到目标身前";
+    else statusEl.textContent = "开火 · " + WEAPON_LABEL[shot.weapon_id];
+    paintPanels();
+    return shot;
+  }
+
+  function paintPanels() {
+    var evs = sync.drainEvents();
+    if (evs.length) {
+      state.lastEvents = state.lastEvents.concat(evs).slice(-8);
+      eventOutEl.textContent = state.lastEvents.map(function (e) { return "#" + e.seq + " " + e.type + (e.weapon_id ? " · " + e.weapon_id : "") + (e.actor_id ? " · " + e.actor_id : ""); }).join("\n");
+    }
+    var v = sync.getView(heroId);
+    if (!v.ok) return;
+    var w = sync.getWeapon(v.weapon_id);
+    var lines = [
+      "武器: " + v.weapon_id + " " + v.weapon_name,
+      "手位(握把): (" + v.hand.x.toFixed(1) + ", " + v.hand.y.toFixed(1) + ")",
+      "瞄准角: " + v.angle_deg.toFixed(1) + "°  flip_y=" + v.flip_y,
+      "枪口(静止): (" + v.rest_muzzle.x.toFixed(2) + ", " + v.rest_muzzle.y.toFixed(2) + ")",
+      "枪口(当前): (" + v.muzzle.x.toFixed(2) + ", " + v.muzzle.y.toFixed(2) + ")",
+      "后坐力: " + v.recoil_px.toFixed(2) + " px" + (v.flash ? "  火光剩余 " + v.flash.t.toFixed(3) + "s" : "  火光 无"),
+      "多枪管: " + v.muzzles.map(function (m) { return "(" + m.x.toFixed(1) + ", " + m.y.toFixed(1) + ")"; }).join(" / ")
+    ];
+    if (state.lastShot) {
+      var ls = state.lastShot;
+      var spawnPts = (ls.muzzlesAtShot || [ls.muzzleAtShot]).map(function (m) { return "(" + m.x.toFixed(2) + ", " + m.y.toFixed(2) + ")"; }).join(" / ");
+      lines.push("子弹头出生点: " + spawnPts);
+      lines.push("枪口 ↔ 子弹头 误差: " + ls.maxSpawnError.toFixed(2) + " px（逐枪管，未截取子弹）");
+    }
+    readoutEl.textContent = lines.join("\n");
+    var ls2 = state.lastShot;
+    if (ls2) {
+      var s = ls2.shot;
+      var bo = [
+        "武器: " + s.weapon_id + "  瞄准角 " + s.angle_deg.toFixed(1) + "°  枪口 (" + s.muzzle.x.toFixed(2) + ", " + s.muzzle.y.toFixed(2) + ")",
+        "贴脸截取: " + (s.clamped ? "触发 " + s.clamped + " 发" : "未触发") + "  子弹数 " + s.bullets.length
+      ];
+      s.bullets.forEach(function (b) {
+        bo.push("  #" + b.index + " 枪管" + b.barrel + " 出生(" + b.x.toFixed(2) + ", " + b.y.toFixed(2) + ") 角度 " + b.angle_deg.toFixed(1) + "° 速度(" + b.vx.toFixed(0) + "," + b.vy.toFixed(0) + ")" + (b.clamped ? " [贴脸截取]" : ""));
+      });
+      bulletOutEl.textContent = bo.join("\n");
+    }
+    errChip.innerHTML = "枪口 ↔ 子弹头 误差 <b>" + (ls2 ? ls2.maxSpawnError.toFixed(2) + " px" : "—") + "</b>";
+    weaponChip.innerHTML = "武器 <b>" + WEAPON_LABEL[v.weapon_id] + "</b>";
+    angleChip.innerHTML = "瞄准角 <b>" + v.angle_deg.toFixed(1) + "°</b>";
+    clampChip.innerHTML = "贴脸截取 <b>" + (state.clamp ? "开" : "关") + "</b>";
+    flashChip.innerHTML = "火光 <b>" + (v.flash ? "亮 " + v.flash.t.toFixed(2) + "s" : "无") + "</b>";
+  }
+
+  function update(dt) {
+    // 连续移动：WASD / 方向键
+    var sp = 220 * dt, k = state.keys, dx = 0, dy = 0;
+    if (k.a || k.arrowleft) dx -= 1;
+    if (k.d || k.arrowright) dx += 1;
+    if (k.w || k.arrowup) dy -= 1;
+    if (k.s || k.arrowdown) dy += 1;
+    if (dx || dy) {
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      actor.x = Math.max(30, Math.min(W - 30, actor.x + dx / len * sp));
+      actor.y = Math.max(40, Math.min(H - 30, actor.y + dy / len * sp));
+      sync.moveActor(heroId, actor.x, actor.y);
+      if (dx < 0 && actor.facing !== -1) setFacing(-1);
+      if (dx > 0 && actor.facing !== 1) setFacing(1);
+    }
+    // 自动连射
+    state.fireCd -= dt;
+    if (state.firing && state.fireCd <= 0) {
+      fireAt(state.mouse.x, state.mouse.y);
+      state.fireCd = 0.14;
+    }
+    sync.tick(dt);
+    for (var i = state.bullets.length - 1; i >= 0; i--) {
+      var b = state.bullets[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0 || b.x < -40 || b.x > W + 40 || b.y < -40 || b.y > H + 40) state.bullets.splice(i, 1);
+    }
+    state.frame++;
+  }
+
+  function drawGun(v, w) {
+    ctx.save();
+    ctx.translate(v.hand.x, v.hand.y);
+    ctx.rotate(v.angle);
+    ctx.scale(1, v.flip_y);
+    ctx.translate(-v.recoil_px, 0);
+    // 握把
+    ctx.fillStyle = "#4a3527"; ctx.strokeStyle = "#1b120c"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(-4, 0, 10, 15, 3); ctx.fill(); ctx.stroke();
+    // 枪管（每根枪管按武器 muzzles 局部坐标画）
+    var baseCol = w.color || "#ffd76a";
+    w.muzzles.forEach(function (m) {
+      var len = m.x + 4;
+      ctx.fillStyle = "#6b7480"; ctx.strokeStyle = "#1c2229"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(0, m.y - 4.2, len, 8.4, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = baseCol; ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.roundRect(len - 10, m.y - 2.2, 8, 4.4, 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    ctx.restore();
+  }
+
+  function drawActor(v) {
+    // 影子
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(actor.x, actor.y + 24, 26, 9, 0, 0, Math.PI * 2); ctx.fill();
+    // 身体（俯视角 Q 版圆身）
+    var grad = ctx.createRadialGradient(actor.x - 8, actor.y - 10, 4, actor.x, actor.y, 30);
+    grad.addColorStop(0, "#9fe0ff"); grad.addColorStop(1, "#3b7ea8");
+    ctx.fillStyle = grad; ctx.strokeStyle = "#12212e"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(actor.x, actor.y, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 朝向小箭头
+    ctx.fillStyle = "#ffe9a8";
+    ctx.beginPath();
+    var fx = actor.x + actor.facing * 33;
+    ctx.moveTo(fx, actor.y - 7); ctx.lineTo(fx + actor.facing * 11, actor.y); ctx.lineTo(fx, actor.y + 7); ctx.closePath(); ctx.fill();
+    // 手位（握把）
+    ctx.fillStyle = "#ffd9b8"; ctx.strokeStyle = "#5b4636"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(v.hand.x, v.hand.y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  function drawTarget() {
+    var m = state.mouse;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,91,91,0.85)"; ctx.fillStyle = "rgba(255,91,91,0.14)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(m.x, m.y, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(m.x - 20, m.y); ctx.lineTo(m.x + 20, m.y); ctx.moveTo(m.x, m.y - 20); ctx.lineTo(m.x, m.y + 20); ctx.stroke();
+    ctx.fillStyle = "rgba(255,91,91,0.9)"; ctx.font = "11px ui-sans-serif, system-ui"; ctx.fillText("靶子 r=14", m.x + 18, m.y - 12);
+    ctx.restore();
+  }
+
+  function drawScene(v, w) {
+    ctx.clearRect(0, 0, W, H);
+    // 地面渐变 + 网格
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#12202b"); g.addColorStop(1, "#0b1016");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(120,160,190,0.08)"; ctx.lineWidth = 1;
+    for (var x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (var y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    // 场景木箱装饰
+    [{ x: 110, y: 120, s: 70 }, { x: 790, y: 420, s: 76 }, { x: 160, y: 470, s: 56 }].forEach(function (c) {
+      ctx.fillStyle = "#3a2c22"; ctx.strokeStyle = "#6b5140"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(c.x, c.y, c.s, c.s, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,220,180,0.16)";
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + c.s, c.y + c.s); ctx.moveTo(c.x + c.s, c.y); ctx.lineTo(c.x, c.y + c.s); ctx.stroke();
+    });
+    // 瞄准虚线：手位 → 靶子
+    ctx.save();
+    ctx.setLineDash([5, 6]); ctx.strokeStyle = "rgba(143,211,255,0.22)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(v.hand.x, v.hand.y); ctx.lineTo(state.mouse.x, state.mouse.y); ctx.stroke();
+    ctx.restore();
+    drawTarget();
+    drawActor(v);
+    drawGun(v, w);
+    // 静止枪口（= 子弹出生点）绿色十字
+    var rm = v.rest_muzzle;
+    ctx.save();
+    ctx.strokeStyle = "#3fb950"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(rm.x, rm.y, 6, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rm.x - 11, rm.y); ctx.lineTo(rm.x + 11, rm.y); ctx.moveTo(rm.x, rm.y - 11); ctx.lineTo(rm.x, rm.y + 11); ctx.stroke();
+    ctx.restore();
+    // 多枪管小点
+    v.muzzles.forEach(function (m, i) {
+      ctx.fillStyle = i === 0 ? "#ffd76a" : "#ffb46b";
+      ctx.beginPath(); ctx.arc(m.x, m.y, 3.2, 0, Math.PI * 2); ctx.fill();
+    });
+    // 枪口火光（画在当前枪口 v.muzzle：已含后坐缩进）
+    if (v.flash && v.flash.active) {
+      var a = Math.max(0, Math.min(1, v.flash.alpha));
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.65 * a; ctx.fillStyle = v.flash.color || "#ffd76a";
+      ctx.beginPath(); ctx.arc(v.muzzle.x, v.muzzle.y, 13 * (0.55 + 0.45 * a), 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.9 * a; ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(v.muzzle.x, v.muzzle.y, 5 * (0.55 + 0.45 * a), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // 子弹：子弹头位置 = 当前位置（出生时与枪口重合）
+    state.bullets.forEach(function (b) {
+      var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
+      var ux = b.vx / sp, uy = b.vy / sp;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = b.color; ctx.globalAlpha = 0.55; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(b.x - ux * 16, b.y - uy * 16); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.fillStyle = "#ffe9a8";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    // 最近一次未截取的出生点标记（红点：子弹头出生位置）
+    if (state.lastShot && !state.lastShot.shot.clamped) {
+      var s0 = state.lastShot.shot.bullets[0];
+      ctx.fillStyle = "#ff5b5b";
+      ctx.beginPath(); ctx.arc(s0.x, s0.y, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    // 左上角标题条
+    ctx.fillStyle = "rgba(13,17,23,0.72)"; ctx.fillRect(14, 14, 330, 30);
+    ctx.fillStyle = "#9fb3c8"; ctx.font = "13px ui-monospace, Consolas, monospace";
+    ctx.fillText("GM056 · combat.muzzle · " + v.weapon_name, 24, 34);
+  }
+
+  var lastTs = 0;
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    var v = sync.getView(heroId);
+    if (v.ok) drawScene(v, sync.getWeapon(v.weapon_id));
+    if (state.frame % 4 === 0) paintPanels();
+    requestAnimationFrame(loop);
+  }
+
+  // 首屏先瞄准默认鼠标点并画一帧
+  sync.setAim(heroId, { target: { x: state.mouse.x, y: state.mouse.y } });
+  paintPanels();
+  sync.drainEvents();
+  var v0 = sync.getView(heroId);
+  if (v0.ok) drawScene(v0, sync.getWeapon(v0.weapon_id));
+  requestAnimationFrame(loop);
+
+  // 验收探针接口
+  window.__gm056Demo = {
+    sync: sync,
+    state: state,
+    fireAt: fireAt,
+    selectWeapon: selectWeapon,
+    setFacing: setFacing,
+    setClamp: function (on) { state.clamp = !!on; clampChk.checked = !!on; },
+    getLastShot: function () { return state.lastShot; },
+    getReadout: function () { return readoutEl.textContent; }
+  };
+})();
+</script>
+</body>
+</html>

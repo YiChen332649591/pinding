@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GM008 标准包界面 · 场景（2D 空间与场景运行时）</title>
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121926; --panel-2: #172132; --line: #25324a;
+    --text: #e7edf7; --muted: #8da0bc; --accent: #62d6ff; --accent-2: #9d7bff;
+    --gold: #ffb35c; --green: #64e0a3; --danger: #ff7a8a; --violet: #b9a6ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 700px at 15% -10%, #18243a 0%, var(--bg) 55%);
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; padding: 24px;
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 5px; font-size: 24px; letter-spacing: .5px; }
+  .sub { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  code { background: #0d1522; border: 1px solid #23314a; border-radius: 5px; padding: 1px 5px; color: var(--accent); font-size: 11.5px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--accent); background: #101a2a; white-space: nowrap; }
+  .pill.violet { color: var(--violet); border-color: #3c3366; }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .panel h2 { margin: 0; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .main-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); gap: 14px; align-items: start; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+  .section-head span { font-size: 11px; color: var(--muted); }
+  .canvas-shell {
+    border: 1px solid #213049; border-radius: 12px; padding: 12px;
+    background:
+      radial-gradient(420px 240px at 20% 20%, rgba(98,214,255,.07), transparent 70%),
+      radial-gradient(420px 260px at 82% 84%, rgba(157,123,255,.08), transparent 70%),
+      #0c1523;
+  }
+  #scene-svg { display: block; width: 100%; height: auto; border-radius: 8px; cursor: crosshair; user-select: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .legend .item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1px solid #48628a; }
+  .sw.entity { border-radius: 50%; background: #315f78; border-color: #9fe7ff; }
+  .sw.spawn { transform: rotate(45deg) scale(.78); background: #23364f; border-color: #7fa9d8; }
+  .sw.portal { border-radius: 50%; background: transparent; border-color: var(--accent-2); border-width: 2px; }
+  .sw.zone { background: rgba(98,214,255,.14); border-color: rgba(98,214,255,.7); border-style: dashed; }
+  .sw.trigger { background: rgba(255,179,92,.16); border-color: var(--gold); border-style: dashed; }
+  .sw.interact { transform: rotate(45deg) scale(.78); background: rgba(100,224,163,.18); border-color: var(--green); }
+  .sw.blocked { background: repeating-linear-gradient(45deg, #263754 0 2px, #162236 2px 4px); border-color: #40577c; }
+  .sw.route { width: 16px; height: 0; border: 0; border-top: 2px dotted var(--violet); border-radius: 0; }
+  .formula-strip { margin-top: 10px; padding: 9px 10px; border-radius: 9px; background: #0e1726; border: 1px dashed #2a3e5d; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+  .formula-strip b { color: var(--accent); font-weight: 600; }
+  .control-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  select { background: #0e1726; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12px; flex: 1; min-width: 140px; }
+  button { background: #16243a; color: var(--text); border: 1px solid #355077; border-radius: 8px; padding: 7px 11px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .42; cursor: not-allowed; }
+  button.gold { border-color: #6c5624; color: var(--gold); }
+  button.green { border-color: #2b6650; color: var(--green); }
+  button.violet { border-color: #3c3366; color: var(--violet); }
+  button.ghost { border-color: #30425c; color: var(--muted); }
+  .sub-title { font-size: 11px; color: var(--muted); letter-spacing: .4px; margin: 12px 0 5px; display: flex; align-items: center; gap: 6px; }
+  .sub-title::after { content: ""; flex: 1; height: 1px; background: #213049; }
+  .entity-card { background: linear-gradient(180deg, #18243a, #111a2b); border: 1px solid #2f6588; border-radius: 12px; padding: 11px; }
+  .entity-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; background: linear-gradient(135deg, #2c4a7a, #315f78); color: #dff4ff; border: 1px solid #9fe7ff; }
+  .entity-name { font-weight: 700; font-size: 13.5px; line-height: 1.25; }
+  .entity-id { color: var(--muted); font-size: 10.5px; margin-top: 1px; }
+  .chip { margin-left: auto; font-size: 10px; border: 1px solid #2f6588; border-radius: 999px; padding: 1px 7px; color: var(--accent); white-space: nowrap; }
+  .entity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; }
+  .kv { background: #0e1726; border: 1px solid #213049; border-radius: 8px; padding: 6px 8px; }
+  .kv .k { color: var(--muted); font-size: 10px; }
+  .kv .v { font-weight: 600; margin-top: 1px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .area-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+  .area-chip { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid #2c405f; color: var(--muted); }
+  .area-chip.on { color: var(--accent); border-color: #2f6588; background: #101d2e; }
+  .quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .quick-grid button { text-align: left; padding: 6px 8px; font-size: 11.5px; line-height: 1.35; }
+  .quick-grid button b { display: block; font-weight: 600; font-size: 11.5px; }
+  .quick-grid button small { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .result-box { background: linear-gradient(180deg, #0f1c2d, #0c1523); border: 1px solid #29405f; border-radius: 12px; padding: 10px 12px; margin-top: 12px; }
+  .result-head { display: flex; align-items: center; gap: 8px; }
+  .result-kind { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 11px; border: 1px solid #2c405f; color: var(--muted); background: #101a2a; }
+  .result-kind.ok { color: var(--green); border-color: #2b6650; }
+  .result-kind.travel { color: var(--violet); border-color: #3c3366; }
+  .result-kind.warn { color: var(--gold); border-color: #6b4b22; }
+  .result-kind.bad { color: var(--danger); border-color: #6b2c35; }
+  .result-title { font-size: 13px; font-weight: 700; margin: 6px 0 2px; }
+  .result-detail { color: var(--muted); font-size: 11.5px; line-height: 1.65; word-break: break-word; }
+  .toast { min-height: 18px; margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+  .toast.ok { color: var(--green); }
+  .toast.bad { color: var(--danger); }
+  .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .log { display: flex; flex-direction: column; gap: 4px; max-height: 250px; overflow: auto; font-size: 11.5px; }
+  .log-line { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  .log-line b { color: var(--accent); font-weight: 500; font-size: 10.5px; min-width: 142px; flex: none; }
+  .log-line span { word-break: break-word; }
+  .log-line.good b { color: var(--green); }
+  .log-line.hot b { color: var(--gold); }
+  .log-line.violet b { color: var(--violet); }
+  .log-line.bad b { color: var(--danger); }
+  .log-empty { color: #5f7290; font-size: 11.5px; }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
+  .mini { background: #0f1724; border: 1px solid #213049; border-radius: 9px; padding: 7px 9px; }
+  .mini .k { color: var(--muted); font-size: 10.5px; }
+  .mini .v { font-size: 14px; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px 4px; border-bottom: 1px solid #1d2a40; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 10.5px; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { font-size: 10px; border-radius: 999px; padding: 0 6px; border: 1px solid #2c405f; color: var(--muted); white-space: nowrap; }
+  .tag.zone { color: var(--accent); border-color: #2f6588; }
+  .tag.trigger { color: var(--gold); border-color: #6b4b22; }
+  .tag.fired { color: var(--green); border-color: #2b6650; }
+  .hint-line { color: var(--muted); font-size: 11px; line-height: 1.65; margin-top: 8px; }
+  .reserved-strip { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: #0e1726; border: 1px dashed #2a3e5d; color: var(--muted); font-size: 11px; line-height: 1.65; }
+  .reserved-strip b { color: var(--violet); font-weight: 600; }
+  @media (max-width: 980px) {
+    body { padding: 14px; }
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    .topbar { flex-direction: column; }
+    .pills { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1>场景运行时台</h1>
+      <div class="sub">GM008 场景（2D 空间与场景运行时通用模板）· v2.0 标准包界面 · 场景定义 <code>scene.catalog</code> / 场景运行时 <code>scene.runtime</code> / 只读视图 <code>scene.view</code> · 只做 2D 矩形房 + 网格，寻路 / 视线 / 3D 预留</div>
+    </div>
+    <div class="pills">
+      <span class="pill">2D 矩形场景 + 网格</span>
+      <span class="pill violet">边界 / 障碍 / 区域 / 传送 / 交互</span>
+      <span class="pill">只读视图驱动渲染</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>2D 场景画布</h2>
+        <span id="scene-hint">点击可行走位置移动主角 · 点击障碍格会被阻挡</span>
+      </div>
+      <div class="canvas-shell">
+        <svg id="scene-svg" viewBox="0 0 512 320" width="512" height="320" role="img" aria-label="2D 场景画布"></svg>
+      </div>
+      <div class="legend">
+        <span class="item"><i class="sw entity"></i>实体</span>
+        <span class="item"><i class="sw spawn"></i>出生点</span>
+        <span class="item"><i class="sw portal"></i>传送门</span>
+        <span class="item"><i class="sw zone"></i>区域 zone</span>
+        <span class="item"><i class="sw trigger"></i>触发区 trigger</span>
+        <span class="item"><i class="sw interact"></i>交互点</span>
+        <span class="item"><i class="sw blocked"></i>障碍格</span>
+        <span class="item"><i class="sw route"></i>巡逻路线（数据）</span>
+      </div>
+      <div class="formula-strip" id="scene-info-strip"></div>
+    </section>
+
+    <aside class="panel">
+      <div class="section-head">
+        <h2>场景控制</h2>
+        <span>scene.runtime</span>
+      </div>
+      <div class="control-row">
+        <select id="scene-select" aria-label="选择场景"></select>
+        <button id="btn-load" class="violet">载入场景</button>
+        <button id="btn-reset" class="ghost">重置系统</button>
+      </div>
+      <div class="toast" id="toast">就绪</div>
+
+      <div class="sub-title">当前实体</div>
+      <div class="entity-card" id="entity-card"></div>
+
+      <div class="sub-title">快捷移动（点击画布也可指定坐标）</div>
+      <div class="quick-grid" id="quick-moves"></div>
+
+      <div class="sub-title">传送与交互</div>
+      <div class="control-row" style="margin-bottom:4px">
+        <button id="btn-portal" class="violet">使用最近传送门</button>
+        <button id="btn-interact" class="green">请求最近交互</button>
+      </div>
+      <div class="hint-line" id="action-hint"></div>
+
+      <div class="result-box" id="action-result">
+        <div class="result-head"><span class="result-kind">待操作</span><span class="muted" style="font-size:11px">最近一次 scene.runtime 返回</span></div>
+        <div class="result-title">点击画布或快捷按钮开始</div>
+        <div class="result-detail">场景只保存实体坐标与所属区域；生命 / 属性 / 技能 / 战斗规则仍走 GM004～GM007。</div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="bottom-grid">
+    <section class="panel">
+      <div class="section-head">
+        <h2>事件流</h2>
+        <span><span id="event-count">0</span> 条 · 最新在上</span>
+      </div>
+      <div class="log" id="event-log"><div class="log-empty">暂无事件</div></div>
+      <div class="hint-line">事件来自 <code>subscribe</code> 回调：scene_created / scene_loaded / scene_reset / entity_added / entity_removed / entity_moved / movement_blocked / area_entered / area_exited / trigger_fired / portal_used / interact_requested。</div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>只读视图 · scene.view</h2>
+        <span>get_view_state() 深拷贝快照</span>
+      </div>
+      <div class="mini-grid" id="view-summary"></div>
+      <table aria-label="场景对象表">
+        <thead><tr><th>对象</th><th>类型</th><th>位置 / 范围</th><th>状态</th></tr></thead>
+        <tbody id="objects-table"></tbody>
+      </table>
+      <div class="hint-line" id="routes-line"></div>
+      <div class="reserved-strip" id="reserved-line"></div>
+    </section>
+  </div>
+</div>
+
+<script src="gm008_scene_core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Core = window.GM008Core;
+  if (!Core) { document.body.innerHTML = "<p style='padding:24px'>未找到 gm008_scene_core.js，请确认同目录脚本存在。</p>"; return; }
+
+  var system = Core.createSceneSystem();
+  var bootEvents = system.drainEvents();
+  var state = { logs: [], lastAction: null, toast: "" };
+
+  var QUICK_MOVES = {
+    dungeon_corridor: [
+      { label: "起点", sub: "(64, 160)", x: 64, y: 160 },
+      { label: "中央枢纽", sub: "(200, 150)", x: 200, y: 150 },
+      { label: "线索旁 · 交互", sub: "(400, 112)", x: 400, y: 112 },
+      { label: "传送门旁 · 传送", sub: "(472, 112)", x: 472, y: 112 },
+      { label: "进入触发区", sub: "(360, 70)", x: 360, y: 70 },
+      { label: "撞障碍格（应阻挡）", sub: "(245, 210)", x: 245, y: 210 }
+    ],
+    branch_room: [
+      { label: "入口出生点", sub: "(48, 48)", x: 48, y: 48 },
+      { label: "角落出生点", sub: "(48, 256)", x: 48, y: 256 },
+      { label: "返回传送门旁", sub: "(48, 112)", x: 48, y: 112 },
+      { label: "钥匙旁 · 交互", sub: "(160, 96)", x: 160, y: 96 },
+      { label: "宝物旁 · 交互", sub: "(208, 96)", x: 208, y: 96 },
+      { label: "撞障碍格（应阻挡）", sub: "(175, 210)", x: 175, y: 210 }
+    ]
+  };
+
+  var LOG_CLASS = {
+    scene_created: "good", scene_loaded: "violet", scene_reset: "hot",
+    entity_added: "good", entity_removed: "bad", entity_moved: "", movement_blocked: "bad",
+    area_entered: "", area_exited: "", trigger_fired: "hot", portal_used: "violet", interact_requested: "good"
+  };
+
+  function esc(v) {
+    return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function fmt(v) { return String(Math.round(Number(v) * 100) / 100); }
+
+  function describeEvent(ev) {
+    var p = ev.payload || {};
+    switch (ev.type) {
+      case "scene_created": return "系统 " + p.system_id + " 创建，初始场景 " + p.start_scene;
+      case "scene_loaded": return "载入 " + p.scene_id + (p.previous_scene_id ? "（来自 " + p.previous_scene_id + "）" : "") + (p.spawn_id ? " · 出生点 " + p.spawn_id : "");
+      case "scene_reset": return "系统重置回起始场景";
+      case "entity_added": return p.entity_id + "「" + p.name + "」出现于 (" + fmt(p.x) + ", " + fmt(p.y) + ")";
+      case "entity_removed": return p.entity_id + " 从场景移除";
+      case "entity_moved": return p.entity_id + " (" + fmt(p.from.x) + ", " + fmt(p.from.y) + ") → (" + fmt(p.to.x) + ", " + fmt(p.to.y) + ")";
+      case "movement_blocked": return p.entity_id + " 去往 (" + fmt(p.to.x) + ", " + fmt(p.to.y) + ") 被阻挡：" + p.reason;
+      case "area_entered": return p.entity_id + " 进入 " + p.kind + " 区域 " + p.area_id;
+      case "area_exited": return p.entity_id + " 离开区域 " + p.area_id;
+      case "trigger_fired": return p.entity_id + " 触发 " + p.area_id + (p.once ? "（once，本次仅触发一次）" : "（可重复触发）");
+      case "portal_used": return (p.entity_id || "无实体") + " 使用传送门 " + p.portal_id + "：" + p.from_scene + " → " + p.to_scene + " / " + p.spawn_id;
+      case "interact_requested": return p.entity_id + " 请求交互 " + p.interactable_id + "（" + p.kind + "）";
+      default: return JSON.stringify(p);
+    }
+  }
+  function logEvent(ev) {
+    state.logs.unshift({ type: ev.type, text: describeEvent(ev) });
+    if (state.logs.length > 80) state.logs.length = 80;
+  }
+  system.subscribe(function (ev) { logEvent(ev); });
+
+  // 初始化：重置已由 create 发出的日志，注册默认主角（走核心 registerEntity）
+  state.logs = [];
+  var reg = system.registerEntity("hero", { name: "主角", tags: ["player"] });
+  if (!reg.ok) state.toast = "初始主角注册失败：" + reg.reason;
+
+  var svg = document.getElementById("scene-svg");
+
+  function renderSvg(view, selectedId) {
+    svg.setAttribute("viewBox", "0 0 " + view.width_px + " " + view.height_px);
+    svg.setAttribute("width", view.width_px);
+    svg.setAttribute("height", view.height_px);
+    var w = view.width_px, h = view.height_px, ts = view.tile_size;
+    var out = [];
+    out.push('<defs>');
+    out.push('<pattern id="g008-blocked" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#1b2940"/><path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke="#3d5578" stroke-width="1.2"/></pattern>');
+    out.push('<radialGradient id="g008-entity" cx="35%" cy="28%" r="80%"><stop offset="0%" stop-color="#9fe7ff"/><stop offset="100%" stop-color="#26719a"/></radialGradient>');
+    out.push('</defs>');
+    out.push('<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="#0b1422" stroke="#2d405e" stroke-width="1"/>');
+    // 地板网格
+    out.push('<g stroke="rgba(255,255,255,0.055)" stroke-width="1">');
+    for (var gx = 1; gx < view.width; gx++) out.push('<line x1="' + (gx * ts) + '" y1="0" x2="' + (gx * ts) + '" y2="' + h + '"/>');
+    for (var gy = 1; gy < view.height; gy++) out.push('<line x1="0" y1="' + (gy * ts) + '" x2="' + w + '" y2="' + (gy * ts) + '"/>');
+    out.push('</g>');
+    // 障碍格
+    view.blocked_tiles.forEach(function (bt) {
+      var bx = bt[0] * ts, by = bt[1] * ts;
+      out.push('<rect x="' + bx + '" y="' + by + '" width="' + ts + '" height="' + ts + '" fill="url(#g008-blocked)" stroke="#48628a" stroke-width="1"/>');
+      out.push('<path d="M' + (bx + 7) + ' ' + (by + 7) + ' L' + (bx + ts - 7) + ' ' + (by + ts - 7) + ' M' + (bx + ts - 7) + ' ' + (by + 7) + ' L' + (bx + 7) + ' ' + (by + ts - 7) + '" stroke="#6f8fb8" stroke-width="1.4" opacity=".7"/>');
+    });
+    // 区域（zone / trigger）
+    view.areas.forEach(function (a) {
+      var isTrig = a.kind === "trigger";
+      var fill = isTrig ? (a.fired ? "rgba(100,224,163,0.08)" : "rgba(255,179,92,0.10)") : "rgba(98,214,255,0.07)";
+      var stroke = isTrig ? (a.fired ? "#64e0a3" : "#ffb35c") : "rgba(98,214,255,0.65)";
+      out.push('<rect x="' + a.x + '" y="' + a.y + '" width="' + a.width + '" height="' + a.height + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.2" stroke-dasharray="6 4" rx="3"/>');
+      var tag = isTrig ? ("trigger" + (a.once ? "·once" : "") + (a.fired ? " ✓已触发" : " ○未触发")) : "zone";
+      // zone 标签放区域左下角、trigger 标签放区域左上角，避免两个嵌套区域标签重叠
+      var areaLabelY = isTrig ? (a.y + 13) : (a.y + a.height - 5);
+      out.push('<text x="' + (a.x + 5) + '" y="' + areaLabelY + '" fill="' + stroke + '" font-size="9.5" font-family="Microsoft YaHei, sans-serif" style="paint-order:stroke" stroke="#0c1523" stroke-width="2.5">' + esc(a.name) + ' · ' + esc(tag) + '</text>');
+    });
+    // 巡逻路线（静态数据展示）
+    view.patrol_routes.forEach(function (r) {
+      var pts = r.points.map(function (p) { return p[0] + "," + p[1]; }).join(" ");
+      out.push('<polyline points="' + pts + '" fill="none" stroke="#b9a6ff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round" opacity=".85"/>');
+      r.points.forEach(function (p) { out.push('<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.2" fill="#0c1523" stroke="#b9a6ff" stroke-width="1.4"/>'); });
+      // 巡逻路线名称放右下只读视图的「巡逻路线」行，画布只画虚线轨迹，避免与出生点/交互点标签重叠
+    });
+    // 出生点
+    view.spawn_points.forEach(function (sp) {
+      out.push('<path d="M' + sp.x + ' ' + (sp.y - 7) + ' L' + (sp.x + 7) + ' ' + sp.y + ' L' + sp.x + ' ' + (sp.y + 7) + ' L' + (sp.x - 7) + ' ' + sp.y + ' Z" fill="#12243a" stroke="#8db6e4" stroke-width="1.2"/>');
+      out.push('<circle cx="' + sp.x + '" cy="' + sp.y + '" r="2" fill="#b9dcff"/>');
+      var spRight = sp.x > w * 0.55;
+      var spAnchor = spRight ? "end" : "start";
+      var spLabelX = spRight ? (sp.x - 9) : (sp.x + 9);
+      out.push('<text x="' + spLabelX + '" y="' + (sp.y - 12) + '" text-anchor="' + spAnchor + '" fill="#9fc4ef" font-size="9" font-family="Microsoft YaHei, sans-serif" style="paint-order:stroke" stroke="#0c1523" stroke-width="2.5">出生·' + esc(sp.name) + '</text>');
+    });
+    // 传送门
+    view.portals.forEach(function (p) {
+      var targetName = p.target_scene === "branch_room" ? "分支房间" : "地牢走廊";
+      out.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="' + p.radius + '" fill="rgba(157,123,255,.10)" stroke="#b9a6ff" stroke-width="1.6" stroke-dasharray="5 3"/>');
+      out.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="8" fill="#1a1a3a" stroke="#d4c7ff" stroke-width="1.6"/>');
+      out.push('<circle cx="' + p.x + '" cy="' + p.y + '" r="2.2" fill="#d4c7ff"/>');
+      out.push('<text x="' + p.x + '" y="' + (p.y + p.radius + 22) + '" text-anchor="middle" fill="#d4c7ff" font-size="9.5" font-family="Microsoft YaHei, sans-serif" style="paint-order:stroke" stroke="#0c1523" stroke-width="2.5">→ ' + esc(targetName) + '<title>' + esc(p.name) + ' → ' + esc(targetName) + '（' + esc(p.target_scene) + ' / ' + esc(p.target_spawn) + '）</title></text>');
+    });
+    // 交互点
+    view.interactables.forEach(function (it) {
+      out.push('<g transform="translate(' + it.x + ',' + it.y + ')"><rect x="-7" y="-7" width="14" height="14" rx="2" transform="rotate(45)" fill="rgba(100,224,163,.18)" stroke="#64e0a3" stroke-width="1.4"/><circle r="2" fill="#b9ffdc"/></g>');
+      var itLabelY = (it.y - 13 < 12) ? (it.y + 20) : (it.y - 13);
+      out.push('<text x="' + it.x + '" y="' + itLabelY + '" text-anchor="middle" fill="#8ff0c2" font-size="9" font-family="Microsoft YaHei, sans-serif" style="paint-order:stroke" stroke="#0c1523" stroke-width="2.5">' + esc(it.name) + '<title>' + esc(it.name) + ' · kind=' + esc(it.kind) + ' · r=' + fmt(it.radius) + '</title></text>');
+    });
+    // 实体（逻辑坐标 token）
+    view.entities.forEach(function (e) {
+      var sel = e.id === selectedId;
+      out.push('<g class="entity-token" data-entity-id="' + esc(e.id) + '">');
+      if (sel) out.push('<circle cx="' + e.x + '" cy="' + e.y + '" r="17" fill="none" stroke="#62d6ff" stroke-width="1.3" stroke-dasharray="3 3" opacity=".9"/>');
+      out.push('<circle cx="' + e.x + '" cy="' + e.y + '" r="11" fill="url(#g008-entity)" stroke="#d6f5ff" stroke-width="1.8"/>');
+      out.push('<text x="' + e.x + '" y="' + (e.y + 4) + '" text-anchor="middle" fill="#061a28" font-size="11" font-weight="700" font-family="Microsoft YaHei, sans-serif">主</text>');
+      out.push('<text x="' + e.x + '" y="' + (e.y + 29) + '" text-anchor="middle" fill="#e7edf7" font-size="10.5" font-weight="600" font-family="Microsoft YaHei, sans-serif" style="paint-order:stroke" stroke="#0c1523" stroke-width="3.5">' + esc(e.name) + ' (' + fmt(e.x) + ',' + fmt(e.y) + ')</text>');
+      out.push('</g>');
+    });
+    // 场景边框（盖住越界绘制观感）
+    out.push('<rect x="0.5" y="0.5" width="' + (w - 1) + '" height="' + (h - 1) + '" fill="none" stroke="#3a5378" stroke-width="1" rx="2"/>');
+    svg.innerHTML = out.join("");
+  }
+
+  function renderLog() {
+    var box = document.getElementById("event-log");
+    document.getElementById("event-count").textContent = String(state.logs.length);
+    if (!state.logs.length) { box.innerHTML = '<div class="log-empty">暂无事件</div>'; return; }
+    box.innerHTML = state.logs.map(function (l) {
+      return '<div class="log-line ' + (LOG_CLASS[l.type] || "") + '"><b>' + esc(l.type) + '</b><span>' + esc(l.text) + '</span></div>';
+    }).join("");
+  }
+
+  function renderSummary(view) {
+    var sel = document.getElementById("scene-select");
+    if (sel.value !== view.scene_id) sel.value = view.scene_id;
+    document.getElementById("scene-info-strip").innerHTML =
+      '当前场景 <b>' + esc(view.scene_name) + '</b>（<code>' + esc(view.scene_id) + '</code>）· 尺寸 <b>' + view.width + ' × ' + view.height + '</b> 格 / <b>' + view.width_px + ' × ' + view.height_px + '</b> px · 每格 <b>' + view.tile_size + '</b> px · 障碍格 <b>' + view.blocked_tiles.length + '</b> 个 · 坐标原点左上，x 向右 / y 向下；场景外自动阻挡。';
+  }
+
+  function renderObjects(view) {
+    var rows = [];
+    view.spawn_points.forEach(function (s) {
+      rows.push('<tr><td>' + esc(s.name) + ' <span class="muted">' + esc(s.id) + '</span></td><td><span class="tag">出生点</span></td><td>(' + fmt(s.x) + ', ' + fmt(s.y) + ')</td><td>格 (' + s.tx + ', ' + s.ty + ')</td></tr>');
+    });
+    view.portals.forEach(function (p) {
+      rows.push('<tr><td>' + esc(p.name) + ' <span class="muted">' + esc(p.id) + '</span></td><td><span class="tag">传送门</span></td><td>(' + fmt(p.x) + ', ' + fmt(p.y) + ') · r=' + fmt(p.radius) + '</td><td>→ ' + esc(p.target_scene) + ' / ' + esc(p.target_spawn) + '</td></tr>');
+    });
+    view.interactables.forEach(function (it) {
+      rows.push('<tr><td>' + esc(it.name) + ' <span class="muted">' + esc(it.id) + '</span></td><td><span class="tag">交互点</span></td><td>(' + fmt(it.x) + ', ' + fmt(it.y) + ') · r=' + fmt(it.radius) + '</td><td>kind=' + esc(it.kind) + '</td></tr>');
+    });
+    view.areas.forEach(function (a) {
+      var st = a.kind === "zone" ? "常驻区域" : (a.fired ? "已触发" : "未触发") + (a.once ? " · once" : " · 可重复");
+      var cls = a.kind === "zone" ? "zone" : (a.fired ? "fired" : "trigger");
+      rows.push('<tr><td>' + esc(a.name) + ' <span class="muted">' + esc(a.id) + '</span></td><td><span class="tag ' + cls + '">' + esc(a.kind) + '</span></td><td>[' + fmt(a.x) + ', ' + fmt(a.x + a.width) + ') × [' + fmt(a.y) + ', ' + fmt(a.y + a.height) + ')</td><td>' + st + '</td></tr>');
+    });
+    document.getElementById("objects-table").innerHTML = rows.join("");
+    document.getElementById("routes-line").textContent = "巡逻路线（只存数据，不驱动 AI）：" + (view.patrol_routes.length
+      ? view.patrol_routes.map(function (r) { return r.name + "（" + r.id + "，点 " + r.points.length + " 个，" + (r.loop ? "循环" : "不循环") + "）"; }).join("；")
+      : "无");
+    document.getElementById("reserved-line").innerHTML = '预留 / 不做：<b>findPath</b>（' + esc(view.reserved.pathfinding) + '）· <b>checkLineOfSight</b>（' + esc(view.reserved.line_of_sight) + '）· <b>third_dimension</b>（' + esc(view.reserved.third_dimension) + '）· 渲染 / 镜头 / 物理 / 动画不在本模块。';
+  }
+
+  function renderEntity(view) {
+    var hero = view.entities.filter(function (e) { return e.id === "hero"; })[0];
+    var card = document.getElementById("entity-card");
+    if (!hero) {
+      card.innerHTML = '<div class="muted">当前场景没有实体。点击「重置系统」可回到起始场景并重新注册主角。</div>';
+      return;
+    }
+    var allAreas = view.areas.map(function (a) { return a.id; });
+    var chips = allAreas.length ? allAreas.map(function (id) {
+      var on = hero.areas.indexOf(id) >= 0;
+      return '<span class="area-chip' + (on ? ' on' : '') + '">' + (on ? '● ' : '○ ') + esc(id) + '</span>';
+    }).join("") : '<span class="muted" style="font-size:11px">当前场景没有区域</span>';
+    card.innerHTML =
+      '<div class="entity-head"><div class="avatar">主</div><div><div class="entity-name">' + esc(hero.name) + '</div><div class="entity-id">' + esc(hero.id) + ' · 实体坐标由 scene.runtime 保存</div></div><span class="chip">已选中</span></div>' +
+      '<div class="entity-grid">' +
+        '<div class="kv"><div class="k">坐标 x, y (px)</div><div class="v">(' + fmt(hero.x) + ', ' + fmt(hero.y) + ')</div></div>' +
+        '<div class="kv"><div class="k">所在格 tx, ty</div><div class="v">(' + hero.tx + ', ' + hero.ty + ')</div></div>' +
+      '</div>' +
+      '<div class="area-chips">' + chips + '</div>';
+  }
+
+  function renderQuickMoves(view) {
+    var list = QUICK_MOVES[view.scene_id] || [];
+    var box = document.getElementById("quick-moves");
+    box.innerHTML = list.map(function (q) {
+      return '<button type="button" data-quick-x="' + q.x + '" data-quick-y="' + q.y + '"><b>' + esc(q.label) + '</b><small>' + esc(q.sub) + '</small></button>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("button"), function (btn) {
+      btn.addEventListener("click", function () {
+        moveSelectedTo(Number(btn.getAttribute("data-quick-x")), Number(btn.getAttribute("data-quick-y")));
+      });
+    });
+  }
+
+  function renderControls(view) {
+    var hero = system.getEntity("hero");
+    var portal = hero ? system.findNearbyPortal("hero") : null;
+    var inter = hero ? system.findNearbyInteractable("hero") : null;
+    var btnPortal = document.getElementById("btn-portal");
+    var btnInter = document.getElementById("btn-interact");
+    btnPortal.disabled = !portal;
+    btnInter.disabled = !inter;
+    document.getElementById("action-hint").innerHTML = hero
+      ? ("最近传送门：" + (portal ? '<code>' + esc(portal.id) + '</code>（距离 ' + fmt(portal.distance) + ' ≤ 半径 ' + fmt(portal.radius) + '）' : '范围内没有') +
+         "；最近交互点：" + (inter ? '<code>' + esc(inter.id) + '</code>（距离 ' + fmt(inter.distance) + ' ≤ 半径 ' + fmt(inter.radius) + '）' : '范围内没有'))
+      : "当前场景没有实体（用「重置系统」恢复主角）";
+  }
+
+  function renderResult() {
+    var box = document.getElementById("action-result");
+    var a = state.lastAction;
+    if (!a) return;
+    box.innerHTML =
+      '<div class="result-head"><span class="result-kind ' + esc(a.cls) + '">' + esc(a.kind) + '</span><span class="muted" style="font-size:11px">最近一次 scene.runtime 返回</span></div>' +
+      '<div class="result-title">' + esc(a.title) + '</div>' +
+      '<div class="result-detail">' + a.detail + '</div>';
+  }
+
+  function renderToast() {
+    var el = document.getElementById("toast");
+    var t = state.toast || "";
+    el.textContent = t;
+    el.className = "toast" + (t.indexOf("阻挡") >= 0 || t.indexOf("失败") >= 0 || t.indexOf("超出") >= 0 ? " bad" : (t.indexOf("已") >= 0 || t.indexOf("完成") >= 0 ? " ok" : ""));
+  }
+
+  function render() {
+    var view = system.getViewState();
+    renderSvg(view, "hero");
+    renderSummary(view);
+    renderObjects(view);
+    renderEntity(view);
+    renderQuickMoves(view);
+    renderControls(view);
+    renderResult();
+    renderLog();
+    renderToast();
+    // 同步六格只读视图摘要
+    document.getElementById("view-summary").innerHTML =
+      '<div class="mini"><div class="k">scene_id</div><div class="v" style="font-size:12px">' + esc(view.scene_id) + '</div></div>' +
+      '<div class="mini"><div class="k">网格 / px</div><div class="v" style="font-size:12px">' + view.width + '×' + view.height + ' / ' + view.width_px + '×' + view.height_px + '</div></div>' +
+      '<div class="mini"><div class="k">tick / 实体</div><div class="v">' + fmt(view.tick) + ' / ' + view.entities.length + '</div></div>';
+  }
+
+  function afterAction() {
+    // 事件已经过 subscribe 写入日志，这里清空内部队列避免堆积
+    system.drainEvents();
+    render();
+  }
+
+  function moveSelectedTo(x, y) {
+    var res = system.moveEntity("hero", x, y);
+    if (res.ok) {
+      state.toast = "已移动：主角 → (" + fmt(res.entity.x) + ", " + fmt(res.entity.y) + ")";
+      var extra = [];
+      if (res.exited_areas.length) extra.push("离开 " + res.exited_areas.join(" / "));
+      if (res.entered_areas.length) extra.push("进入 " + res.entered_areas.join(" / "));
+      state.lastAction = {
+        kind: "移动", cls: "ok", title: "主角移动到 (" + fmt(res.entity.x) + ", " + fmt(res.entity.y) + ")",
+        detail: "所在格 (" + res.entity.tx + ", " + res.entity.ty + ")，所属区域：" + (res.entity.areas.length ? res.entity.areas.join(" / ") : "无") + (extra.length ? " · " + extra.join("；") : "") + "。"
+      };
+    } else {
+      state.toast = "移动被阻挡：" + res.reason;
+      state.lastAction = {
+        kind: "阻挡", cls: "bad", title: "目标 (" + fmt(x) + ", " + fmt(y) + ") 不可行走",
+        detail: "moveEntity 返回 <code>ok=false / reason=" + esc(res.reason) + "</code>，实体位置保持不变，已发 <code>movement_blocked</code> 事件。"
+      };
+    }
+    afterAction();
+    return res;
+  }
+
+  function useNearestPortal() {
+    var portal = system.findNearbyPortal("hero");
+    var res;
+    if (!portal) {
+      res = { ok: false, reason: "no_portal_in_range" };
+      state.toast = "范围内没有传送门";
+      state.lastAction = { kind: "失败", cls: "bad", title: "范围内没有可用传送门", detail: "先用快捷按钮走到传送门旁（距离需 ≤ 半径）。" };
+    } else {
+      res = system.usePortal(portal.id, "hero");
+      if (res.ok) {
+        state.toast = "已传送：" + res.from_scene + " → " + res.to_scene;
+        state.lastAction = {
+          kind: "传送", cls: "travel", title: "使用传送门 " + res.portal_id + "：" + res.from_scene + " → " + res.to_scene,
+          detail: "目标出生点 <code>" + esc(res.spawn_id) + "</code>，主角已放置到 (" + fmt(res.x) + ", " + fmt(res.y) + ")，实体标签保留：" + (res.entity ? esc(res.entity.name) + " / " + esc(res.entity.tags.join(",")) : "无") + "。"
+        };
+      } else {
+        state.toast = "传送失败：" + res.reason;
+        state.lastAction = { kind: "失败", cls: "bad", title: "usePortal 未通过校验", detail: "<code>reason=" + esc(res.reason) + "</code>" };
+      }
+    }
+    afterAction();
+    return res;
+  }
+
+  function interactNearest() {
+    var it = system.findNearbyInteractable("hero");
+    var res;
+    if (!it) {
+      res = { ok: false, reason: "no_interactable_in_range" };
+      state.toast = "范围内没有交互点";
+      state.lastAction = { kind: "失败", cls: "bad", title: "范围内没有交互点", detail: "先走到线索 / 钥匙 / 宝物 / 商人线索旁（距离需 ≤ 半径）。" };
+    } else {
+      res = system.requestInteract("hero", it.id);
+      if (res.ok) {
+        state.toast = "已发交互请求：" + it.id;
+        state.lastAction = {
+          kind: "交互", cls: "ok", title: "请求交互 " + it.id + "（" + it.kind + "）",
+          detail: "距离 " + fmt(res.distance) + " ≤ 半径 " + fmt(it.radius) + "；核心只发 <code>interact_requested</code> 事件，拾取 / 开门 / 对话等业务由外部监听处理。"
+        };
+      } else {
+        state.toast = "交互失败：" + res.reason;
+        state.lastAction = { kind: "失败", cls: "bad", title: "requestInteract 未通过校验", detail: "<code>reason=" + esc(res.reason) + "</code>" };
+      }
+    }
+    afterAction();
+    return res;
+  }
+
+  function loadSceneFromUi() {
+    var id = document.getElementById("scene-select").value;
+    var s = system.getSceneSummary(id);
+    var targetSpawn = null;
+    var def = system.getSceneDef(id);
+    if (def && def.spawn_points.length) targetSpawn = def.spawn_points[0];
+    var res = system.loadScene(id, targetSpawn ? { spawn_id: targetSpawn.id } : {});
+    if (res.ok) {
+      // 演示壳重新投放主角（核心 loadScene 本身清空实体）
+      if (targetSpawn) system.registerEntity("hero", { name: "主角", tags: ["player"], x: targetSpawn.x, y: targetSpawn.y });
+      state.toast = "已载入场景：" + id;
+      state.lastAction = {
+        kind: "载入", cls: "travel", title: "载入场景 " + res.scene_id + "（出生点 " + (res.spawn_id || "默认") + "）",
+        detail: "核心 <code>loadScene</code> 先清空当前场景全部实体并发 <code>scene_loaded</code>；演示壳随后把主角重新注册到该场景的出生点。previous_scene_id=" + esc(res.previous_scene_id || "null") + "。"
+      };
+    } else {
+      state.toast = "载入失败：" + res.reason;
+      state.lastAction = { kind: "失败", cls: "bad", title: "loadScene 未通过校验", detail: "<code>reason=" + esc(res.reason) + "</code>" };
+    }
+    afterAction();
+    return res;
+  }
+
+  function resetSystem() {
+    var view = system.reset();
+    var res = system.registerEntity("hero", { name: "主角", tags: ["player"] });
+    state.toast = "已重置系统：回到 " + view.scene_id;
+    state.lastAction = {
+      kind: "重置", cls: "ok", title: "系统已重置回起始场景 " + view.scene_id,
+      detail: "tick=0、实体与已触发记录清空（发 <code>scene_reset</code> + <code>scene_loaded</code>），演示壳重新注册主角：" + (res.ok ? "成功" : "失败 " + res.reason) + "。"
+    };
+    afterAction();
+    return view;
+  }
+
+  // 初始化下拉选项
+  var sel = document.getElementById("scene-select");
+  sel.innerHTML = system.listScenes().map(function (s) {
+    return '<option value="' + esc(s.id) + '">' + esc(s.name) + '（' + esc(s.id) + '）</option>';
+  }).join("");
+
+  document.getElementById("btn-load").addEventListener("click", loadSceneFromUi);
+  document.getElementById("btn-reset").addEventListener("click", resetSystem);
+  document.getElementById("btn-portal").addEventListener("click", useNearestPortal);
+  document.getElementById("btn-interact").addEventListener("click", interactNearest);
+
+  svg.addEventListener("click", function (ev) {
+    var view = system.getViewState();
+    var rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var x = (ev.clientX - rect.left) / rect.width * view.width_px;
+    var y = (ev.clientY - rect.top) / rect.height * view.height_px;
+    if (x < 0 || y < 0 || x >= view.width_px || y >= view.height_px) return;
+    moveSelectedTo(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+  });
+
+  window.__GM008Demo = {
+    system: system,
+    moveSelectedTo: moveSelectedTo,
+    useNearestPortal: useNearestPortal,
+    interactNearest: interactNearest,
+    loadScene: loadSceneFromUi,
+    resetSystem: resetSystem,
+    render: render,
+    getState: function () {
+      return {
+        scene_id: system.active_scene_id,
+        entity: system.getEntity("hero"),
+        last_action: state.lastAction,
+        toast: state.toast,
+        logs: state.logs.slice(0, 12),
+        view: system.getViewState(),
+        boot_event_types: bootEvents.map(function (e) { return e.type; })
+      };
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

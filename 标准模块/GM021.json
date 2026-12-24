@@ -1,0 +1,353 @@
+{
+  "schema": "gameplug.generic_module/1.0",
+  "id": "generic:actor-action",
+  "code": "GM021",
+  "name": "GM021 角色动作状态机",
+  "category": "底座",
+  "role": "底座",
+  "tags": [
+    "玩家角色",
+    "怪物",
+    "核心底座"
+  ],
+  "version": "0.1.0",
+  "status": "verified",
+  "provides": [
+    "actor.action",
+    "actor.action.view"
+  ],
+  "requires": [],
+  "summary": "角色动作状态机通用模板（P0，纯数据内核）：登记 ActionSetDef（8 个必选态 idle / walk / run / jump / attack / hit / knockdown / dead + 6 个可选态 getup / cast / guard / dodge / fall / land）与 ActionDef（类别 / 循环模式 / 帧数或不等长帧 / fps / 优先级 0–1000 / interruptible / windows / frame_events / next_state / airborne / can_move / can_turn / move_speed_scale），用 bind_actor 绑定角色实例；request_action 走「actor → options → target → dead 拒绝 → 同状态 no-op/restart → 霸体挡 reaction → force → 取消窗口 → 优先级 / interruptible / reaction → 锁定并输入缓冲（默认 0.15s、1 条）」评估，支持 force_state / clear_buffer / set_facing / set_paused / reset_actor；tick(dt) 确定性推进 loop / once_return / once_hold、帧边界与 window_entered / window_exited、10 类事件（state_changed / action_started / action_finished / frame_changed / frame_event / window_entered / window_exited / action_buffered / action_rejected / action_buffer_expired）；默认 14 态模板 arpg_hero_default 含 attack startup / hitbox / active / recovery 与 frame 3 attack_swing、dodge invuln + cancel、getup invuln、cast super_armor、knockdown getup 窗口；输出只读 ActionSnapshot（gameplug.actor_action_view/1.0）与诊断摘要；21 个失败码、运行期失败零副作用；Python / JS 双核同口径，附原生 Canvas 演示页。不移动角色 / 不做重力与跳跃位移 / 不做碰撞 / 寻路 / 命中判定 / 伤害结算 / 动画帧渲染 / 输入监听 / 持久化 / 联机 / 3D / 骨骼；简单三间地牢可不用 GM021。",
+  "when_to_use": [
+    "2D / 2.5D ARPG 或 MMO 体量需要玩家角色与怪物共用一套逻辑动作状态机，而不是只靠回合制播放攻击动画",
+    "需要把 idle / walk / run / jump / attack / hit / knockdown / dead 与可选 dodge / cast / guard / getup / fall / land 统一为可登记动作集，并允许不同角色用不同动作集或同集不同优先级的动作",
+    "需要动作帧窗口：攻击 startup / hitbox / active / recovery、闪避 invuln 与取消窗口 cancel_into、起身无敌帧、施法 super_armor，并在指定帧发 frame_event（attack_swing 等）给 GM018 / GM022 / 音效 / 镜头",
+    "需要优先级与打断规则：受击 / 倒地 / 死亡高优先级、不可打断窗口、old action 被取消时发 action_finished(cancelled)、dead 终态只能 reset_actor 复活",
+    "需要输入缓冲：攻击 / 受击期间按闪避或移动被锁时先存 1 条缓冲（默认 0.15s），可恢复时自动重试消费，过期发 action_buffer_expired",
+    "需要宿主/战斗/表现模块查询只读快照：can_move / can_turn / move_speed_scale / invulnerable / super_armor / active_windows / cancel_targets / buffer / facing，而不让 GM021 直接改坐标或扣血",
+    "需要 Python 后端与 JS 前端同口径：同一动作集、请求序列与 dt 序列得到一致快照与事件流（容差 1e-9），并能 file:/ 打开 Canvas 演示页真实操作验收"
+  ],
+  "when_not_to_use": [
+    "实际坐标移动 / 重力 / 跳跃位移曲线 / 碰撞 / 寻路：归宿主 / GM008 场景 / 物理层；GM021 只输出 can_move / can_turn / move_speed_scale，不修改角色坐标",
+    "攻击命中判定 / 弹道 / 多段去重 / 受击框：归 GM022 攻击判定；GM021 只提供 hitbox / active 窗口、frame_event 与快照给 GM022 判定",
+    "伤害结算 / HP / 暴击闪避护盾 / 击退数值：归 GM007 / GM004 / GM005；GM021 不扣血、不读属性、不算伤害",
+    "动画贴图加载 / 帧绘制 / 受击闪白 / DrawItem / 角色美术素材绑定：归 GM018 角色美术表现与宿主绘制层；GM021 通过 state_changed / 快照映射给 GM018",
+    "技能冷却 / 资源 / 施法阶段 / 技能效果：归 GM006 / GM013；GM021 的 cast 只是霸体动作模板",
+    "AI 巡逻 / 警戒 / 追击 / 脱战 / 选目标：归 GM005 / GM020 怪物感知与行为；GM021 只接收宿主或 AI 的 request_action",
+    "回合制或极简三间地牢（如《三间地牢》v0.1.0）：可完全不接 GM021，继续用 GM005 自带 idle/patrol/chase/attack/stunned/dead",
+    "输入监听 / 物理引擎 / 存档 / 设置 / 面板 / 音频 / 联机 / 3D / 骨骼动画：归宿主或对应模块；P1 动作倍速 speed / 系统级暂停 / 多缓冲队列 / 过渡混合当前未提供"
+  ],
+  "contract": {
+    "interface": "actor.action / actor.action.view 由 GM021 提供，requires=[]；核心不依赖 GM001–GM018；宿主负责输入 / AI 决策、按快照移动、每帧调用 tick / drain_events，GM022 读 hitbox / active 窗口与 frame_event，GM007 读 invulnerable / super_armor，GM018 读 state_changed / 快照切动作片段",
+    "interface_fields_ref": "game-registry/interfaces.json IF-059、IF-060",
+    "core_capabilities": [
+      "构造与配置：create_actor_action_system(config?) 严格校验 8 个顶层字段（schema / max_action_sets=64 / max_actors=512 / max_events=512 / default_fps=12 / default_buffer_seconds=0.15 / max_buffered=1 / strict_unknown_fields=true）；非法配置抛 ActorActionError(code=invalid_config, field)；运行期失败返回 {ok:false, error, ...} 且零副作用",
+      "动作集登记：register_action_set 校验 id / default_state / states；状态 ID 唯一（duplicate_action）、必须含 default_state（missing_default_state）、重名 action_set_exists、使用中 remove action_set_in_use、上限 action_set_limit_reached；get/list/has/remove 均深拷贝隔离",
+      "ActionDef：category 7 类（locomotion / airborne / attack / reaction / downed / dead / other）；loop_mode 3 种（loop / once_return / once_hold）；frame_count / 不等长 frames[{duration}] / fps 三选一，frames.length 与 frame_count 不一致 invalid_action_def；priority 0–1000 整数；interruptible、windows、frame_events、next_state、airborne、can_move、can_turn、move_speed_scale>=0、tags、meta 严格校验；once_return 必须 next_state 且不得自指；dead 的 next_state 必须为 null",
+      "默认模板 arpg_hero_default：create_default_action_set(options?) 生成 14 态（8 必选 + 6 可选），支持 exclude（仅可选态并清理引用）/ include / overrides / extra_states；idle 4@8 p0、walk 6@10 p10、run 6@12 p10 speed1.5、jump 6@12 p20 once_return→idle（airborne[0,6)、landing[0,6)→land|idle）、attack 8@12 p50 once_return→idle（startup[0,3)、hitbox[3,5)、active[3,5)、recovery[5,8)，frame3 attack_swing，不可移动/转向）、hit 4@12 p70、knockdown 6@10 p80 once_hold（getup[0,6)→getup）、dead 6@10 p100 once_hold 终态、getup 5@12 p60（invuln[0,3)）、cast 6@12 p50（super_armor[0,4)）、guard 2@8 p30 loop、dodge 5@14 p55（invuln[1,4)、cancel[3,5)→attack|walk|run）、fall 2@10 p20 loop airborne、land 3@12 p15 once_return→idle",
+      "角色绑定：bind_actor({actor_id, action_set_id, initial_state?, facing='right', meta?}) 绑定实例（重复 actor_exists、上限 actor_limit_reached、未知动作集 unknown_action_set、未知初始态 unknown_state）；unbind_actor / has_actor / get_actor / list_actors / reset_actor；reset_actor 可从 dead 复位，保留 paused",
+      "请求评估顺序：request_action(actor_id, target, options?) 校验 actor → options（force/restart/facing/buffer/source）→ target 非空 → target 存在（未知发 action_rejected）→ dead 终态拒绝 actor_dead → 同状态 restart 走 same_restart / 否则 same_action（取消窗口含自身时可接受）→ 活跃 super_armor 且目标为 reaction / downed 拒绝 super_armor 且不缓冲（dead 仍可进入）→ force=true 绕过优先级 / 打断 / 取消 → 活跃取消窗口 cancel_into 含目标或 '*' 接受 cancel_window → 目标优先级 > 当前：reaction / downed / dead 接受 reaction，否则当前 interruptible=true 接受 interruptible → 优先级 <= 当前：仅当前 interruptible=true 且目标非 reaction 类接受 interruptible → 否则 action_locked：buffer 开启时存 1 条缓冲（新请求覆盖旧缓冲并发 action_buffered(replaced=true)），返回 {ok:false, buffered:true, reason:'buffered'}",
+      "强切 / 朝向 / 暂停 / 缓冲：force_state 强制切换（dead 实例仍拒绝；同状态可强制重启）；set_facing 在 can_turn=false 且非 force 返回 action_locked；set_paused 暂停后 tick 完全跳过（不扣缓冲、不推进时间、不增 tick_count / revision）；clear_buffer 清缓冲；force_state 不绕过 dead 终态",
+      "tick 与三种循环：dt 合法范围 0 <= dt <= 60 的有限数，非法 invalid_dt 整批零副作用（tick_calls+1、failed_ticks+1）；支持 tick(dt) 推进全部按 actor_id 码点升序返回数组、tick(actor_id, dt) 返回单快照；dt=0 无缓冲变化时 no-op；loop 末帧回 0 并发 frame_changed / frame_event / window 事件、不发 action_finished；once_return 末帧发 window_exited → action_finished(completed) → state_changed(auto) → action_started(auto) → 新动作 frame0 事件 / 窗口、丢弃剩余 dt、保留缓冲；once_hold 停末帧 completed=true 仅发一次 action_finished(completed)、末帧窗口持续活跃、后续 tick 无事件（未暂停且 dt>0 仍 tick_count+1 / revision+1）",
+      "输入缓冲生命周期：每角色 1 条缓冲 {target, remaining, source}；每次 tick 未暂停且 dt>0 先扣 remaining，<=EPS 发 action_buffer_expired；否则用当前状态重试评估（reason='buffered_retry'，保留原 source），接受则清缓冲并切状态；dt=0 不扣时只重试缓冲",
+      "窗口 / 许可 / 事件顺序：WindowDef{tag,start_frame,end_frame,cancel_into,invulnerable?,super_armor?} 活跃条件 start_frame <= frame_index < end_frame；多窗口同时进入/离开合并一条 window_entered / window_exited，tags 按定义顺序；切动作顺序：旧活跃窗口 window_exited → 旧动作未完成 action_finished(cancelled) → state_changed → action_started → 新动作 frame0 frame_event（定义顺序）→ window_entered；同状态 restart 发 state_changed(from==to, reason='same_restart') + action_started；帧边界顺序 frame_changed → frame_event → window_exited → window_entered",
+      "10 类事件与信封：state_changed / action_started / action_finished / frame_changed / frame_event / window_entered / window_exited / action_buffered / action_rejected / action_buffer_expired；信封 {seq,type,revision,actor_id,payload}，seq 从 1 单调递增，payload 深拷贝，失败无事件；drain_events 清空队列；max_events 溢出丢最旧并计 dropped_events；每次 tick 内该 actor 变化统一 bump 一次 revision，同 tick 事件共享 revision",
+      "只读视图与诊断：get_snapshot / list_snapshots / get_view 输出 ActionSnapshot（schema=gameplug.actor_action_view/1.0，字段 actor_id/action_set_id/state/action_id/category/frame_index/frame_count/frame_elapsed/action_elapsed/action_duration/loop_mode/completed/facing/airborne/can_move/can_turn/move_speed_scale/invulnerable/super_armor/active_windows[{tag,invulnerable,super_armor}]/cancel_targets/buffer/revision/tick_count/meta），JS 附 camelCase 别名；get_summary 输出 action_sets/actors/state_counts/event_total/pending_event_count/dropped_events/revision/tick_calls/failed_ticks；get_active_windows / is_window_active / is_invulnerable / has_super_armor / get_cancel_targets 查询窗口与许可；所有输入输出深拷贝隔离；reset_runtime 清运行态保留动作集，reset 全清",
+      "双核与失败码：21 个失败码（invalid_config / invalid_action_set / invalid_action_def / duplicate_action / missing_default_state / action_set_exists / unknown_action_set / action_set_in_use / action_set_limit_reached / invalid_actor / unknown_state / unknown_target / actor_exists / unknown_actor / actor_limit_reached / invalid_facing / invalid_dt / invalid_argument / actor_dead / super_armor / action_locked）；Python 纯标准库与 JS UMD 同口径（容差 1e-9），JS 提供 snake_case / camelCase 双入口",
+      "演示宿主：standard/web/index.html 原生 Canvas 深色演示页，file:/ 直开、无外部 CDN / 图片 / 字体；主角全部由 GM021 快照驱动（攻击挥砍弧光 / 受击红闪 / 闪避翻滚无敌环 / 施法霸体护盾 / 防御盾 / 跳跃抛物线 / 倒地起身 / 死亡灰化），右侧训练木桩仅为视觉示意（不做命中/伤害）；13 个按钮 + 键盘 + 移动端按住式移动 + 右侧快照 / 帧窗口时间轴 / 日志 / 缓冲 toast，暴露 window.__gm021Demo"
+    ],
+    "states": [
+      {
+        "name": "loop",
+        "note": "末帧播完回第 0 帧，永不 completed；发 frame_changed / frame_event / window 事件，不发 action_finished / state_changed / action_started"
+      },
+      {
+        "name": "once_return",
+        "note": "末帧播完 completed=true，发 window_exited → action_finished(completed) → state_changed(auto) → action_started(auto) 并进 next_state；剩余 dt 丢弃，保留输入缓冲"
+      },
+      {
+        "name": "once_hold",
+        "note": "末帧播完 completed=true 停在末帧，仅发一次 action_finished(completed)；末帧窗口继续活跃，后续 tick 不再发事件；死状态只能 reset_actor 复活"
+      },
+      {
+        "name": "dead 终态",
+        "note": "进入 dead 后非 reset_actor 的请求/force_state 返回 actor_dead；dead 优先级 100、loop_mode once_hold、不可打断"
+      },
+      {
+        "name": "super_armor",
+        "note": "活跃窗口带 super_armor=true 时拒绝 reaction / downed（hit / knockdown）并返回 super_armor，不进入缓冲；dead 仍可进入"
+      },
+      {
+        "name": "invulnerable",
+        "note": "活跃窗口带 invulnerable=true 时快照 invulnerable=true，供宿主 / GM007 判断免伤；GM021 不结算伤害"
+      },
+      {
+        "name": "cancel_window",
+        "note": "活跃窗口 cancel_into 含目标或 '*' 时接受切换并返回 reason='cancel_window'；否则走优先级 / 打断评估"
+      },
+      {
+        "name": "buffer",
+        "note": "锁定请求存 1 条缓冲（默认 0.15s）；到期 action_buffer_expired，满足条件时 buffered_retry 自动切状态，新缓冲覆盖旧缓冲"
+      }
+    ],
+    "slots": [
+      {
+        "name": "actor.action",
+        "note": "动作集登记 / 角色绑定 / 请求与缓冲 / 朝向 / 暂停 / tick / 重置 / 查询"
+      },
+      {
+        "name": "actor.action.view",
+        "note": "只读 ActionSnapshot / view / summary / 窗口与许可查询 / 事件队列"
+      }
+    ],
+    "operations": [
+      "create_actor_action_system(config?) / create_default_action_set(options?) / reset() / reset_runtime()",
+      "register_action_set / get_action_set / list_action_sets / has_action_set / remove_action_set",
+      "bind_actor / unbind_actor / has_actor / get_actor / list_actors / reset_actor",
+      "request_action / force_state / clear_buffer / set_facing / set_paused",
+      "tick(actor_id?, dt) / get_snapshot / list_snapshots / get_view",
+      "get_active_windows / is_window_active / is_invulnerable / has_super_armor / get_cancel_targets",
+      "get_summary / drain_events"
+    ],
+    "events": [
+      "state_changed",
+      "action_started",
+      "action_finished",
+      "frame_changed",
+      "frame_event",
+      "window_entered",
+      "window_exited",
+      "action_buffered",
+      "action_rejected",
+      "action_buffer_expired"
+    ],
+    "event_envelope": "{seq,type,revision,actor_id,payload}；seq 从 1 单调递增；revision 为事件发生后的模块 revision；payload 深拷贝；失败无事件；drain_events 清空队列；max_events 溢出丢最旧并计 dropped_events",
+    "data_model": {
+      "config_schema": "gameplug.actor_action_config/1.0",
+      "actor_action_view_schema": "gameplug.actor_action_view/1.0",
+      "categories": [
+        "locomotion",
+        "airborne",
+        "attack",
+        "reaction",
+        "downed",
+        "dead",
+        "other"
+      ],
+      "loop_modes": [
+        "loop",
+        "once_return",
+        "once_hold"
+      ],
+      "facings": [
+        "left",
+        "right",
+        "up",
+        "down"
+      ],
+      "mandatory_states": [
+        "idle",
+        "walk",
+        "run",
+        "jump",
+        "attack",
+        "hit",
+        "knockdown",
+        "dead"
+      ],
+      "optional_states": [
+        "getup",
+        "cast",
+        "guard",
+        "dodge",
+        "fall",
+        "land"
+      ],
+      "default_action_set_id": "arpg_hero_default",
+      "state_count": 14,
+      "priority_range": "0..1000 整数；默认模板 idle 0 / walk 10 / run 10 / land 15 / jump 20 / fall 20 / guard 30 / attack 50 / cast 50 / dodge 55 / getup 60 / hit 70 / knockdown 80 / dead 100",
+      "window_formula": "活跃条件 start_frame <= frame_index < end_frame；多窗口合并进入/离开事件，tags 按窗口定义顺序",
+      "buffer_formula": "remaining 初始 default_buffer_seconds=0.15；每次未暂停且 dt>0 的 tick 先扣 dt；<=EPS 过期；否则 buffered_retry 重试；max_buffered=1",
+      "default_config": {
+        "schema": "gameplug.actor_action_config/1.0",
+        "max_action_sets": 64,
+        "max_actors": 512,
+        "max_events": 512,
+        "default_fps": 12,
+        "default_buffer_seconds": 0.15,
+        "max_buffered": 1,
+        "strict_unknown_fields": true
+      },
+      "defaults_units": "dt 秒；fps 帧/秒；priority 0–1000 整数；window start_frame / end_frame 帧下标（end 不含）；buffer seconds；move_speed_scale 倍率；facing left/right/up/down"
+    },
+    "storage_targets": [
+      "内存（action_sets / actors / events / revision / tick_count / failed_ticks / dropped_events）；不持久化，不写 localStorage / 存档 / 网络",
+      "入参在登记 / 绑定时深拷贝，核心不持有外部对象引用；所有 get_* / list_* / drain_events / get_view / get_snapshot 返回深拷贝"
+    ]
+  },
+  "config": {
+    "defaults": {
+      "config": {
+        "schema": "gameplug.actor_action_config/1.0",
+        "max_action_sets": 64,
+        "max_actors": 512,
+        "max_events": 512,
+        "default_fps": 12,
+        "default_buffer_seconds": 0.15,
+        "max_buffered": 1,
+        "strict_unknown_fields": true
+      },
+      "default_action_set_id": "arpg_hero_default",
+      "default_action_set_name": "ARPG 主角默认动作集",
+      "state_count": 14,
+      "priority_min": 0,
+      "priority_max": 1000
+    },
+    "units": "dt 秒；fps 帧/秒；帧窗口为帧下标 [start,end)；priority 0–1000；move_speed_scale>=0；buffer seconds",
+    "dependency": "requires=[]（核心不依赖 GM001–GM018）；宿主负责输入 / AI 决策、按快照移动、每帧 tick / drain_events；GM022 读 hitbox / active 窗口与 frame_event 判命中，GM007 读 invulnerable / super_armor 算受击，GM018 读 state_changed / 快照切表现片段，GM020 / GM005 决定怪物何时请求动作"
+  },
+  "adapters": [
+    {
+      "id": "python-standard",
+      "lang": "Python 3（纯标准库）",
+      "file": "GM021/standard/python/main.py",
+      "exports": [
+        "ActorActionSystem",
+        "ActorActionError",
+        "create_actor_action_system",
+        "create_default_action_set",
+        "demo_run",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "CATEGORIES",
+        "LOOP_MODES",
+        "FACINGS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "MANDATORY_STATES",
+        "OPTIONAL_STATES"
+      ],
+      "from_modules": [
+        "M115"
+      ],
+      "storage": "内存对象；不落盘",
+      "tested": "2026-12-20 Python unittest 29/29 通过（配置 / 动作集 / 默认 14 态 / 注册校验 / 绑定 / 优先级打断 / 取消窗口 / 缓冲 / 无敌与霸体 / 倒地起身 / 死亡终态 / 朝向 / tick 循环 / 事件顺序 / reset / 深拷贝）；CLI --demo 可用"
+    },
+    {
+      "id": "web-core",
+      "lang": "JavaScript（UMD 经典脚本，浏览器 file:/ 与 Node 通用）",
+      "file": "GM021/standard/web/gm021_actor_action_core.js",
+      "exports": [
+        "ActorActionError",
+        "ActorActionSystem",
+        "create_actor_action_system",
+        "createActorActionSystem",
+        "create_default_action_set",
+        "createDefaultActionSet",
+        "demo_run",
+        "demoRun",
+        "SCHEMA",
+        "MODULE_ID",
+        "MODULE_CODE",
+        "MODULE_NAME",
+        "VERSION",
+        "PROVIDES",
+        "REQUIRES",
+        "CONFIG_SCHEMA",
+        "VIEW_SCHEMA",
+        "CATEGORIES",
+        "LOOP_MODES",
+        "FACINGS",
+        "EVENT_TYPES",
+        "FAIL_REASONS",
+        "DEFAULT_CONFIG",
+        "MANDATORY_STATES",
+        "OPTIONAL_STATES"
+      ],
+      "from_modules": [
+        "M115"
+      ],
+      "storage": "内存对象（与 Python 同口径）；暴露 snake_case 与 camelCase 双入口；不依赖 DOM，仅在浏览器挂载 window.GM021",
+      "tested": "2026-12-20 Node 自测 30/30 通过（含 Python/JS demo_run 对拍、camelCase 别名、深拷贝、失败矩阵、缓冲与循环；--parity 模式 30/30，以 parity_python_js 替换 demo_parity_python_js，容差 1e-9）"
+    },
+    {
+      "id": "standard-web",
+      "lang": "HTML + CSS + 原生 JS（经典脚本，file:/ 可直开）",
+      "file": "GM021/standard/web/index.html",
+      "exports": [
+        "__gm021Demo"
+      ],
+      "from_modules": [
+        "M115"
+      ],
+      "storage": "演示宿主内存状态（自己的 ActorActionSystem 实例 + hero 绑定 + 键盘/按住输入 + 日志 + 缓冲 toast）；无 localStorage / 网络请求 / 外部 CDN / 外部图片",
+      "tested": "2026-12-20 无头 Edge verify.py 三组探针共 104/104 项断言全过、0 控制台报错（冒烟 26、完整交互 63、窄屏 15）；真实 CDP 浏览器 42/42 通过（1440×1000 与 390×844 移动端模拟、真实键盘 / 鼠标点击、实时 rAF、0 JS 异常、0 控制台 error）；产出 22 张全流程截图并目检 idle/walk/run/jump/attack/buffer/dodge/hit/knockdown/getup/cast/guard/dead/reset 与移动端布局正常"
+    }
+  ],
+  "sources": [
+    {
+      "module_id": "ksanadock/microverse/M115",
+      "code": "M115",
+      "game_code": "G006",
+      "game": "Microverse",
+      "rel": "script/CharacterManager.gd",
+      "language": "GDScript",
+      "storage": "game-library/Microverse/script/CharacterManager.gd（CharacterManager 节点：维护 current_character 与可控角色组 controllable_characters，转发 move_to / move_to_chair 与对话邻近查询）",
+      "fit": "reference",
+      "implemented": [
+        "参考其用外部管理器集中维护当前角色引用（current_character）并向角色实例转发移动 / 交互指令的组织方式，抽象为 actor_id 绑定、request_action / force_state / set_facing / tick 路由与 ActionSnapshot 查询，动作集状态机独立于宿主节点",
+        "参考其集中管理可控角色组并同步选择状态的做法，抽象为 list_actors / get_view / get_summary 与事件流；不吸收 Godot 节点树 / 输入监听 / 椅子交互 / 对话查询"
+      ],
+      "took": "只读借鉴其外部角色管理器的角色引用与指令转发思路，不复制 GDScript 源码或 Godot 节点 API；动作集定义与校验、默认 14 态模板、优先级 / 打断 / 取消窗口 / 无敌 / 霸体、输入缓冲、帧推进与窗口事件、ActionSnapshot、21 失败码、双核与 Canvas 演示页均为本包自研。"
+    }
+  ],
+  "consumers": [],
+  "excluded": [],
+  "gaps": [
+    "不移动角色、不做重力 / 跳跃位移曲线 / 碰撞 / 寻路：归宿主 / GM008 场景 / 物理层；GM021 只提供 can_move / can_turn / move_speed_scale",
+    "不做攻击命中判定 / 弹道 / 多段去重 / 受击框：归 GM022 攻击判定；GM021 只提供 hitbox / active 窗口、frame_event 与快照",
+    "不做伤害结算 / HP / 暴击闪避护盾 / 击退数值：归 GM007 / GM004 / GM005",
+    "不做动画贴图加载 / 帧绘制 / 受击闪白 / DrawItem：归 GM018 角色美术表现与宿主绘制层",
+    "不做技能冷却 / 资源 / 施法阶段 / 技能效果：归 GM006 / GM013；cast 只是霸体动作模板",
+    "不做 AI 巡逻 / 警戒 / 追击 / 脱战 / 选目标：归 GM005 / GM020 怪物感知与行为",
+    "不做输入监听 / 物理 / 存档 / 设置 / 面板 / 音频 / 联机 / 3D / 骨骼动画；不持久化任何状态",
+    "P1 预留（当前未提供）：动作倍速 speed、系统级暂停、缓冲消费独立事件、多缓冲队列、动作过渡混合、骨骼 / 3D 适配",
+    "简单 2D 俯视角 / 黑暗地牢（如《三间地牢》v0.1.0）可完全不接 GM021；原游戏源码与原模块不改；GM001–GM018 与未登记 GM019 / GM020 / GM022 标准包保持只读不改；M115 只作角色管理器组织方式参考"
+  ],
+  "created_at": 1797765310530,
+  "updated_at": "2026-12-24 14:25:59",
+  "standard_package": {
+    "path": "GM021",
+    "manifest": "GM021/module.json",
+    "module_id": "generic:actor-action",
+    "schema": "gameplug.module/2.0",
+    "version": "0.1.0",
+    "entry": {
+      "logic": "GM021/standard/python/main.py",
+      "ui": "GM021/standard/web/index.html"
+    },
+    "tests": [
+      "GM021/tests/test_actor_action_core.py",
+      "GM021/tests/test_actor_action_core.js"
+    ],
+    "tested": {
+      "python_unittest": "29/29",
+      "js_core": "Node 30/30（含 Python/JS demo_run 对拍，容差 1e-9）",
+      "manifest_gate": "通过：ModulePackageManager.validate_manifest 返回 errors=[]，manifest_id=generic:actor-action，files=7",
+      "web": "2026-12-20 无头 Edge file:/ 验收：冒烟 26/26、完整交互 63/63、窄屏 15/15（合计 104/104），0 控制台报错；真实 CDP 浏览器 42/42（真实键盘 / 鼠标点击 + 实时 rAF + 390×844 移动端模拟），0 JS 异常、0 控制台 error，22 张全流程截图目检正常",
+      "generic_validator": "通过：validate_generic_modules.py 通用模块 19 个、回挂 49 条、0 问题",
+      "modules_validator": "通过：validate_modules.py 7 项目 303 模块、字段 / 编号 / 角色 / 标签 / 路径全部正常"
+    },
+    "status": "verified",
+    "platform_catalog": "通过：AssemblyManager._catalog_modules 找到 generic:GM021，pluggable=true、readonly=true、tags=[玩家角色,怪物,核心底座]、provides=[actor.action,actor.action.view]、requires=[]、package_errors=[]、package_ui_exists=true；graph_plan 与 beginner plan 均 valid=true、errors=0、warnings=0、nodes=1、params=3",
+    "recipe": "game-registry/assembly-recipes/gm021-actor-action.json"
+  }
+}

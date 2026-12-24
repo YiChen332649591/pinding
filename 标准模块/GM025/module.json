@@ -1,0 +1,61 @@
+{
+  "schema": "gameplug.module/2.0",
+  "id": "generic:run-flow",
+  "name": "GM025 对局流程与全局状态",
+  "version": "1.0.0",
+  "description": "GM025 对局流程与全局状态 v0.1.0 标准包：提供 run.flow（RunState 全局运行状态：depth/branch/level_id/generated_levels/counters/flags/vars/rules/outcome 与快照；FlowController 阶段状态机：title/setup/playing/interlude/result 默认迁移、可注册自定义阶段与迁移、开局/续局/层间/换层/胜负/返回标题、锁定、事件队列、历史与快照恢复）与 turn.schedule（TurnScheduler 行动时间线：行动者登记、spend 消耗、postpone 延迟、稳定排序出队、快照续算）双接口；提供纯 Python 逻辑入口、Node/浏览器通用 JS 核心、单元测试与 HTML 双页签演示界面。",
+  "origin": "generic",
+  "type": "logic",
+  "layer": "logic",
+  "headless": true,
+  "tags": [
+    "核心底座",
+    "场景关卡",
+    "难度节奏"
+  ],
+  "source": {
+    "game_id": "",
+    "game_code": "GM025",
+    "module_code": "GM025",
+    "rel": "通用模块/GM025",
+    "sha256": ""
+  },
+  "language": {
+    "source": "Java / C++",
+    "standard": "python+html",
+    "status": "verified"
+  },
+  "contract": {
+    "status": "complete",
+    "entry": {
+      "logic": "standard/python/main.py",
+      "ui": "standard/web/index.html"
+    },
+    "provides": [
+      "run.flow",
+      "turn.schedule"
+    ],
+    "requires": []
+  },
+  "params": {
+    "default_states": [
+      "title",
+      "setup",
+      "playing",
+      "interlude",
+      "result"
+    ],
+    "default_priority": -100,
+    "turn_tick": 1
+  },
+  "files": [
+    "module.json",
+    "README.md",
+    "standard/python/main.py",
+    "standard/web/gm025_run_flow_core.js",
+    "standard/web/index.html",
+    "tests/test_run_flow.py",
+    "tests/test_run_flow_core.js"
+  ],
+  "updated_at": "2026-12-24 14:25:59"
+}
