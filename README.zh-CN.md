@@ -6,9 +6,9 @@
 缺素材时到制作工坊补齐；平台同时提供素材管理、可玩校验、数据标准化与工程打包导出。
 
 - **当前版本**：v0.1.0 首个公开预览版：提供两个游戏项目生成案例，当前发布清单勾选 21 个标准模块。
-- **README 版本**：当前版为 `README.md`；历史版本按版本保存在 [`历史版本/README版本/`](历史版本/README版本/)，发布分支或者补充版本时，请用AI制作一份README.zh-CN.md的文档，不胜感谢！
+- **README 版本**：当前公开版提供 `README.md` 与 `README.zh-CN.md`；发布分支或补充版本时，请同步更新 `README.zh-CN.md`，不胜感谢！
 - **运行方式**：本机 Python 服务 + 浏览器大面板（默认 `http://127.0.0.1:8765`）
-- **仓库边界**：平台代码与规范文档进入 Git；游戏源码、下载压缩包、登记数据与标准模块默认不进入 Git。
+- **仓库边界**：平台代码、公开文档，以及本次发布清单选中的示例游戏和标准模块进入 Git；其他游戏源码、下载压缩包与私有登记数据不进入 Git。
 
 ## 能做什么
 
@@ -101,8 +101,8 @@ python server.py
 游戏登记汇总/      登记库、模块索引、接口字典、适配表、标准化数据、插件库、标准模块包（模块包/）、拼装配方等
 CSV数据/           标准化 CSV 导出
 导出包/            工程打包导出输出
-转换产物/          语言转换输出（python/、web/、转换说明、convert_report.json）
-AI配置/            AI 接口配置（含 API Key，不进 Git）
+转换产物/          语言转换输出
+AI配置/            AI 接口配置
 ```
 
 ## 典型使用流程
@@ -186,14 +186,8 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 ### 辅助工具目录页
 
 - 位置：游戏库二级页签末尾 `游戏库 → 检索收藏 → 辅助工具`；顶栏其他分组未动。
-- 数据：`游戏登记汇总/辅助工具.json` 的 4 个候选条目 + 自动汇总 `插件库` 中 `type=tool` 的 3 个外部工具登记，共 7 个（美术 2、音频 0、代码 3、角色合成 2）；接口 `GET /api/assist-tools`。
-- 展示：分类筛选（全部 / 美术 / 音频 / 代码 / 角色合成）、关键词搜索、刷新；每张卡显示许可、平台接入状态（已接入平台 / 已登记（未接入）/ 未接入）、能否一键调用、仓库链接与标签。当前 0 个已接入、0 个可一键调用；3 个插件库工具为「已登记（未接入）」，TEngine 许可沿用登记显示「未确认」。
+- 展示：分类筛选（全部 / 美术 / 音频 / 代码 / 角色合成）、关键词搜索、刷新；每张卡显示许可、平台接入状态（已接入平台 / 已登记（未接入）/ 未接入）、能否一键调用、仓库链接与标签。
 
-> **借鉴/引用记录**
-> - 来源：`sparklinlabs/superpowers-asset-packs`（https://github.com/sparklinlabs/superpowers-asset-packs，快照 `e8674a03ab44`）；使用内容：`素材库/开源UI/superpowers-asset-packs/` 下 1555 张图片，保留原 `LICENSE.txt` 与 `README.md`；方式：直接导入/引用；许可：CC0 1.0。
-> - 来源：`game-icons/icons`（https://github.com/game-icons/icons，快照 `82d948812bfe`）；使用内容：`素材库/开源UI/game-icons/` 下 4239 个 SVG 图标，保留原 `license.txt` 与作者目录；方式：直接导入/引用；许可：CC BY 3.0（需署名，`viscious-speed`、`zeromancer` 为 CC0 1.0）。
-> - 来源：`sanderfrenken/Universal-LPC-Spritesheet-Character-Generator`、`AHEKOT/ComfyUI_VNCCS`、`guiguiyan930-source/game-ui-design-workflow`、`Yu-Rin-Chi2/free-game-ui-assets-plugin`；使用内容：辅助工具目录中「美术 / 角色合成」候选条目（只登记名称、简介、许可、标签，未复制代码/素材、未接入、未调用）；方式：候选/登记（待接入）；许可：GPL-3.0（代码）/ CC-BY-SA / GPL（素材）、MIT、MIT、CC0-1.0（插件代码，站点素材条款需单独核对）。
-> - 来源：`AirtestProject/Airtest`、`recastnavigation/recastnavigation`、`Alex-Rachel/TEngine`；使用内容：辅助工具目录「代码」类条目复用 `插件库` 中 `type=tool` 的外部工具登记元数据（未复制代码、未运行）；方式：已登记（未接入）；许可：Apache-2.0 / Zlib / TEngine 未确认。
 
 ## 运行源代码游戏
 
@@ -211,27 +205,6 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 - 子进程输出写到 `运行日志/<游戏码>_<python|godot>.log`（本地目录，不进 Git）。
 - 失败状态（`status=error`）或本地目录不存在的游戏卡片不显示运行按钮。
 
-## 插件规范
-
-旧版本地插件格式为 `gameplug.module/1.0`，必需字段包括 `schema / id / name / version / entry / type`，可选 `description / author / license / tags / provides / requires / conflicts / permissions / resources`。v0.43 起旧版插件仍可查看与启停，但在统一升级为 `gameplug.module/2.0` 标准模块包前不参与拼装。
-
-- 规范文档：[`规范/插件规范/MODULE_SPEC.md`](规范/插件规范/MODULE_SPEC.md)
-- JSON Schema：[`规范/插件规范/module.schema.json`](规范/插件规范/module.schema.json)
-- 示例模块：`规范/插件规范/示例模块/`（`monster-catalog`、`spawn-director`）
-
-当前插件管理只做清单校验、文件复制、启停状态与依赖/冲突检查，**不执行插件或模块代码**。
-
-## 数据标准化 CLI
-
-平台按钮与命令行共用同一套标准化引擎：
-
-```powershell
-python normalize_cli.py configs                  # 查看已配置的项目
-python normalize_cli.py run --code <项目编号>     # 运行标准化并导出 JSON / CSV / 报告
-python normalize_cli.py run --all --json         # 运行全部配置
-python normalize_cli.py export-csv --code <编号>  # 只导出 CSV
-python normalize_cli.py status --code <编号>      # 查看标准化状态
-```
 
 ## 目录结构
 
@@ -241,23 +214,9 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 .
 ├─ index.html                 单文件前端大面板（内联 CSS / JS）
 ├─ server.py                  本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
-├─ normalize_cli.py           数据标准化统一 CLI 入口
-├─ tools/
-│  └─ sprite_forge/           vendor 的 agent-sprite-forge（MIT）确定性脚本 + 许可声明
 ├─ 项目数值表/CSV/language.csv 整句级界面文案表（id / 汉语 / 英语）
-├─ 历史版本/README版本/                按版本留存的只读 README 快照与索引
 ├─ 启动平台.bat                Windows 一键启动
-├─ 规范/                       所有规范的唯一目录（见 规范/README.md）
-│  └─ 插件规范/
-│     ├─ MODULE_SPEC.md        module.json 规范
-│     ├─ module.schema.json    JSON Schema
-│     └─ 示例模块/              示例插件包
-├─ 项目PRD/PRD.md             产品需求与路线文档
-├─ 提过需要记住的/             用户提过要记住的、列了还没做的待办与提示词
-│  ├─ 待开发记录/              待办清单、未做功能归档、拆解笔记
-│  └─ 提示词/                  沉淀的提示词
-├─ 商业模式/                   商业化与产品模式讨论
-├─ skills/                     AI 必备技能包（平台操作 / GitHub下载登记归类 / 游戏登记 / 拆解成模块 / 数据标准化）
+├─ skills/                     
 ├─ .gitignore
 └─ README.md
 ```
@@ -293,7 +252,7 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 
 1. 不包含任何第三方游戏源码、美术、音频、字体或未获授权的素材；
 2. 不包含 `AI配置/`、API Key、本地路径或 `游戏登记汇总/` 下的私有数据；
-3. 改动前说明目标与验收方式，改动后同步更新相关文档；涉及版本发布时按 `历史版本/README版本/` 规则留存对应版本 READMERE和ADME.zh-CN.md。
+3. 改动前说明目标与验收方式，改动后同步更新相关文档。
 
 ## 许可证
 
@@ -301,4 +260,4 @@ python normalize_cli.py status --code <编号>      # 查看标准化状态
 
 **品牌与名称使用**：Apache-2.0 授权覆盖代码与文档，允许使用、修改、再分发和商用；「拼钉」「Pinding」名称、Logo 与官方发布渠道不随 Apache-2.0 授权，GamePlug 仅作为代码与协议中的功能/项目标识。再分发时请保留 `LICENSE`、`NOTICE` 与版权/归属声明，修改过的文件需注明已修改；修改或重新打包后的版本请改名并注明来源，不得暗示是官方发布，也不得未经许可使用「拼钉」「Pinding」名称或 Logo 做商业背书。
 
-仓库内引用的第三方内容（如 `tools/sprite_forge/` 的 agent-sprite-forge、示例游戏使用的 Superpowers CC0 素材等）其权利归各自作者所有，并遵循各自的许可条款；详见 `LICENSE` 末尾的第三方说明与各目录随附的许可文件。
+示例游戏使用的第三方素材（如 Superpowers CC0 素材等）其权利归各自作者所有，并遵循各自的许可条款；详见 `LICENSE` 末尾的第三方说明与各目录随附的许可文件。

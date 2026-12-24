@@ -8,9 +8,9 @@ Pinding (GamePlug remains the functional/project identifier in code and protocol
 When assets are missing, fill them in through the creation workshop. The platform also provides asset management, playability checks, data normalization, and project packaging/export.
 
 - **Current version**: v0.1.0 first public preview: two game project examples and 21 standard modules selected in the current release manifest.
-- **README versions**: the current file is `README.md`; historical versions are stored in [`history/README-versions/`](history/README-versions/). When creating a release branch or supplementing a version, please use AI to create a `README.zh-CN.md`. Thank you.
+- **README versions**: the public release provides `README.md` and `README.zh-CN.md`; when creating a release branch or supplementing a version, please update `README.zh-CN.md` as well. Thank you.
 - **How it runs**: local Python service plus a browser dashboard (default `http://127.0.0.1:8765`).
-- **Repository boundary**: platform code and specification documents enter Git; game source code, downloaded archives, registry data, and standard modules do not enter Git by default.
+- **Repository boundary**: platform code, public documentation, and the sample games and standard modules selected in the release manifest enter Git; other game source code, downloaded archives, and private registry data do not enter Git.
 
 ## What It Can Do
 
@@ -190,14 +190,7 @@ standard/web/index.html     # Standard UI entry (HTML/JS)
 ### Auxiliary Tools Page
 
 - Location: the secondary tab at the end of the game library: **Game Library → Search & Favorites → Auxiliary Tools**. Other top-bar groups are unchanged.
-- Data: 4 candidate entries in `game-registry/help-tools.json`, plus 3 external tool registrations with `type=tool` automatically aggregated from `plugins`, for 7 total (2 art, 0 audio, 3 code, 2 character synthesis); API: `GET /api/assist-tools`.
-- Display: category filters (All / Art / Audio / Code / Character Synthesis), keyword search, and refresh. Each card shows license, platform integration status (integrated / registered but not integrated / not integrated), one-click launch availability, repository link, and tags. Currently 0 are integrated and 0 support one-click launch; the 3 plugin-library tools are “registered but not integrated”; the TEngine license remains “unconfirmed” as registered.
-
-> **Borrowing / attribution records**
-> - Source: `sparklinlabs/superpowers-asset-packs` (https://github.com/sparklinlabs/superpowers-asset-packs, snapshot `e8674a03ab44`); used content: 1,555 images under `asset-library/open-source-ui/superpowers-asset-packs/`, with the original `LICENSE.txt` and `README.md` retained; method: direct import/reference; license: CC0 1.0.
-> - Source: `game-icons/icons` (https://github.com/game-icons/icons, snapshot `82d948812bfe`); used content: 4,239 SVG icons under `asset-library/open-source-ui/game-icons/`, with the original `license.txt` and author directories retained; method: direct import/reference; license: CC BY 3.0 (attribution required; `viscious-speed` and `zeromancer` are CC0 1.0).
-> - Sources: `sanderfrenken/Universal-LPC-Spritesheet-Character-Generator`, `AHEKOT/ComfyUI_VNCCS`, `guiguiyan930-source/game-ui-design-workflow`, `Yu-Rin-Chi2/free-game-ui-assets-plugin`; used content: art/character-synthesis candidate entries in the Auxiliary Tools directory (only names, descriptions, licenses, and tags are registered; no code/assets copied, no integration, no execution); method: candidate/registration (pending integration); licenses: GPL-3.0 (code) / CC-BY-SA / GPL (assets), MIT, MIT, and CC0-1.0 (plugin code; site asset terms must be checked separately).
-> - Sources: `AirtestProject/Airtest`, `recastnavigation/recastnavigation`, `Alex-Rachel/TEngine`; used content: code-category entries in the Auxiliary Tools directory reuse external tool registration metadata with `type=tool` from `plugins` (no code copied or executed); method: registered but not integrated; licenses: Apache-2.0 / Zlib / TEngine unconfirmed.
+- Display: category filters (All / Art / Audio / Code / Character Synthesis), keyword search, and refresh. Each card shows the license, platform integration status, one-click launch availability, repository link, and tags.
 
 ## Running Source-Code Games
 
@@ -215,28 +208,6 @@ The first button in the button row of a game-library card (for entries whose loc
 - Subprocess output is written to `logs/<game-code>_<python|godot>.log` (local directory, not in Git).
 - Cards with `status=error` or no local directory do not show the Run button.
 
-## Plugin Specification
-
-The legacy local plugin format is `gameplug.module/1.0`. Required fields include `schema / id / name / version / entry / type`; optional fields include `description / author / license / tags / provides / requires / conflicts / permissions / resources`. Since v0.43, legacy plugins can still be viewed and started/stopped, but they do not participate in assembly until upgraded to `gameplug.module/2.0` standard module packages.
-
-- Specification: [`specs/plugin-spec/MODULE_SPEC.md`](specs/plugin-spec/MODULE_SPEC.md)
-- JSON Schema: [`specs/plugin-spec/module.schema.json`](specs/plugin-spec/module.schema.json)
-- Example modules: `specs/plugin-spec/example-modules/` (`monster-catalog`, `spawn-director`)
-
-Current plugin management only validates manifests, copies files, stores enabled/disabled state, and checks dependencies/conflicts. It **does not execute plugin or module code**.
-
-## Data Normalization CLI
-
-Platform buttons and the command line share the same normalization engine:
-
-```powershell
-python normalize_cli.py configs                  # List configured projects
-python normalize_cli.py run --code <project-id>  # Run normalization and export JSON / CSV / reports
-python normalize_cli.py run --all --json         # Run all configurations
-python normalize_cli.py export-csv --code <id>   # Export CSV only
-python normalize_cli.py status --code <id>       # View normalization status
-```
-
 ## Directory Structure
 
 Inside the repository (committed to Git):
@@ -245,23 +216,9 @@ Inside the repository (committed to Git):
 .
 ├─ index.html                 Single-file frontend dashboard (inline CSS/JS)
 ├─ server.py                  Local HTTP service (Python standard library + optional openpyxl)
-├─ normalize_cli.py           Unified data-normalization CLI entry
-├─ tools/
-│  └─ sprite_forge/           Vendored agent-sprite-forge (MIT) deterministic scripts and license notices
 ├─ project-data-tables/CSV/language.csv  Sentence-level UI text table (id / Chinese / English)
-├─ history/README-versions/   Read-only README snapshots and indexes retained by version
 ├─ start-platform.bat         Windows one-click startup
-├─ specs/                     Single directory for all specifications (see specs/README.md)
-│  └─ plugin-spec/
-│     ├─ MODULE_SPEC.md       module.json specification
-│     ├─ module.schema.json   JSON Schema
-│     └─ example-modules/     Example plugin packages
-├─ project-prd/PRD.md         Product requirements and roadmap document
-├─ remembered-notes/          User requests to remember, pending TODOs, and prompts
-│  ├─ development-backlog/    TODO lists, archived unfinished features, decomposition notes
-│  └─ prompts/               Collected prompts
-├─ business-model/            Commercialization and product-model discussions
-├─ skills/                    Essential AI skill packs (operations / GitHub intake / registration / decomposition / normalization)
+├─ skills/                    Public AI skill packs for the main workflow
 ├─ .gitignore
 └─ README.md
 ```
@@ -297,7 +254,7 @@ Issues and pull requests are welcome. Before submitting:
 
 1. Do not include third-party game source code, art, audio, fonts, or unauthorized assets.
 2. Do not include `ai-config/`, API keys, local paths, or private data under `game-registry/`.
-3. Explain the goal and acceptance method before changes, and update related documentation after changes. For releases, retain the corresponding `README.md` and `README.zh-CN.md` according to the rules in `history/README-versions/`.
+3. Explain the goal and acceptance method before changes, and update related documentation after changes.
 
 ## License
 
@@ -305,4 +262,4 @@ This project is licensed under [Apache License 2.0](LICENSE) (Copyright 2026 Pin
 
 **Brand and name use**: the Apache-2.0 license covers code and documentation and permits use, modification, redistribution, and commercial use. The names, logos, and official release channels of “Pinding” are not licensed under Apache-2.0; GamePlug is only the functional/project identifier in code and protocols. When redistributing, retain `LICENSE`, `NOTICE`, and copyright/attribution statements; modified files must be marked as changed. Modified or repackaged versions must use a different name and indicate their source, must not imply an official release, and must not use the Pinding name or logo for commercial endorsement without permission.
 
-Third-party content referenced in the repository (such as `tools/sprite_forge/` agent-sprite-forge and Superpowers CC0 assets used by example games) remains owned by its respective authors and follows its own license terms; see the third-party section at the end of `LICENSE` and the license files included with each directory.
+Third-party assets used by the example games (such as Superpowers CC0 assets) remain owned by their respective authors and follow their own license terms; see the third-party section at the end of `LICENSE` and the license files included with each directory.
