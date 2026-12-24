@@ -93,7 +93,7 @@ python server.py
 
 > 不要直接双击 `index.html` 以 `file://` 方式打开：页面会提示红色警告条且无法调用本地接口，必须通过 `http://127.0.0.1:8765` 访问。
 
-以下本地运行数据目录会在写入或使用对应功能时按需创建，不属于公开源码内容：
+以下本地运行数据目录在公开仓库中以空 `.gitkeep` 占位保留目录骨架；实际数据会在写入或使用对应功能时按需创建，不进入 Git：
 
 ```text
 游戏库/            游戏源码与本地项目
@@ -210,7 +210,7 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 
 公开仓库默认使用英文文件名和目录名。Windows 下可双击 `A_点一下变中文.bat` 把本地结构切换为中文名，或双击 `A_click_to_English.bat` 切回英文；运行时由 `path_layout.py` 自动兼容两套路径。
 
-核心源码结构（只展开 `language.csv`，其余目录不逐层展开；运行时数据从略）：
+核心源码结构（只展开 `language.csv`，其余目录不逐层展开）：
 
 ```text
 .
@@ -218,17 +218,26 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 ├─ server.py                                   本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
 ├─ start-platform.bat                          Windows 一键启动
 ├─ project-data-tables/                        项目数值表与界面文案
-│  └─ CSV/language.csv                         整句级界面文案表（id / 汉语 / 英语）
+│  └─ CSV/language.csv                         语义 key 界面文案表（id / 汉语 / 英语）
 ├─ sample-games/                              本次发布的 2 个示例游戏
 ├─ standard-modules/                           本次发布的 21 个标准模块
 ├─ skills/                                    5 个公开 AI 技能包
 ├─ tools/                                     辅助脚本（中英结构切换 structure_rename.py）
 ├─ industry-news/                              默认素材站配置与内置站点数据
+├─ ai-config/                                 运行时占位：AI 接口配置（密钥不进入 Git）
+├─ asset-library/                             运行时占位：公共素材库与项目美术素材池
+├─ exports/                                   运行时占位：工程打包导出输出
+├─ external-downloads/                        运行时占位：外部素材站下载归档
+├─ game-library/                              运行时占位：本地游戏源码与项目
+├─ game-registry/                             运行时占位：登记库、模块索引、接口字典、适配表、配方
+├─ logs/                                      运行时占位：平台服务与运行日志
+├─ maintenance-data/                          运行时占位：可维护项目、版本库与外部文件
+├─ previews/                                  运行时占位：预览、试玩 QA 与验收文件
 ├─ .gitignore
 └─ README.md
 ```
 
-游戏库、登记库、导出、日志、AI 配置等运行时数据只在本地按需生成，不以空 `.gitkeep` 占位提交。
+运行时目录以空 `.gitkeep` 占位提交以保留仓库结构；游戏库、登记库、导出、日志、AI 配置等实际数据只在本地按需生成，不进入 Git。
 
 > `game-registry/module-packages/`（中文布局为 `游戏登记汇总/模块包/`）是唯一模块总目录：`<游戏码>/<模块码>/` 为标准模块包，`generic-modules/` 为通用模块定义，`standard-shell/` 为生成新项目的统一运行底座（Python `app.py` + HTML/JS 页面壳）。
 

@@ -98,7 +98,7 @@ Then open **http://127.0.0.1:8765** in your browser. On macOS/Linux use `python3
 
 > Do not double-click `index.html` directly through a `file://` URL: the page will show a red warning bar and cannot call local APIs. Access it through `http://127.0.0.1:8765`.
 
-The service and dashboard use the following local runtime directories. They are created as needed when data is written and are not part of the public source tree:
+The service and dashboard use the following local runtime directories. Their folder skeletons are kept in the public repository with empty `.gitkeep` placeholders; actual data is created on demand and never committed:
 
 ```text
 game-library/            Game source code and local projects
@@ -212,7 +212,7 @@ The first button in the button row of a game-library card (for entries whose loc
 
 The public repository uses English names by default. Windows users can switch the local tree with `A_点一下变中文.bat` and `A_click_to_English.bat`; `path_layout.py` maps both layouts at runtime.
 
-Core source layout (only `language.csv` is expanded; runtime data omitted):
+Core source layout (only `language.csv` is expanded; other directories are not expanded):
 
 ```text
 .
@@ -220,17 +220,26 @@ Core source layout (only `language.csv` is expanded; runtime data omitted):
 ├─ server.py                                   Local HTTP service (Python standard library + optional openpyxl)
 ├─ start-platform.bat                          Windows one-click startup
 ├─ project-data-tables/                        Project data tables and UI text
-│  └─ CSV/language.csv                         Sentence-level UI text table (id / Chinese / English)
+│  └─ CSV/language.csv                         Semantic-key UI text table (id / Chinese / English)
 ├─ sample-games/                               Two demo games included in this release
 ├─ standard-modules/                           21 standard modules included in this release
 ├─ skills/                                     Five public AI skill packs
 ├─ tools/                                      Helper scripts (structure_rename.py for layout switching)
 ├─ industry-news/                              Default asset-site configs and bundled site data
+├─ ai-config/                                 Runtime placeholder: AI interface config (keys never committed)
+├─ asset-library/                             Runtime placeholder: public asset library and project art pool
+├─ exports/                                   Runtime placeholder: project export output
+├─ external-downloads/                        Runtime placeholder: external asset-site downloads
+├─ game-library/                              Runtime placeholder: local game source code and projects
+├─ game-registry/                             Runtime placeholder: registries, module indexes, adapters, recipes
+├─ logs/                                      Runtime placeholder: service and runtime logs
+├─ maintenance-data/                          Runtime placeholder: maintainable projects, versions, external files
+├─ previews/                                  Runtime placeholder: previews, QA playtests, acceptance files
 ├─ .gitignore
 └─ README.md
 ```
 
-Game libraries, registries, exports, logs, AI configuration and other runtime data are created locally on demand and are not committed as empty placeholders.
+Runtime directories are committed with empty `.gitkeep` files so the repository layout is visible; actual game libraries, registries, exports, logs, AI configuration and other runtime data are created locally on demand and are not committed.
 
 > `game-registry/module-packages/` is the single module root: `<game-code>/<module-code>/` contains standard module packages, `generic-modules/` contains generic module definitions, and `standard-shell/` is the unified runtime base for generated projects (Python `app.py` + HTML/JS page shell).
 
