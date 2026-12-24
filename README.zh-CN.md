@@ -210,40 +210,20 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 
 公开仓库默认使用英文文件名和目录名。Windows 下可双击 `A_点一下变中文.bat` 把本地结构切换为中文名，或双击 `A_click_to_English.bat` 切回英文；运行时由 `path_layout.py` 自动兼容两套路径。
 
-进入 Git 的内容：
+核心源码结构（发布附加文件与运行时数据从略）：
 
 ```text
 .
 ├─ index.html                                  单文件前端大面板（内联 CSS / JS）
 ├─ server.py                                   本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
-├─ path_layout.py                              中英文路径映射层
-├─ normalize_cli.py                            数据标准化命令行入口
-├─ start-platform.bat                          Windows 一键启动
-├─ A_click_to_English.bat                      一键切换为英文文件/目录名
-├─ A_点一下变中文.bat                            一键切换为中文文件/目录名
 ├─ project-data-tables/CSV/language.csv        整句级界面文案表（id / 汉语 / 英语）
-├─ skills/                                     5 个公开 AI 技能与 skills/README.md
-├─ sample-games/                               随包示例游戏
-│  ├─ three-room-dungeon-arpg/                 三间地牢 ARPG
-│  └─ cute-monster-siege/                      萌怪围城
-├─ standard-modules/                           21 个随包标准模块与索引文件
-├─ tools/structure_rename.py                   中英切换脚本调用的结构改名程序
-├─ industry-news/                              素材站默认配置、目录与公开封面缓存
-├─ features-this-release.json                  本版本功能勾选清单
-├─ release-notes.md                            发布说明
-├─ README.md                                   英文说明
-├─ README.zh-CN.md                             中文说明
-├─ LICENSE                                     Apache-2.0 许可证
+├─ start-platform.bat                          Windows 一键启动
+├─ skills/                                     公开 AI 技能包
 ├─ .gitignore
-└─ .gitattributes                              保证 Windows .bat 使用 CRLF
+└─ README.md
 ```
 
-以下运行时数据只在本地按需生成，公开仓库不再提交空 `.gitkeep` 占位目录：
-
-```text
-game-library/  game-library-archives/  game-registry/  exports/  maintenance-data/  logs/
-ai-config/  asset-library/  external-downloads/  previews/  converted-output/  csv-data/
-```
+发布包还会附带 `sample-games/`（2 个示例游戏）、`standard-modules/`（21 个标准模块）、`tools/structure_rename.py` 和 `industry-news/` 默认素材站数据。游戏库、登记库、导出、日志、AI 配置等运行时数据只在本地按需生成，不以空 `.gitkeep` 占位提交。
 
 > `game-registry/module-packages/`（中文布局为 `游戏登记汇总/模块包/`）是唯一模块总目录：`<游戏码>/<模块码>/` 为标准模块包，`generic-modules/` 为通用模块定义，`standard-shell/` 为生成新项目的统一运行底座（Python `app.py` + HTML/JS 页面壳）。
 
