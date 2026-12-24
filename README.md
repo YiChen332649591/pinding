@@ -212,20 +212,25 @@ The first button in the button row of a game-library card (for entries whose loc
 
 The public repository uses English names by default. Windows users can switch the local tree with `A_点一下变中文.bat` and `A_click_to_English.bat`; `path_layout.py` maps both layouts at runtime.
 
-Core source layout (release-only files and runtime data omitted):
+Core source layout (only `language.csv` is expanded; runtime data omitted):
 
 ```text
 .
 ├─ index.html                                  Single-file frontend dashboard (inline CSS/JS)
 ├─ server.py                                   Local HTTP service (Python standard library + optional openpyxl)
-├─ project-data-tables/CSV/language.csv        Sentence-level UI text table (id / Chinese / English)
 ├─ start-platform.bat                          Windows one-click startup
-├─ skills/                                     Public AI skill packs
+├─ project-data-tables/                        Project data tables and UI text
+│  └─ CSV/language.csv                         Sentence-level UI text table (id / Chinese / English)
+├─ sample-games/                               Two demo games included in this release
+├─ standard-modules/                           21 standard modules included in this release
+├─ skills/                                     Five public AI skill packs
+├─ tools/                                      Helper scripts (structure_rename.py for layout switching)
+├─ industry-news/                              Default asset-site configs and bundled site data
 ├─ .gitignore
 └─ README.md
 ```
 
-Release builds additionally include `sample-games/` (two demo games), `standard-modules/` (21 modules), `tools/structure_rename.py`, and default asset-site data under `industry-news/`. Game libraries, registries, exports, logs, AI configuration and other runtime data are created locally on demand and are not committed as empty placeholders.
+Game libraries, registries, exports, logs, AI configuration and other runtime data are created locally on demand and are not committed as empty placeholders.
 
 > `game-registry/module-packages/` is the single module root: `<game-code>/<module-code>/` contains standard module packages, `generic-modules/` contains generic module definitions, and `standard-shell/` is the unified runtime base for generated projects (Python `app.py` + HTML/JS page shell).
 

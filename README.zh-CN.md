@@ -210,20 +210,25 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 
 公开仓库默认使用英文文件名和目录名。Windows 下可双击 `A_点一下变中文.bat` 把本地结构切换为中文名，或双击 `A_click_to_English.bat` 切回英文；运行时由 `path_layout.py` 自动兼容两套路径。
 
-核心源码结构（发布附加文件与运行时数据从略）：
+核心源码结构（只展开 `language.csv`，其余目录不逐层展开；运行时数据从略）：
 
 ```text
 .
 ├─ index.html                                  单文件前端大面板（内联 CSS / JS）
 ├─ server.py                                   本地 HTTP 服务（Python 标准库 + 可选 openpyxl）
-├─ project-data-tables/CSV/language.csv        整句级界面文案表（id / 汉语 / 英语）
 ├─ start-platform.bat                          Windows 一键启动
-├─ skills/                                     公开 AI 技能包
+├─ project-data-tables/                        项目数值表与界面文案
+│  └─ CSV/language.csv                         整句级界面文案表（id / 汉语 / 英语）
+├─ sample-games/                              本次发布的 2 个示例游戏
+├─ standard-modules/                           本次发布的 21 个标准模块
+├─ skills/                                    5 个公开 AI 技能包
+├─ tools/                                     辅助脚本（中英结构切换 structure_rename.py）
+├─ industry-news/                              默认素材站配置与内置站点数据
 ├─ .gitignore
 └─ README.md
 ```
 
-发布包还会附带 `sample-games/`（2 个示例游戏）、`standard-modules/`（21 个标准模块）、`tools/structure_rename.py` 和 `industry-news/` 默认素材站数据。游戏库、登记库、导出、日志、AI 配置等运行时数据只在本地按需生成，不以空 `.gitkeep` 占位提交。
+游戏库、登记库、导出、日志、AI 配置等运行时数据只在本地按需生成，不以空 `.gitkeep` 占位提交。
 
 > `game-registry/module-packages/`（中文布局为 `游戏登记汇总/模块包/`）是唯一模块总目录：`<游戏码>/<模块码>/` 为标准模块包，`generic-modules/` 为通用模块定义，`standard-shell/` 为生成新项目的统一运行底座（Python `app.py` + HTML/JS 页面壳）。
 
