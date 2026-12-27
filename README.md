@@ -7,10 +7,11 @@ Pinding (GamePlug remains the functional/project identifier in code and protocol
 
 When assets are missing, fill them in through the creation workshop. The platform also provides asset management, playability checks, data normalization, and project packaging/export.
 
-- **Current version**: v0.1.0 first public preview: two game project examples and 21 standard modules selected in the current release manifest.
+- **Current version**: v0.2.0: adds `sample-games/three-room-dungeon-godot/`, a Godot 4.6+ native-module rebuild of Three-Room Dungeon, on top of the v0.1.0 first public preview. The two browser demo games and 21 standard modules remain unchanged.
 - **README versions**: the public release provides `README.md` and `README.zh-CN.md`; when creating a release branch or supplementing a version, please update `README.zh-CN.md` as well. Thank you.
-- **How it runs**: local Python service plus a browser dashboard (default `http://127.0.0.1:8765`).
+- **How it runs**: local Python service plus a browser dashboard (default `http://127.0.0.1:8765`); the Godot sample opens directly in Godot 4.6+.
 - **Repository boundary**: platform code, public documentation, and the sample games and standard modules selected in the release manifest enter Git; other game source code, downloaded archives, and private registry data do not enter Git.
+- **Godot trial**: `sample-games/three-room-dungeon-godot/` rebuilds Three-Room Dungeon as a standalone Godot project with native nodes (TileMapLayer, CharacterBody2D, AnimatedSprite2D, Area2D, Control UI, etc.); all four heroes clear it in headless runs and 13 UI interaction checks pass.
 
 ## What It Can Do
 
@@ -221,7 +222,7 @@ Core source layout (only `language.csv` is expanded; runtime data omitted):
 ├─ start-platform.bat                          Windows one-click startup
 ├─ project-data-tables/                        Project data tables and UI text
 │  └─ CSV/language.csv                         Semantic-key UI text table (id / Chinese / English)
-├─ sample-games/                               Two demo games included in this release
+├─ sample-games/                               Three demo projects in this release (including the Godot native-module Three-Room Dungeon)
 ├─ standard-modules/                           21 standard modules included in this release
 ├─ skills/                                     Five public AI skill packs
 ├─ tools/                                      Helper scripts (structure_rename.py for layout switching)

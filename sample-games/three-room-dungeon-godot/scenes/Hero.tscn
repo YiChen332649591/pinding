@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/hero.gd" id="1_hero"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hero"]
+radius = 8.0
+
+[node name="Hero" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 1
+motion_mode = 0
+script = ExtResource("1_hero")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hero")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+z_index = -1
+position = Vector2(0, 8)
+
+[node name="Sprite" type="AnimatedSprite2D" parent="."]
+
+[node name="Weapon" type="Sprite2D" parent="."]
+centered = false

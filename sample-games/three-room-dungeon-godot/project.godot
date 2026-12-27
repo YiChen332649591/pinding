@@ -1,0 +1,27 @@
+; Engine configuration file.
+; 三间地牢 · Godot 试接版 v0.2（Godot 原生节点/模块版）
+
+config_version=5
+
+[application]
+
+config/name="三间地牢 · Godot 原生模块版"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=600
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[gui]
+
+theme/custom_font="res://assets/ui_font.tres"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0

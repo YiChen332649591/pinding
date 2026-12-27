@@ -1,13 +1,13 @@
 {
   "schema": "gameplug.feature_manifest/1.0",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "name": "开源发布版",
   "platform": "pc",
   "platform_label": "电脑版",
   "platforms": [
     "pc"
   ],
-  "built_at": "2026-12-25 04:09:54",
+  "built_at": "2026-12-27 12:00:00",
   "groups": [
     {
       "id": "fav",
@@ -392,6 +392,19 @@
           "standard": true
         }
       ]
+    },
+    {
+      "id": "sample-games/three-room-dungeon-godot",
+      "name": "三间地牢 · Godot 原生模块试接版",
+      "name_en": "Three-Room Dungeon · Godot Native Modules",
+      "folder": "three-room-dungeon-godot",
+      "entry": "project.godot",
+      "kind": "godot",
+      "path": "sample-games/three-room-dungeon-godot",
+      "files": 71,
+      "size": 194018,
+      "related_modules": [],
+      "modules": []
     }
   ],
   "enabled_standard_modules": [

@@ -5,10 +5,11 @@
 - **模块生成游戏**：也可以通过逆向开源游戏登记进库，由 AI 拆模块、对接接口、清洗数据，再用标准模块拼装成新游戏（纯模块拼装，无需AI辅助）。
 缺素材时到制作工坊补齐；平台同时提供素材管理、可玩校验、数据标准化与工程打包导出。
 
-- **当前版本**：v0.1.0 首个公开预览版：提供两个游戏项目生成案例，当前发布清单勾选 21 个标准模块。
+- **当前版本**：v0.2.0：在 v0.1.0 首个公开预览版基础上，新增 Godot 原生模块试接工程 `sample-games/three-room-dungeon-godot/`（《三间地牢》Godot 4.6+ 版）；原有 2 个浏览器版示例游戏与 21 个标准模块保持不变。
 - **README 版本**：当前公开版提供 `README.md` 与 `README.zh-CN.md`；发布分支或补充版本时，请同步更新 `README.zh-CN.md`，不胜感谢！
-- **运行方式**：本机 Python 服务 + 浏览器大面板（默认 `http://127.0.0.1:8765`）
+- **运行方式**：本机 Python 服务 + 浏览器大面板（默认 `http://127.0.0.1:8765`）；Godot 示例工程直接用 Godot 4.6+ 打开运行。
 - **仓库边界**：平台代码、公开文档，以及本次发布清单选中的示例游戏和标准模块进入 Git；其他游戏源码、下载压缩包与私有登记数据不进入 Git。
+- **Godot 试接**：`sample-games/three-room-dungeon-godot/` 是用 Godot 原生节点（TileMapLayer、CharacterBody2D、AnimatedSprite2D、Area2D、Control UI 等）重接的《三间地牢》独立工程；四英雄无头自动通关与 13 项交互验收通过。
 
 ## 能做什么
 
@@ -219,7 +220,7 @@ standard/web/index.html     # 标准界面入口（HTML/JS）
 ├─ start-platform.bat                          Windows 一键启动
 ├─ project-data-tables/                        项目数值表与界面文案
 │  └─ CSV/language.csv                         语义 key 界面文案表（id / 汉语 / 英语）
-├─ sample-games/                              本次发布的 2 个示例游戏
+├─ sample-games/                              本次发布的 3 个示例项目（含 Godot 原生模块版三间地牢）
 ├─ standard-modules/                           本次发布的 21 个标准模块
 ├─ skills/                                    5 个公开 AI 技能包
 ├─ tools/                                     辅助脚本（中英结构切换 structure_rename.py）
